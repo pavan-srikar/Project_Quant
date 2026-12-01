@@ -36,10 +36,10 @@ function IndicatorSettingsModalInner({
   const modalRef = useRef<HTMLDivElement>(null);
   const colorContext = useColorPickerContext();
   const activeTarget = colorContext?.activeTarget;
-  const closePicker = colorContext?.closePicker ?? (() => {});
+  const closePickerRef = useRef<() => void>(() => {});
+  closePickerRef.current = colorContext?.closePicker ?? (() => {});
 
   const initialSettingsRef = useRef<IndicatorSettings>(settings);
-  const appliedRef = useRef(false);
   const prevOpenRef = useRef(false);
   const prevTypeRef = useRef<IndicatorType | null>(null);
 
@@ -47,13 +47,14 @@ function IndicatorSettingsModalInner({
   const [draft, setDraft] = useState<IndicatorSettings>(
     settings ?? { color: "#2962ff", visible: true },
   );
+  const draftRef = useRef<IndicatorSettings>(draft);
+  draftRef.current = draft;
 
   // Initialize draft ONLY on modal open or type switch
   useEffect(() => {
     if (isOpen && (!prevOpenRef.current || prevTypeRef.current !== type)) {
       prevOpenRef.current = true;
       prevTypeRef.current = type;
-      appliedRef.current = false;
       initialSettingsRef.current = settings;
 
       const custom = type?.startsWith("pine_")
@@ -65,31 +66,32 @@ function IndicatorSettingsModalInner({
         ...(settings?.pineInputs || {}),
       };
 
-      setDraft({
+      const nextDraft: IndicatorSettings = {
         ...(settings ?? { color: "#2962ff", visible: true }),
         pineInputs: mergedInputs,
-      });
+      };
+      draftRef.current = nextDraft;
+      setDraft(nextDraft);
       setActiveTab("inputs");
-      closePicker();
+      closePickerRef.current();
     } else if (!isOpen && prevOpenRef.current) {
       prevOpenRef.current = false;
       prevTypeRef.current = null;
     }
   }, [isOpen, type, settings]);
 
-  // Real-time immediate auto-apply on ANY draft update
+  // Real-time immediate auto-apply on ANY draft update (side effects outside setState updater)
   const handleDraftUpdate = useCallback(
     (action: React.SetStateAction<IndicatorSettings>) => {
-      setDraft((prev) => {
-        const next = typeof action === "function" ? action(prev) : action;
-        if (type) {
-          if (type.startsWith("pine_") && next.pineInputs) {
-            updateCustomPineIndicatorInputs(type, next.pineInputs);
-          }
-          onPreview?.(type, next);
+      const next = typeof action === "function" ? action(draftRef.current) : action;
+      draftRef.current = next;
+      setDraft(next);
+      if (type) {
+        if (type.startsWith("pine_") && next.pineInputs) {
+          updateCustomPineIndicatorInputs(type, next.pineInputs);
         }
-        return next;
-      });
+        onPreview?.(type, next);
+      }
     },
     [type, onPreview],
   );
@@ -107,12 +109,11 @@ function IndicatorSettingsModalInner({
       : type;
 
   const handleApply = () => {
-    appliedRef.current = true;
     if (type.startsWith("pine_") && draft.pineInputs) {
       updateCustomPineIndicatorInputs(type, draft.pineInputs);
     }
     onSave(type, draft);
-    closePicker();
+    closePickerRef.current();
     onClose();
   };
 
@@ -123,7 +124,7 @@ function IndicatorSettingsModalInner({
       }
       onPreview?.(type, initialSettingsRef.current);
     }
-    closePicker();
+    closePickerRef.current();
     onClose();
   };
 
@@ -165,7 +166,7 @@ function IndicatorSettingsModalInner({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
       onClick={() => {
-        if (activeTarget) closePicker();
+        if (activeTarget) closePickerRef.current();
         else handleApply();
       }}
     >

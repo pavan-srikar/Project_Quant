@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { BarChart3, Search, X, Code2, Trash2, Check } from "lucide-react";
+import { BarChart3, Search, X, Code2, Heart } from "lucide-react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../../lib/indicators.ts";
 import {
   getCustomPineIndicators,
@@ -9,6 +9,11 @@ import {
   type CustomPineIndicator,
 } from "../../../lib/pinescript";
 import { PineScriptEditorModal } from "./PineScriptEditorModal.tsx";
+import {
+  IndicatorMenuRow,
+  useIndicatorFavorites,
+  type IndicatorMenuItem,
+} from "./IndicatorMenuRow.tsx";
 import { cn } from "../../../lib/utils.ts";
 
 export interface IndicatorMenuProps {
@@ -18,7 +23,7 @@ export interface IndicatorMenuProps {
   onToggleIndicatorMenu: () => void;
 }
 
-type CategoryFilter = "all" | "overlay" | "below" | "custom";
+type CategoryFilter = "all" | "favorites" | "on_chart" | "overlay" | "below" | "custom";
 
 export function IndicatorMenu({
   activeIndicators,
@@ -33,6 +38,7 @@ export function IndicatorMenu({
   const [customScripts, setCustomScripts] = useState<CustomPineIndicator[]>(() =>
     getCustomPineIndicators(),
   );
+  const { favorites, toggleFavorite } = useIndicatorFavorites();
 
   useEffect(() => {
     const handleUpdate = () => setCustomScripts(getCustomPineIndicators());
@@ -51,23 +57,25 @@ export function IndicatorMenu({
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const builtIns = INDICATOR_REGISTRY.map((ind) => ({
+    const builtIns: IndicatorMenuItem[] = INDICATOR_REGISTRY.map((ind) => ({
       id: ind.type,
       label: ind.label,
       pane: ind.pane,
       color: ind.color,
       isCustom: false,
     }));
-    const customs = customScripts.map((cs) => ({
+    const customs: IndicatorMenuItem[] = customScripts.map((cs) => ({
       id: cs.id as IndicatorType,
       label: cs.name,
-      pane: cs.overlay ? ("overlay" as const) : ("below" as const),
+      pane: cs.overlay ? "overlay" : "below",
       color: cs.color,
       isCustom: true,
     }));
     const all = [...builtIns, ...customs];
 
     return all.filter((item) => {
+      if (category === "favorites" && !favorites.includes(item.id)) return false;
+      if (category === "on_chart" && !activeIndicators.includes(item.id)) return false;
       if (category === "overlay" && item.pane !== "overlay") return false;
       if (category === "below" && item.pane !== "below") return false;
       if (category === "custom" && !item.isCustom) return false;
@@ -78,7 +86,7 @@ export function IndicatorMenu({
         item.pane.toLowerCase().includes(q)
       );
     });
-  }, [searchQuery, category, customScripts]);
+  }, [searchQuery, category, customScripts, favorites, activeIndicators]);
 
   const handleDeleteCustom = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
@@ -87,6 +95,23 @@ export function IndicatorMenu({
       onToggleIndicator(id as IndicatorType);
     }
   };
+
+  const tabs: Array<{ id: CategoryFilter; label: React.ReactNode }> = [
+    { id: "all", label: "All" },
+    {
+      id: "favorites",
+      label: (
+        <span className="inline-flex items-center gap-1">
+          <Heart className="h-3 w-3 text-rose-400 fill-rose-400" />
+          <span>({favorites.length})</span>
+        </span>
+      ),
+    },
+    { id: "on_chart", label: `Active (${activeIndicators.length})` },
+    { id: "overlay", label: "Overlay" },
+    { id: "below", label: "Oscillators" },
+    { id: "custom", label: `Pine (${customScripts.length})` },
+  ];
 
   return (
     <div className="relative hidden md:block">
@@ -118,30 +143,30 @@ export function IndicatorMenu({
               onToggleIndicatorMenu();
             }}
           />
-          <div className="absolute top-full left-0 z-50 mt-1 w-[400px] bg-[#1e222d] border border-[#2a2e39] rounded-xl shadow-2xl p-2.5 backdrop-blur-md flex flex-col text-xs">
-            <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#2a2e39]">
-              <span className="font-semibold text-white text-[13px]">Indicators</span>
+          <div className="absolute top-full left-0 z-50 mt-1 w-[390px] bg-[#1e222d] border border-[#2a2e39] rounded-xl shadow-2xl p-2 backdrop-blur-md flex flex-col text-xs">
+            <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#2a2e39]">
+              <span className="font-semibold text-white text-[12px]">Indicators</span>
               <button
                 onClick={() => {
                   onToggleIndicatorMenu();
                   setEditingIndicator(null);
                   setShowImportModal(true);
                 }}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#2962ff]/15 hover:bg-[#2962ff]/25 text-[#2962ff] font-medium text-[11px] transition-colors"
+                className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#2962ff]/15 hover:bg-[#2962ff]/25 text-[#2962ff] font-medium text-[11px] transition-colors"
               >
                 <Code2 className="h-3.5 w-3.5" />
-                Import Pine Script
+                Pine Editor
               </button>
             </div>
 
-            <div className="relative mb-2">
+            <div className="relative mb-1.5">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search indicators..."
-                className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-[#131722] border border-[#2a2e39] text-white text-xs placeholder:text-neutral-500 focus:outline-none focus:border-[#2962ff] transition-colors"
+                placeholder="Search indicators & Pine scripts..."
+                className="w-full pl-8 pr-7 py-1 rounded-lg bg-[#131722] border border-[#2a2e39] text-white text-xs placeholder:text-neutral-500 focus:outline-none focus:border-[#2962ff] transition-colors"
                 autoFocus
               />
               {searchQuery && (
@@ -154,20 +179,13 @@ export function IndicatorMenu({
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 mb-2 overflow-x-auto no-scrollbar pb-0.5">
-              {(
-                [
-                  { id: "all", label: "All" },
-                  { id: "overlay", label: "Overlay" },
-                  { id: "below", label: "Oscillators" },
-                  { id: "custom", label: `Pine (${customScripts.length})` },
-                ] as const
-              ).map((tab) => (
+            <div className="flex items-center gap-1 mb-1.5 overflow-x-auto no-scrollbar">
+              {tabs.map((tab) => (
                 <button
                   key={tab.id}
                   onClick={() => setCategory(tab.id)}
                   className={cn(
-                    "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0",
+                    "px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0",
                     category === tab.id
                       ? "bg-[#2962ff] text-white font-semibold shadow-sm"
                       : "text-neutral-400 hover:text-neutral-200 hover:bg-[#2a2e39]",
@@ -178,73 +196,35 @@ export function IndicatorMenu({
               ))}
             </div>
 
-            <div className="max-h-80 overflow-y-auto space-y-1 pr-1 no-scrollbar">
+            <div className="max-h-72 overflow-y-auto space-y-0.5 pr-0.5 no-scrollbar">
               {filteredItems.length === 0 ? (
-                <div className="py-6 text-center text-neutral-400 text-[11px]">
-                  No indicators found matching &quot;{searchQuery}&quot;
+                <div className="py-5 text-center text-neutral-400 text-[11px]">
+                  {category === "favorites"
+                    ? "No favorite indicators yet. Click ♥ on any item to pin it here."
+                    : category === "on_chart"
+                      ? "No active indicators on the chart."
+                      : `No indicators found matching "${searchQuery}"`}
                 </div>
               ) : (
-                filteredItems.map((ind) => {
-                  const isActive = activeIndicators.includes(ind.id);
-                  return (
-                    <div
-                      key={ind.id}
-                      onClick={() => onToggleIndicator(ind.id)}
-                      className={cn(
-                        "group w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs cursor-pointer text-left transition-colors border",
-                        isActive
-                          ? "bg-[#2962ff]/15 border-[#2962ff]/40 text-white font-medium"
-                          : "border-transparent hover:bg-[#2a2e39] text-neutral-300 hover:text-white",
-                      )}
-                    >
-                      <span className="w-4 h-4 shrink-0 flex items-center justify-center">
-                        {isActive ? (
-                          <Check className="h-3.5 w-3.5 text-[#2962ff] stroke-[2.5]" />
-                        ) : (
-                          <span
-                            className="w-2 h-2 rounded-full opacity-60"
-                            style={{ backgroundColor: ind.color }}
-                          />
-                        )}
-                      </span>
-                      <span className="flex-1 truncate" title={ind.label}>
-                        {ind.label}
-                      </span>
-                      {ind.isCustom && (
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-400 shrink-0">
-                          PINE
-                        </span>
-                      )}
-                      <span className="text-[10px] text-neutral-400 capitalize shrink-0">
-                        {ind.pane}
-                      </span>
-
-                      {/* {/} Pine Script Edit Option */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingIndicator(ind.id);
-                          setShowImportModal(true);
-                        }}
-                        className="opacity-0 group-hover:opacity-100 px-1 py-0.5 rounded hover:bg-[#2962ff]/20 text-neutral-400 hover:text-[#2962ff] font-mono text-[10px] transition-all shrink-0 ml-0.5 font-bold"
-                        title="Edit Pine Script ({/})"
-                      >
-                        {"{/}"}
-                      </button>
-
-                      {ind.isCustom && (
-                        <button
-                          onClick={(e) => handleDeleteCustom(e, ind.id)}
-                          className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-red-500/20 text-neutral-400 hover:text-red-400 transition-all shrink-0 ml-0.5"
-                          title="Delete custom script"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })
+                filteredItems.map((ind) => (
+                  <IndicatorMenuRow
+                    key={ind.id}
+                    item={ind}
+                    isActive={activeIndicators.includes(ind.id)}
+                    isFavorite={favorites.includes(ind.id)}
+                    onToggle={() => onToggleIndicator(ind.id)}
+                    onToggleFavorite={(e) => {
+                      e.stopPropagation();
+                      toggleFavorite(ind.id);
+                    }}
+                    onEditPine={(e) => {
+                      e.stopPropagation();
+                      setEditingIndicator(ind.id);
+                      setShowImportModal(true);
+                    }}
+                    onDeleteCustom={(e) => handleDeleteCustom(e, ind.id)}
+                  />
+                ))
               )}
             </div>
           </div>

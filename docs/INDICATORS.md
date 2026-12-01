@@ -10,35 +10,47 @@ This document covers the technical architecture, mathematical calculations, rend
 src/
 ├── lib/
 │   ├── indicators/                   # Pure calculation library (<200 lines each)
-│   │   ├── index.ts                  # Central barrel export
 │   │   ├── types.ts                  # Indicator definitions, settings & data types
+│   │   ├── registry.ts               # Indicator metadata, defaults & pane routing
 │   │   ├── moving-averages.ts        # SMA, EMA (multi-slot), VWAP
 │   │   ├── oscillators.ts            # RSI, MACD, Stochastic, ATR, CCI, Williams %R
-│   │   └── bands.ts                  # Bollinger Bands (middle, upper, lower)
-│   └── pinescript/                   # Custom Pine Script VM & Parser (<270 lines each)
+│   │   └── volatility.ts             # Bollinger Bands & ATR calculations
+│   └── pinescript/                   # Custom Pine Script VM & Parser (<300 lines each)
 │       ├── index.ts                  # Central barrel export
-│       ├── types.ts                  # AST types, plot/hline nodes, input specs
+│       ├── types.ts                  # AST types, plot/hline/box/line/label/table specs
 │       ├── parser.ts                 # Tokenizer & parser with multi-line folding & tuple support
+│       ├── parserHelpers.ts          # Color parser, argument splitter & line folder
 │       ├── evaluator.ts              # Mathematical AST evaluation VM over candles
-│       ├── pineVM.ts                 # Universal Pine Script Virtual Machine & Drawing Coordinator
-│       ├── pineRuntime.ts            # Dynamic drawing heap (boxes, lines, labels) & series cache
-│       ├── pineMigrator.ts           # Universal Pine Script v4 -> v5 transpiler & series call hoisting
-│       ├── pineTSRunner.ts           # PineTS runner, LRU execution caching & plot/drawing pipeline
+│       ├── evaluatorHelpers.ts       # Binary/comparison ops & TA/math dispatch
+│       ├── pineVM.ts                 # Specialized LuxAlgo simulator coordinator
+│       ├── pineRuntime.ts            # Dynamic drawing heap helpers & formatters
+│       ├── pineSanitizer.ts          # Code sanitizer, header booster & request.security_lower_tf shim
+│       ├── pineWorker.ts             # Dedicated Web Worker executing PineTS & simulators off-thread
+│       ├── pineMigrator.ts           # Comment/string-masked Pine v1-v4 -> v5 transpiler
+│       ├── pineMigratorTables.ts     # Masking, call rewriter & v3/v4/v5 symbol tables
+│       ├── pineMigratorHoist.ts      # Nested series history index hoisting pass
+│       ├── pineTSRunner.ts           # PineTS worker RPC, 15s timeout restart, hash cache & sample bars
 │       ├── pineTSExtractors.ts       # Drawing extractors (boxes, lines, labels, polylines, tables)
-│       ├── mathFunctions.ts          # Pure series TA math (SMA, EMA, RSI, MACD, Stdev, Cross, PivotHigh/Low)
+│       ├── pineTSResultBuilder.ts    # Shared PineTS initialization (symbol/tf/mintick) & result builder
+│       ├── mathFunctions.ts          # Pure series TA math (SMA, EMA, RSI, MACD, highest/lowest, etc.)
 │       ├── forecastEngine.ts         # LuxAlgo MACD price forecasting simulation & percentile cloud
 │       ├── liquiditySweepsEngine.ts  # LuxAlgo Liquidity Sweeps box/line simulation & breakout detection
 │       ├── liquiditySwingsEngine.ts  # LuxAlgo Liquidity Swings pivot boxes & level lines simulation
 │       ├── indicatorTemplates.ts     # Pine Script v5 code generator for built-in indicators
 │       ├── storage.ts                # LocalStorage sync, in-place updates & event dispatcher
-│       ├── samples.ts                # Built-in templates: Dual SMA, RSI, ATR Bands & LuxAlgo/AlphaTrend
-│       └── preloaded/                # Pre-loaded custom Pine indicators (<240 lines each)
+│       ├── samples.ts                # Built-in library & templates (Supertrend, ADX/DMI, Donchian, Keltner, LuxAlgo)
+│       └── preloaded/                # Pre-loaded custom Pine indicators (<300 lines each)
 │           ├── index.ts              # Preloaded registry and DEFAULT_PRELOADED_PINE_SCRIPTS array
 │           ├── macdForecast.ts       # LuxAlgo MACD Based Price Forecasting script & metadata
 │           ├── liquiditySweeps.ts    # LuxAlgo Liquidity Sweeps script & metadata
 │           ├── liquiditySwings.ts    # LuxAlgo Liquidity Swings script & metadata
-│           └── alphaTrend.ts         # KivancOzbilgic AlphaTrend script & metadata
+│           ├── alphaTrend.ts         # AlphaTrend script & metadata
+│           ├── fxEvoDeltaProfile.ts  # FX EVO Delta Profile (facade + fxEvoDeltaProfilePart1..3.ts)
+│           └── leBreaker.ts          # LE Breaker v1.9.2 (facade + leBreakerPart1..5.ts)
 ├── pages/trading/
+│   ├── useIndicators.ts              # Main-chart overlay & Pine worker lifecycle hook
+│   ├── useIndicatorsBuiltins.ts      # Built-in overlay series calculation & update hook
+│   ├── useIndicatorsPineApply.ts     # Applies Pine plots, primitives, forecast offsets & tables
 │   ├── bottom-indicators/            # Multi-pane stacked oscillator sub-chart system
 │   │   ├── BottomIndicatorsPanel.tsx # Coordinator rendering stacked sub-chart panes
 │   │   ├── IndicatorPane.tsx         # Individual sub-chart container with chart instance
@@ -54,8 +66,10 @@ src/
 │   │   ├── useIndicatorSeries.ts     # Series addition, removal, and styling
 │   │   └── types.ts                  # Configuration and pane state contracts
 │   └── chart-toolbar/
-│       ├── IndicatorMenu.tsx         # Dropdown with search, categories, and {/} Pine action
-│       ├── PineScriptEditorModal.tsx # Universal script editor, syntax validator & runner
+│       ├── IndicatorMenu.tsx         # Compact dropdown with search, ♥ Favorites/Active/Pine tabs & {/}
+│       ├── IndicatorMenuRow.tsx      # Compact row with heart favorites toggle & localStorage sync
+│       ├── PineScriptEditorModal.tsx # Universal script editor, file upload & worker test runner
+│       ├── PineEditorSubparts.tsx    # Line-numbered editor, footer & worker test console
 │       └── PineScriptImportModal.tsx # Backward-compatible facade for Pine imports
 └── components/indicator-settings/     # Indicator settings modal dialog
     ├── IndicatorSettingsModal.tsx    # Modal coordinator with real-time live chart preview & revert
@@ -95,7 +109,7 @@ All calculations are pure functions with zero DOM or React dependencies:
 
 ### B. Oscillators (`oscillators.ts`)
 - **RSI**: Wilder's 14-period smoothed Relative Strength Index bounded $[0, 100]$ with overbought (70), midline (50), and oversold (30) levels.
-- **MACD**: Fast EMA (12) minus Slow EMA (26). Signal line is 9-period EMA of MACD. Histogram is MACD minus Signal rendered using TradingView's 4-color momentum palette (`#26a69a` expanding bull, `rgba(38, 166, 154, 0.45)` waning bull, `#ef5350` expanding bear, `rgba(239, 83, 80, 0.45)` waning bear) anchored with a 0 baseline.
+- **MACD**: Fast EMA (12) minus Slow EMA (26). Signal line is 9-period EMA of MACD. Histogram is MACD minus Signal anchored with a 0 baseline, using TradingView's 4-color momentum palette (`#26a69a`, waning bull, `#ef5350`, waning bear) on full series builds and 2-color up/down updates on live ticks (`seriesUpdate.ts`).
 - **Stochastic Oscillator**:
   $$\%K = \frac{\text{Close} - \text{Lowest Low}_{14}}{\text{Highest High}_{14} - \text{Lowest Low}_{14}} \times 100, \quad \%D = \text{SMA}_3(\%K)$$
 - **ATR**: 14-period Wilder's smoothing of True Range $\max(H - L, |H - C_{\text{prev}}|, |L - C_{\text{prev}}|)$.
@@ -114,8 +128,8 @@ Oscillator indicators are rendered in vertically stacked panes below the main ch
 
 1. **Zero-Lag Subchart Synchronization (`useChartSync.ts`)**:
    - `mainChart.timeScale().subscribeVisibleLogicalRangeChange((range) => { ... })` synchronizes all sub-chart ranges at 60 FPS.
-   - Right price scale margins are matched on both charts via `minimumWidth: 80`.
-   - Crosshairs are bidirectionally tracked across all panes.
+   - Right price scale widths are kept aligned by polling `mainChart.priceScale("right").width()` every 1000ms to sync `minimumWidth` on the sub-chart.
+   - Main-chart crosshair moves mirror vertically onto sub-chart panes (`onSubCrosshair` updates the sub-chart's header readout).
    - User wheel interactions on subcharts engage a 1500ms debounce timer on `isSubInteractingRef`, preventing reciprocal range feedback loops.
 2. **Single Bottom Date Axis**:
    - Only the bottom-most active pane renders the time scale (`showTimeScale = index === activeBelow.length - 1`). Upper panes have `timeScale: { visible: false, borderVisible: false }`.
@@ -142,7 +156,7 @@ Traders can import TradingView Pine Script (v4/v5) files or paste code into the 
    - **PineTS Transpiler & Runtime**: Powered by LuxAlgo's official `pinets` engine, executing native Pine Script v5/v6 code directly with 1:1 bar-by-bar AST execution, historical series indexing (`[1]`), dynamic variable scoping (`var`/`varip`), user-defined types (UDTs), methods, and drawing heaps.
    - **Universal Historical Barstate & Syminfo Shims**:
      - Evaluates `barstate.isconfirmed` as true for historical candle calculation, strictly adhering to TradingView's specification where historical bars are closed and confirmed.
-     - Automatically supplies a robust price tick resolution fallback for `syminfo.mintick`, preventing `NaN` arithmetic cascades in volatility corridors, rolling profiles, and breakout filters.
+     - Automatically supplies `tickerId`, inferred chart `timeframe`, and asset-calibrated `syminfo.mintick` / `pricescale` via `createPineTS` (`pineTSResultBuilder.ts`), fixing `request.security(...)` multi-timeframe calls and `math.round_to_mintick(...)` across all instruments without hardcoded regex overrides.
      - Multi-variable tuple de-structuring and graceful shimming for `request.security_lower_tf` (supporting 1-tuple, 3-tuple, and 5-tuple forms like `[io, ih, il, ic, iv]`).
      - Supplies standard Kline timestamps (`openTime` and `closeTime`), unlocking native Pine Script date/session functions (`timeframe.change("D")`, `timeframe.change("W")`, `timeframe.change("M")`, `time_close`, and session anchor resets).
      - Automatic trailing garbage/stray keyword truncation for pasted user notes or dangling connector keywords.
@@ -150,7 +164,8 @@ Traders can import TradingView Pine Script (v4/v5) files or paste code into the 
      - **Candle Corridors & Profiles (`plotcandle`)**: Directly maps `plotcandle` layers (such as Zeiierman rolling candle pressure corridors and volume delta heatmaps) into bar-aligned bounding boxes with exact alpha tinting and background colors.
      - **Shaded Ribbon Polygon Fills (`fill`)**: Extracts `fill(...)` directives between plot series and hlines, mapping top and bottom values into continuous polygon bands with support for custom alpha and gradient values.
      - **Dynamic Labels & Badges (`label.new`)**: Maps labels with rounded pill badge backgrounds or clean floating text with dark drop shadows, white or custom text colors, vertical styles (`style_label_up`, `style_label_down`, `style_label_center`), and dynamic font sizing (`tiny` to `huge`).
-     - **Lines & Level Boxes**: Seamlessly extracts and maps native `box.new`, `line.new`, and `polyline.new` objects with exact colors, widths, styles, and text into chart primitives. Automatically suppresses default `#2962ff` borders when no border is specified and skips collapsed 0-width boxes.
+     - **Lines & Level Boxes**: Seamlessly extracts and maps native `box.new`, `line.new`, and `polyline.new` objects with exact colors, widths, styles (`solid`/`dashed`/`dotted`), and inside box text (`text`, `text_color`, `text_halign`, `text_valign`, `text_size`) into chart primitives (`pine-canvas-draw.ts`). Automatically suppresses default `#2962ff` borders when no border is specified, filters `barcolor`/`bgcolor` from emitting bogus line series, and skips collapsed 0-width boxes.
+    - **Labels & Directional Pointers**: Supports `style_label_up`, `style_label_down`, `style_label_left`, `style_label_right`, and centered badges, plus `border_width = 0` tables and horizontal rule divider rows in `PineTablesOverlay.tsx`.
    - **Input Overrides Integration**: Seamlessly maps reactive settings overrides (`customInputs`) to input definitions before execution.
    - **Supported TA functions**: `ta.sma`, `ta.ema`, `ta.rma` (Wilder's Running Moving Average), `ta.rsi`, `ta.atr`, `ta.highest`, `ta.lowest`, `ta.macd`, `ta.stdev`, `ta.cross`, `ta.crossover`, `ta.crossunder`, `ta.pivothigh`, `ta.pivotlow`.
    - **Supported Math & utility functions**: `math.abs`, `math.max`, `math.min`, `math.round`, `math.sqrt`, `nz`, `na`.
@@ -171,7 +186,10 @@ Traders can import TradingView Pine Script (v4/v5) files or paste code into the 
    - `overlay=false`: Dynamically mounts as an isolated pane in `BottomIndicatorsPanel`, rendering all visible plots (lines, columns, histograms, areas, and step-lines) with full PineTS AST execution and associated horizontal boundary levels (`hline`). Sub-chart shapes (`plotshape` / milestone circles, continuation diamonds, and exhaustion markers) are rendered directly inside the sub-chart canvas via a pane-level `PineRendererPrimitive`.
    - **Cross-Pane `force_overlay=true` Forwarding**: Any drawings created by sub-chart indicators with `force_overlay=true` (such as `Trend Exhaustion`'s 25 outer trend leg container boxes and birth/exhaustion diamonds) are automatically routed to the main chart candlestick primitive instead of polluting or distorting the oscillator's scale.
    - **Floating Pine Table HUD (`PineTablesOverlay.tsx`)**: Directly renders native Pine tables (`table.new`, `table.cell`, `table.merge_cells`) as clean TradingView-grade floating HUD cards (e.g. AlgoAlpha VWAP status dashboards and trend scanners) with exact positions (`top_right`, `bottom_left`, etc.), cell backgrounds, font sizes, text alignments, borders, and hover tooltips.
-5. **Universal Editor Modal (`PineScriptEditorModal.tsx`)**: Syntax highlighting, validation against active candles, and direct save & apply changes.
+5. **Universal Editor Modal (`PineScriptEditorModal.tsx`, `PineEditorSubparts.tsx`) & Indicator Menu (`IndicatorMenu.tsx`)**:
+   - **Line-Numbered Editor**: Synced line-number gutter, `Line:Col` cursor position, `@version` auto-upgrade indicator, `Tab`/auto-indent, `Ctrl+S` test run, and `Ctrl+Enter` save & apply.
+   - **Worker Test Console**: `Test Run` executes scripts via `runPineTSDetailed` on active/sample bars (`generateSampleCandles`), reporting migration warnings, execution time (`ms`), output counts, and runtime errors; runaway workers exceeding the 15s budget are terminated and cleanly respawned.
+   - **Compact Indicator Menu & Heart Favorites**: `IndicatorMenu` / `IndicatorMenuRow` persists favorited indicators in `localStorage` (`project_quant_indicator_favorites`) with compact rows, heart toggles, and `♥` Favorites / `Active` filter tabs.
 6. **1:1 TradingView Primitive Rendering Fidelity & High-Performance Caching**:
    - **Web Worker Background Execution (`pineWorker.ts` & `pineTSRunner.ts`)**:
      - All heavy Pine Script computations—including PineTS AST evaluation, specialized LuxAlgo Liquidity Swings ($O(N^2)$ checks), Liquidity Sweeps, and MACD Percentile Forecasting—run completely off the main UI thread in a dedicated Web Worker (`pineWorker.ts`).
@@ -194,9 +212,9 @@ Traders can import TradingView Pine Script (v4/v5) files or paste code into the 
    - `PineRendererPrimitive`: Renders boxes with column-width alignment (`halfBar` coverage), dashed/dotted level lines with accurate dash array patterns (`[4, 4]`), and clean floating labels with 6px vertical standoff, dark drop shadows, and exact TradingView style placement.
    - **Infinite RAF Loop Elimination**: `PineRendererPrimitive.dataUpdated` strictly updates internal views without invoking `this.requestUpdate()`, preventing cascading animation frame loops between series data updates and canvas redraws.
    - **Fill Band Viewport Culling**: Polyline ribbons and shaded fills index candle coordinates chronologically and cull points outside $[minBar - 5, maxBar + 5]$, eliminating redundant coordinate projections and reducing per-frame canvas operations by over 95%.
-   - **Universal PineTS Evaluation LRU Cache**: `runPineTS` maintains a 16-slot AST evaluation cache keyed on script hash, inputs, candle count, and last bar timestamp, eliminating duplicate VM executions across overlay and sub-chart consumers.
-   - **Line Series `setData` Deduplication**: Overlay series verify whether incoming data keys have changed before invoking `setData`, preventing redundant series recalculations.
-   - **Stable Table Identity**: Floating table overlays compare cell counts and IDs before dispatching state updates, preventing React re-render thrashing.
+   - **Universal PineTS Evaluation Cache**: `runPineTSDetailed` maintains an AST evaluation cache (resetting when `size > 32`) keyed on symbol, `hashPineCode`, inputs, candle count, and bar boundaries, eliminating duplicate VM executions across overlay and sub-chart consumers.
+   - **Line Series `setData` & Style Updates**: Overlay `setOrAdd` applies series option changes (`s.applyOptions(opts)`) and avoids redundant `setData` calls when keys match.
+   - **Stable Table Identity**: Floating table overlays compare serialized cell payloads (`JSON.stringify`) before dispatching state updates, ensuring cell edits re-render cleanly without unnecessary updates.
    - **Polygon Bounding-Box Culling**: Evaluates whole-polygon bounding ranges against viewport logical bounds instead of culling individual vertices, preventing forecast cones and cloud fills from slicing or distorting into dark quadrilateral slabs.
    - **Engine Isolation in `pineVM.ts`**: Dedicated engines (`computeLiquiditySwings`, `computeLiquiditySweeps`, `computeForecastAndFills`) strictly execute only when specifically matched against script flags (`isLiquiditySwings`, `isLiquiditySweeps`, `hasForecastPolyline`), preventing generic indicators with `max_lines_count = 500` (e.g. MACD Forecast) from mistakenly inheriting or merging drawing heaps.
    - **Non-Blocking Worker Guarantees (`pineTSRunner.ts` & `pineWorker.ts`)**: Backgrounds all AST script runs with a 15-second budget and strictly prevents synchronous fallback on browser main threads to prevent "Page Unresponsive" freezing.
@@ -256,10 +274,11 @@ To prevent memory leaks, GC pauses, and browser crashes ("Aw, Snap! Out of Memor
    - Both AST execution caches (`pineCacheRef` in `useIndicators.ts`, `compKey` in `useIndicatorCalculation.ts`, and `pineEvaluationCache` in `pineTSRunner.ts`), crosshair lookup maps (`timePriceMap` in `useIndicatorCalculation.ts`), and series buffers (`SeriesState` in `seriesUpdate.ts` / `useIndicatorSeries.ts`) fingerprint datasets using `firstBarTime`, `firstBarClose`, and indicator parameter keys (`lastParamsKey`).
    - Overlay series updates in `useIndicators.ts` (`setOrAdd`) also require `prevKey === dataKey` before using `s.update()`, ensuring parameter edits trigger a full `setData(...)`.
    - When switching coins/instruments (e.g. ADA to BTC) with identical bar counts and timestamps on the same timeframe, the difference in `firstBarClose` immediately invalidates the live-tick fast path, rebuilds `timePriceMap`, clears stale cache hits, re-evaluates Pine scripts for the new asset, and performs a complete `series.setData(...)`.
-6. **Main-Thread Pine Execution Guard & Native VM Fast-Path (`evaluator.ts` & `pineTSRunner.ts`)**:
-   - `evaluator.ts` routes specialized indicators (`isLiquiditySwings`, `isLiquiditySweeps`, `hasForecastPolyline`) directly to ultra-fast native TypeScript simulation engines (`liquiditySwingsEngine.ts`, `liquiditySweepsEngine.ts`, `forecastEngine.ts`), executing in ~3ms.
-   - `pineTSRunner.ts` evaluates the full historical candle window (up to 1,200 bars, `MAX_PINETS_BARS = 1200`), completely eliminating partial indicator application across older bars.
-   - `boostPineHeader` in `pineTSRunner.ts` automatically boosts `max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500` in the Pine indicator declaration, preventing PineTS from default-capping drawings at 50 and discarding older buy/sell labels and profile boxes.
+6. **Main-Thread Pine Execution Guard & Native VM Fast-Path (`evaluator.ts`, `parser.ts`, `pineWorker.ts` & `pineTSRunner.ts`)**:
+   - `parser.ts` detects `isLiquiditySwings` and `isLiquiditySweeps` strictly from the parsed `indicator(...)` / `study(...)` header title rather than scanning raw comments or tooltip strings, preventing unrelated PineTS scripts (such as `FX EVO Delta Profile`) whose tooltips mention `"liquidity sweeps"` from being hijacked into the legacy simulator.
+   - `pineWorker.ts` routes only the specialized LuxAlgo simulation scripts (`method forecast` / `MACD Based Price Forecasting`, `isLiquiditySwings`, `isLiquiditySweeps`) to native TypeScript engines (~3ms), while all general v1–v6 Pine scripts (including generic `polyline.new` scripts) execute through the full `PineTS` AST engine in the Web Worker and compare serialized table cells in `useIndicators.ts` so table content updates never go stale.
+   - `pineTSRunner.ts` passes the full candle window received by the hook to the worker (up to the chart's loaded candle count).
+   - `boostPineHeader` in `pineSanitizer.ts` automatically boosts `max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500` in the Pine indicator declaration, preventing PineTS from default-capping drawings at 50 and discarding older buy/sell labels and profile boxes.
 7. **Async Evaluation Token Cancellation & Re-entrant Execution (`useIndicators.ts`)**:
    - `activeEvalTokenRef` tags each run with symbol, timeframe, bar count, settings, and active indicators. In-flight async worker evaluations that complete after the user has toggled an indicator off or switched symbols are discarded before applying.
    - `latestSchedulePineRunRef` captures the latest execution closure, ensuring pending runs queued during in-flight evaluations execute with fresh state rather than stale closures.
@@ -276,7 +295,7 @@ To prevent memory leaks, GC pauses, and browser crashes ("Aw, Snap! Out of Memor
 
 ## 9. Pre-Loaded Custom Pine Script Indicators (`src/lib/pinescript/preloaded/`)
 
-Project Quant ships with 4 pre-loaded custom TradingView Pine Script indicators available out-of-the-box across all user profiles and sessions:
+Project Quant ships with 6 pre-loaded custom TradingView Pine Script indicators available out-of-the-box across all user profiles and sessions:
 
 1. **MACD Based Price Forecasting [LuxAlgo]** (`pine_lux_macd_forecast`):
    - Categorized under Main Chart Overlay (`overlay = true`).
@@ -287,13 +306,19 @@ Project Quant ships with 4 pre-loaded custom TradingView Pine Script indicators 
 3. **Liquidity Swings [LuxAlgo]** (`pine_lux_liquidity_swings`):
    - Categorized under Main Chart Overlay (`overlay = true`).
    - Institutional swing zones with wick/full-range boxes, order count, volume delta labels, and dynamic level lines.
-4. **AlphaTrend [KivancOzbilgic]** (`pine_alphatrend`):
+4. **AlphaTrend** (`pine_alphatrend`):
    - Categorized under Main Chart Overlay (`overlay = true`).
    - ATR and MFI/RSI momentum filter with blue/red trailing stop levels, cloud fill, and BUY/SELL shape signals.
+5. **FX EVO Delta Profile** (`pine_fxevo_delta_profile`):
+   - Categorized under Main Chart Overlay (`overlay = true`).
+   - Builds BSL/SSL 4-quadrant volume-delta zones with decay health labels, sweep reversal signals (`ABS`, `EXH`, `DIV`, `REJ`), and a live performance dashboard table.
+6. **LE Breaker v1.9.2** (`pine_le_breaker`):
+   - Categorized under Main Chart Overlay (`overlay = true`).
+   - Multi-timeframe (`request.security`) Breaker, Mitigation, Order Block, and Reaper FVG zone engine with HTF confluence and live status dashboard.
 
 ### Storage & Cross-Profile Hydration
 - Managed via `src/lib/pinescript/storage.ts`: `getCustomPineIndicators()` automatically seeds and merges any missing default indicators from `DEFAULT_PRELOADED_PINE_SCRIPTS` into `localStorage`.
-- Explicit user deletions are tracked in `DELETED_DEFAULTS_KEY` so deleted indicators are not resurrected, while ensuring all new profiles, incognito windows, or fresh browser sessions start with all 4 indicators pre-loaded and accessible in the Indicators dropdown menu and Pine editor templates.
+- Explicit user deletions are tracked in `DELETED_DEFAULTS_KEY` so deleted indicators are not resurrected, while ensuring all new profiles, incognito windows, or fresh browser sessions start with all 6 indicators pre-loaded and accessible in the Indicators dropdown menu and Pine editor templates.
 
 
 

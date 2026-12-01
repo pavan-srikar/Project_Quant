@@ -1,47 +1,16 @@
 import {
-  CandlestickChart,
   Check,
   ChevronDown,
-  Flame,
   Search,
   Settings,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { ComponentType } from "react";
 import type { ChartType } from "../../../hooks/useChartPreferences.ts";
 import { cn } from "../../../lib/utils.ts";
 import { ChartTypeSettingsModal } from "./ChartTypeSettingsModal.tsx";
-import { FootprintIcon } from "./ChartTypeSelector.tsx";
+import { CHART_TYPE_OPTIONS, type ChartTypeOption } from "./ChartTypeSelector.tsx";
 import type { ToolbarSymbolItem } from "./types.ts";
-
-export interface ChartTypeOption {
-  type: ChartType;
-  label: string;
-  description: string;
-  icon: ComponentType<{ className?: string }>;
-}
-
-export const CHART_TYPE_OPTIONS: ChartTypeOption[] = [
-  {
-    type: "candles",
-    label: "Candles",
-    description: "Standard Japanese Candlesticks",
-    icon: CandlestickChart,
-  },
-  {
-    type: "footprint",
-    label: "Footprint",
-    description: "Bid × Ask volume clusters at price levels",
-    icon: FootprintIcon,
-  },
-  {
-    type: "heatmap",
-    label: "Liquidation Heatmap",
-    description: "Estimated leveraged liquidation pools",
-    icon: Flame,
-  },
-];
 
 export interface SymbolAndChartTypeCapsuleProps {
   selectedSymbol: string;

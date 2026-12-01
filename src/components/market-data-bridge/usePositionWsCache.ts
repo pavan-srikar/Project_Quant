@@ -41,7 +41,8 @@ function bufferPositionOpened(
 
       startTransition(() => {
         queryClient.setQueryData<Position[]>(posKey, (old) => {
-          let next = [...(old ?? [])];
+          if (!old) return undefined;
+          let next = [...old];
           for (const e of entities) {
             // Evict any optimistic placeholder for this symbol+side (D cleanup)
             next = next.filter(
@@ -102,8 +103,9 @@ export function usePositionWsCache() {
 
       if (ev.eventType === "PositionUpdated") {
         startTransition(() => {
-          queryClient.setQueryData<Position[]>(posKey, (old) =>
-            (old ?? []).map((p) =>
+          queryClient.setQueryData<Position[]>(posKey, (old) => {
+            if (!old) return undefined;
+            return old.map((p) =>
               p.id === ev.positionId
                 ? {
                     ...p,
@@ -112,17 +114,18 @@ export function usePositionWsCache() {
                     entryPrice: ev.averagePrice ?? p.entryPrice,
                   }
                 : p,
-            ),
-          );
+            );
+          });
         });
         return;
       }
 
       if (ev.eventType === "PositionClosed") {
         startTransition(() => {
-          queryClient.setQueryData<Position[]>(posKey, (old) =>
-            (old ?? []).filter((p) => p.id !== ev.positionId),
-          );
+          queryClient.setQueryData<Position[]>(posKey, (old) => {
+            if (!old) return undefined;
+            return old.filter((p) => p.id !== ev.positionId);
+          });
         });
         // Closed positions list needs a refresh — coalesced so burst closes → 1 fetch
         coalesceInvalidation(queryClient, ["closedPositions", ev.accountId]);
@@ -132,6 +135,11 @@ export function usePositionWsCache() {
       // Unknown event type — coalesced invalidation
       coalesceInvalidation(queryClient, posKey);
     });
-    return unsub;
+    return () => {
+      unsub();
+      for (const t of _positionBatchTimers.values()) clearTimeout(t);
+      _positionBatchTimers.clear();
+      _positionBatchBuffers.clear();
+    };
   }, [queryClient]);
 }

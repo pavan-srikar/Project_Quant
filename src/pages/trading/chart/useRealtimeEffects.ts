@@ -42,7 +42,6 @@ export interface RealtimeEffectsParams {
   liveCandleTsRef: RefObject<number>;
   lastGapRefetchAtRef: RefObject<number>;
   initialLoadCompleteRef: RefObject<boolean>;
-  lastRenderedBarCountRef: RefObject<number>;
   hasUserPannedOrZoomedRef: RefObject<boolean>;
   isScrolledBackRef?: RefObject<boolean>;
   needsTfReframeRef?: RefObject<boolean>;
@@ -58,6 +57,7 @@ export interface RealtimeEffectsParams {
   slTpLinesRef: RefObject<any>; positions: Position[]; orders: Order[]; colors: ChartColors;
   symbolInfo?: Symbol; replayTradeEvents?: ReplayTradeEvent[];
   setCountdown: Dispatch<SetStateAction<string>>;
+  chartEpoch?: number;
 }
 
 export function useRealtimeEffects(params: RealtimeEffectsParams) {
@@ -65,12 +65,12 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     chartRef, candleSeriesRef, volumeSeriesRef, chartData, volumeData,
     selectedSymbol, timeframe, makeRtCtx, lastLoadKeyRef, lastLoadedSeriesRef,
     lastCandleRef, latestLiveCandleRef, liveCandleTsRef, lastGapRefetchAtRef,
-    initialLoadCompleteRef, lastRenderedBarCountRef, hasUserPannedOrZoomedRef,
+    initialLoadCompleteRef, hasUserPannedOrZoomedRef,
     isScrolledBackRef, needsTfReframeRef, isChangingTfRef, pendingHistoricalTargetRef,
     lastVisibleTimeRangeRef, preservedPriceRangeRef, preservedTimeScaleRef, setLegend, liveCandle, tick, drawingsRef,
     pipDigits, isReplaying, queryClient, chartPrefs, priceLineRef,
     slTpLinesRef, positions, orders, colors, symbolInfo,
-    replayTradeEvents, setCountdown,
+    replayTradeEvents, setCountdown, chartEpoch,
   } = params;
 
   const lastSetDataKeyRef = useRef<string>("");
@@ -170,7 +170,6 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     lastCandleRef.current = chartData[chartData.length - 1] ?? null;
     lastLoadKeyRef.current = loadKey;
     lastLoadedSeriesRef.current = series;
-    lastRenderedBarCountRef.current = chartData.length;
 
     if (!shouldReframe) {
       if (isChangingTfRef) isChangingTfRef.current = false;
@@ -229,7 +228,7 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
   }, [
     chartData, volumeData, selectedSymbol, timeframe, makeRtCtx, candleSeriesRef,
     volumeSeriesRef, lastLoadKeyRef, lastLoadedSeriesRef, lastCandleRef, latestLiveCandleRef,
-    setLegend, initialLoadCompleteRef, lastRenderedBarCountRef, hasUserPannedOrZoomedRef,
+    setLegend, initialLoadCompleteRef, hasUserPannedOrZoomedRef,
     chartRef, liveCandleTsRef, isChangingTfRef, isScrolledBackRef, needsTfReframeRef,
     pendingHistoricalTargetRef, lastVisibleTimeRangeRef, preservedPriceRangeRef,
     preservedTimeScaleRef, chartPrefs.autoScale,
@@ -288,7 +287,7 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
   ]);
 
   // 9. Replay trade event markers
-  useReplayMarkers(candleSeriesRef, replayTradeEvents, timeframe);
+  useReplayMarkers(candleSeriesRef, replayTradeEvents, timeframe, chartEpoch);
 
   // 10. Candle close countdown timer
   useCandleCountdown(timeframe, setCountdown);

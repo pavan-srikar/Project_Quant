@@ -16,6 +16,7 @@ export function ReplayScrubber({ accountId }: { accountId: string }) {
   const { data } = useReplaySession(accountId, replaySessionDate);
 
   const barRef = useRef<HTMLDivElement>(null);
+  const lastSeekAtRef = useRef(0);
 
   const tickBuffer = data?.tickBuffer ?? [];
   const tradeEvents = data?.tradeEvents ?? [];
@@ -34,6 +35,7 @@ export function ReplayScrubber({ accountId }: { accountId: string }) {
     (clientX: number) => {
       if (!barRef.current || !sessionDate || startMs == null || rangeMs <= 0) return;
       const rect = barRef.current.getBoundingClientRect();
+      if (rect.width <= 0) return;
       const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       const ts = new Date(startMs + pct * rangeMs).toISOString();
       accountsApi.replaySeek(accountId, sessionDate, ts).catch(() => null);
@@ -44,6 +46,7 @@ export function ReplayScrubber({ accountId }: { accountId: string }) {
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       e.currentTarget.setPointerCapture(e.pointerId);
+      lastSeekAtRef.current = performance.now();
       seekToX(e.clientX);
     },
     [seekToX],
@@ -52,6 +55,9 @@ export function ReplayScrubber({ accountId }: { accountId: string }) {
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.buttons !== 1) return;
+      const now = performance.now();
+      if (now - lastSeekAtRef.current < 120) return;
+      lastSeekAtRef.current = now;
       seekToX(e.clientX);
     },
     [seekToX],

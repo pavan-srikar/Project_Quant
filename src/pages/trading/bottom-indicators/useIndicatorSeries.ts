@@ -26,6 +26,7 @@ export function useIndicatorSeries(
   const currentSettingsKey = useMemo(() => {
     return JSON.stringify({
       type: selectedType,
+      visible: currentSettings.visible !== false,
       color: currentSettings.color,
       lineWidth: currentSettings.lineWidth,
       signalColor: currentSettings.signalColor,
@@ -33,6 +34,10 @@ export function useIndicatorSeries(
       histDownColor: currentSettings.histDownColor,
       overbought: currentSettings.overbought,
       oversold: currentSettings.oversold,
+      plotColors: currentSettings.plotColors,
+      plotLineWidths: currentSettings.plotLineWidths,
+      plotStyles: currentSettings.plotStyles,
+      plotVisibility: currentSettings.plotVisibility,
     });
   }, [selectedType, currentSettings]);
 
@@ -40,7 +45,7 @@ export function useIndicatorSeries(
     const chart = chartRef.current;
     if (!chart) return;
 
-    if (activeBelow.length === 0 || !indicatorData) {
+    if (activeBelow.length === 0 || !indicatorData || currentSettings.visible === false) {
       if (primitiveRef.current) {
         try {
           mainSeriesRef.current?.detachPrimitive(primitiveRef.current);

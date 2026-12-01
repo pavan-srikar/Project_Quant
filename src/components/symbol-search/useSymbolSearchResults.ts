@@ -51,14 +51,20 @@ export function useSymbolSearchResults({
 
   // Fetch Binance tickers on open
   useEffect(() => {
-    if (isOpen) {
-      setLoading(true);
-      getBinanceTickers()
-        .then((res) => {
-          setTickers(res);
-        })
-        .finally(() => setLoading(false));
-    }
+    if (!isOpen) return;
+    let cancelled = false;
+    setLoading(true);
+    getBinanceTickers()
+      .then((res) => {
+        if (!cancelled) setTickers(res);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen]);
 
   // Filtered results list

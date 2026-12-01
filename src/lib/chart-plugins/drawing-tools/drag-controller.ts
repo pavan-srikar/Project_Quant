@@ -91,7 +91,7 @@ export function shiftDrawing(
     return price === null ? null : { ...origin, price };
   }
   if (origin.type === "vertical") {
-    const p = shiftPoint(toPoint, entry.x1, entry.y1, dx, 0);
+    const p = shiftPoint(toPoint, entry.x1, entry.y1 ?? 0, dx, 0);
     return p ? { ...origin, time: p.time } : null;
   }
   if (origin.type === "position") return shiftPosition(toPoint, origin, entry, dx, dy);

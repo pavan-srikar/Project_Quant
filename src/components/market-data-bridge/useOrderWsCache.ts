@@ -1,7 +1,6 @@
 import { useEffect, startTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { wsClient } from "../../services/ws.ts";
-import { queryKeys } from "../../services/queries.ts";
 import type { Order } from "../../services/schemas.ts";
 import type { OrderWsEvent } from "./types.ts";
 import { coalesceInvalidation } from "./coalesceInvalidation.ts";
@@ -22,7 +21,7 @@ export function useOrderWsCache() {
       const ev = event as OrderWsEvent;
       if (!ev.accountId) return;
 
-      const ordKey = queryKeys.trading.orders(ev.accountId);
+      const baseOrdersKey = ["orders", ev.accountId] as const;
 
       if (
         ev._entity &&
@@ -32,9 +31,9 @@ export function useOrderWsCache() {
       ) {
         const entity = ev._entity;
         startTransition(() => {
-          // Upsert: replace if exists, append if new
-          queryClient.setQueryData<Order[]>(ordKey, (old) => {
-            if (!old) return [entity];
+          // Only patch already-cached queries so unmounted queries still fetch fresh data on mount
+          queryClient.setQueriesData<Order[]>({ queryKey: baseOrdersKey }, (old) => {
+            if (!old) return undefined;
             const idx = old.findIndex((o) => o.id === entity.id);
             if (idx >= 0) {
               const next = [...old];
@@ -48,7 +47,7 @@ export function useOrderWsCache() {
       }
 
       // Fallback for unrecognised events or missing enrichment
-      coalesceInvalidation(queryClient, ordKey);
+      coalesceInvalidation(queryClient, baseOrdersKey);
     });
     return unsub;
   }, [queryClient]);

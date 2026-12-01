@@ -5,7 +5,7 @@ import { api } from "../api";
 
 export function useBotActivityLogs(limit = 50) {
   return useQuery({
-    queryKey: ["bot-activity", "logs"],
+    queryKey: ["bot-activity", "logs", limit],
     queryFn: () => api.getBotActivityLogs(limit),
     refetchInterval: 10_000, // Auto-refresh every 10s
     staleTime: 5_000,

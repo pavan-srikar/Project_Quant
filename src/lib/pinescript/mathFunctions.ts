@@ -78,32 +78,35 @@ export function seriesATR(candles: CandleData[], len: number): number[] {
   return res;
 }
 
-export function seriesHighest(src: number[], len: number): number[] {
-  const res: number[] = new Array(src.length).fill(NaN);
-  for (let i = 0; i < src.length; i++) {
-    if (i < len - 1) continue;
-    let max = -Infinity;
-    for (let j = 0; j < len; j++) {
-      const v = src[i - j];
-      if (v !== undefined && v > max) max = v;
+function rollingExtreme(src: number[], len: number, max: boolean): number[] {
+  const n = src.length;
+  const res: number[] = new Array(n).fill(NaN);
+  if (!Number.isInteger(len) || len < 1 || n === 0) return res;
+  const q = new Int32Array(n);
+  let head = 0;
+  let tail = 0;
+  for (let i = 0; i < n; i++) {
+    const x = src[i];
+    if (x !== undefined && Number.isFinite(x)) {
+      if (max) {
+        while (tail > head && (src[q[tail - 1]!] ?? -Infinity) <= x) tail--;
+      } else {
+        while (tail > head && (src[q[tail - 1]!] ?? Infinity) >= x) tail--;
+      }
+      q[tail++] = i;
     }
-    res[i] = max;
+    while (tail > head && q[head]! <= i - len) head++;
+    if (i >= len - 1 && tail > head) res[i] = src[q[head]!]!;
   }
   return res;
 }
 
+export function seriesHighest(src: number[], len: number): number[] {
+  return rollingExtreme(src, len, true);
+}
+
 export function seriesLowest(src: number[], len: number): number[] {
-  const res: number[] = new Array(src.length).fill(NaN);
-  for (let i = 0; i < src.length; i++) {
-    if (i < len - 1) continue;
-    let min = Infinity;
-    for (let j = 0; j < len; j++) {
-      const v = src[i - j];
-      if (v !== undefined && v < min) min = v;
-    }
-    res[i] = min;
-  }
-  return res;
+  return rollingExtreme(src, len, false);
 }
 
 export function seriesMACD(

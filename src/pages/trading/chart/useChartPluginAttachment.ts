@@ -11,6 +11,7 @@ export interface UseChartPluginAttachmentParams {
   selectedSymbol: string;
   timeframe: Timeframe;
   symbolCategory?: string;
+  chartEpoch?: number;
 }
 
 export function useChartPluginAttachment({
@@ -21,6 +22,7 @@ export function useChartPluginAttachment({
   selectedSymbol,
   timeframe,
   symbolCategory,
+  chartEpoch,
 }: UseChartPluginAttachmentParams) {
   useEffect(() => {
     if (!candleSeriesRef.current) return;
@@ -33,5 +35,5 @@ export function useChartPluginAttachment({
       { isDark, timeframe, symbolCategory },
       chartPluginsRef.current,
     );
-  }, [activePlugins, isDark, selectedSymbol, timeframe, symbolCategory, candleSeriesRef, chartPluginsRef]);
+  }, [activePlugins, isDark, selectedSymbol, timeframe, symbolCategory, chartEpoch, candleSeriesRef, chartPluginsRef]);
 }

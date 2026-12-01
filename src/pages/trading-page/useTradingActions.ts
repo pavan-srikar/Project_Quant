@@ -156,6 +156,9 @@ export function useTradingActions({
           playTradeSound();
           handleFirstTrade();
         })
+        .catch((err) => {
+          toast.error("Order failed", getErrorMessage(err));
+        })
         .finally(() => {
           setConfirmLoading(false);
           setConfirmOrder(null);

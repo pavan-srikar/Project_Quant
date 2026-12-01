@@ -23,6 +23,48 @@ export interface CandleBar {
 let _tickRafId: number | null = null;
 let _liveTickRafId: number | null = null;
 
+function enqueueRafTick(
+  buffer: Map<string, TickEntry>,
+  committedMap: Record<string, TickEntry>,
+  symbols: Symbol[],
+  symbolName: string,
+  bid: number,
+  ask: number,
+  timestamp: number,
+  rafId: number | null,
+  setRafId: (id: number | null) => void,
+  commitUpdates: (updates: Record<string, TickEntry>) => void,
+) {
+  const pending = buffer.get(symbolName);
+  if (pending && pending.bid === bid && pending.ask === ask && pending.timestamp >= timestamp) return;
+  if (!pending) {
+    const committed = committedMap[symbolName];
+    if (committed && committed.bid === bid && committed.ask === ask && committed.timestamp >= timestamp) return;
+  }
+  if (!_symbolDecimals.has(symbolName)) {
+    const sym = symbols.find((s) => s.name === symbolName);
+    if (sym) _symbolDecimals.set(symbolName, _pipDecimals(sym.tickSize));
+  }
+  const decimals = _symbolDecimals.get(symbolName) ?? 5;
+  buffer.set(symbolName, {
+    bid,
+    ask,
+    timestamp,
+    bidFmt: bid.toFixed(decimals),
+    askFmt: ask.toFixed(decimals),
+  });
+  if (rafId === null) {
+    setRafId(
+      requestAnimationFrame(() => {
+        const updates = Object.fromEntries(buffer);
+        buffer.clear();
+        setRafId(null);
+        commitUpdates(updates);
+      }),
+    );
+  }
+}
+
 export interface TradingState extends WatchlistSlice {
   activeAccountId: string | null;
   accounts: Account[];
@@ -167,75 +209,33 @@ export const useTradingStore = create<TradingState>((set, get) => ({
   },
 
   updateTick: (symbolName, bid, ask, timestamp) => {
-    const pending = _pendingTicks.get(symbolName);
-    if (pending && pending.bid === bid && pending.ask === ask && pending.timestamp >= timestamp)
-      return;
-    if (!pending) {
-      const committed = get().ticks[symbolName];
-      if (
-        committed &&
-        committed.bid === bid &&
-        committed.ask === ask &&
-        committed.timestamp >= timestamp
-      )
-        return;
-    }
-    if (!_symbolDecimals.has(symbolName)) {
-      const sym = get().symbols.find((s) => s.name === symbolName);
-      if (sym) _symbolDecimals.set(symbolName, _pipDecimals(sym.tickSize));
-    }
-    const decimals = _symbolDecimals.get(symbolName) ?? 5;
-    _pendingTicks.set(symbolName, {
+    enqueueRafTick(
+      _pendingTicks,
+      get().ticks,
+      get().symbols,
+      symbolName,
       bid,
       ask,
       timestamp,
-      bidFmt: bid.toFixed(decimals),
-      askFmt: ask.toFixed(decimals),
-    });
-    if (_tickRafId === null) {
-      _tickRafId = requestAnimationFrame(() => {
-        const updates = Object.fromEntries(_pendingTicks);
-        _pendingTicks.clear();
-        _tickRafId = null;
-        set((s) => ({ ticks: { ...s.ticks, ...updates } }));
-      });
-    }
+      _tickRafId,
+      (id) => { _tickRafId = id; },
+      (updates) => set((s) => ({ ticks: { ...s.ticks, ...updates } })),
+    );
   },
 
   updateLiveTick: (symbolName, bid, ask, timestamp) => {
-    const pending = _pendingLiveTicks.get(symbolName);
-    if (pending && pending.bid === bid && pending.ask === ask && pending.timestamp >= timestamp)
-      return;
-    if (!pending) {
-      const committed = get().liveTicks[symbolName];
-      if (
-        committed &&
-        committed.bid === bid &&
-        committed.ask === ask &&
-        committed.timestamp >= timestamp
-      )
-        return;
-    }
-    if (!_symbolDecimals.has(symbolName)) {
-      const sym = get().symbols.find((s) => s.name === symbolName);
-      if (sym) _symbolDecimals.set(symbolName, _pipDecimals(sym.tickSize));
-    }
-    const decimals = _symbolDecimals.get(symbolName) ?? 5;
-    _pendingLiveTicks.set(symbolName, {
+    enqueueRafTick(
+      _pendingLiveTicks,
+      get().liveTicks,
+      get().symbols,
+      symbolName,
       bid,
       ask,
       timestamp,
-      bidFmt: bid.toFixed(decimals),
-      askFmt: ask.toFixed(decimals),
-    });
-    if (_liveTickRafId === null) {
-      _liveTickRafId = requestAnimationFrame(() => {
-        const updates = Object.fromEntries(_pendingLiveTicks);
-        _pendingLiveTicks.clear();
-        _liveTickRafId = null;
-        set((s) => ({ liveTicks: { ...s.liveTicks, ...updates } }));
-      });
-    }
+      _liveTickRafId,
+      (id) => { _liveTickRafId = id; },
+      (updates) => set((s) => ({ liveTicks: { ...s.liveTicks, ...updates } })),
+    );
   },
 
   updateCandleFromWs: (symbol, timeframe, bar) => {

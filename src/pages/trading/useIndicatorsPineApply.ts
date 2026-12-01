@@ -19,6 +19,7 @@ export interface ApplyPineResultParams {
     opts: any,
     dataKey?: string,
   ) => void;
+  removeSeriesKey?: (key: string) => void;
   pinePrimitivesRef: React.MutableRefObject<Map<string, PineRendererPrimitive>>;
   hadForecastRef: React.MutableRefObject<boolean>;
   tablesAcc: PineTable[];
@@ -34,6 +35,7 @@ export function applyPineEvaluationResult({
   chart,
   candleSeries,
   setOrAdd,
+  removeSeriesKey,
   pinePrimitivesRef,
   hadForecastRef,
   tablesAcc,
@@ -42,16 +44,20 @@ export function applyPineEvaluationResult({
     evalRes.plots.forEach((plot: any) => {
       if (plot.displayNone || plot.forceOverlay === false) return;
       const isRef = /reference/i.test(plot.title) || /init_value/i.test(plot.id) || /init_value/i.test(plot.title);
-      if (curSettings?.plotVisibility?.[plot.id] === false || curSettings?.plotVisibility?.[plot.title] === false) return;
+      const plotSeriesKey = `${type}_${plot.id}`;
+      if (curSettings?.plotVisibility?.[plot.id] === false || curSettings?.plotVisibility?.[plot.title] === false) {
+        removeSeriesKey?.(plotSeriesKey);
+        return;
+      }
       const pColor = curSettings?.plotColors?.[plot.id] ?? curSettings?.plotColors?.[plot.title] ?? (isRef ? "#787b86" : plot.color);
       const pWidth = curSettings?.plotLineWidths?.[plot.id] ?? curSettings?.plotLineWidths?.[plot.title] ?? (isRef ? 1 : ((plot.lineWidth as any) || 1.5));
       const pStyle = curSettings?.plotStyles?.[plot.id] ?? curSettings?.plotStyles?.[plot.title];
       const lineStyle = pStyle === "dashed" ? LineStyle.Dashed : pStyle === "dotted" ? LineStyle.Dotted : pStyle === "solid" ? LineStyle.Solid : (isRef ? LineStyle.Dashed : LineStyle.Solid);
-      setOrAdd(`${type}_${plot.id}`, plot.values, {
+      setOrAdd(plotSeriesKey, plot.values, {
         color: pColor, lineWidth: pWidth, lineStyle, lineType: isRef ? LineType.WithSteps : LineType.Simple,
         priceScaleId: "right", priceLineVisible: Boolean(curSettings?.labelsOnPriceScale),
         lastValueVisible: (curSettings?.labelsOnPriceScale !== false) && !isRef,
-      }, `${cacheKey}_${plot.id}`);
+      }, `${cacheKey}_${plot.id}_${pColor}_${pWidth}_${lineStyle}_${Boolean(curSettings?.labelsOnPriceScale)}`);
     });
   }
 

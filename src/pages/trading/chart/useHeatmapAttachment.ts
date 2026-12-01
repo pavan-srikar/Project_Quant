@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import type { IChartApi, ISeriesApi } from "lightweight-charts";
+import type { ISeriesApi } from "lightweight-charts";
 import type { ChartPreferences, ChartType } from "../../../hooks/useChartPreferences.ts";
 import { HeatmapPrimitive } from "../../../lib/chart-plugins/heatmap/heatmap-primitive.ts";
 import type { HeatmapColorMap } from "../../../lib/chart-plugins/heatmap/heatmap-types.ts";
@@ -7,7 +7,6 @@ import type { Candle } from "../../../services/schemas.ts";
 import type { ChartColors } from "./types.ts";
 
 export interface UseHeatmapAttachmentParams {
-  chartRef: RefObject<IChartApi | null>;
   candleSeriesRef: RefObject<ISeriesApi<"Candlestick"> | null>;
   allCandlesRef: RefObject<Candle[]>;
   chartType: ChartType;

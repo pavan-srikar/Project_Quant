@@ -125,6 +125,7 @@ export function generateFootprintBar(candle: Candle): FootprintBar {
   if (levels[pocIdx]) {
     levels[pocIdx]!.isPoc = true;
   }
+  const pocPrice = levels[pocIdx]?.price ?? candle.close;
 
   // Sort descending by price (highest price row at top, like a DOM ladder)
   levels.sort((a, b) => b.price - a.price);
@@ -152,7 +153,7 @@ export function generateFootprintBar(candle: Candle): FootprintBar {
     totalBuyVol: totalBuy,
     totalSellVol: totalSell,
     delta,
-    pocPrice: levels[pocIdx]?.price ?? candle.close,
+    pocPrice,
     levels,
   };
 }

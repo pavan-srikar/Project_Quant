@@ -46,21 +46,22 @@ export function PartialCloseTab({
           const rawAmt = (position.quantity * pct) / 100;
           const amt = isFutures
             ? Math.min(position.quantity, Math.max(1, Math.round(rawAmt)))
-            : rawAmt;
+            : Math.min(position.quantity, Math.max(0.01, Math.round(rawAmt * 100) / 100));
+          const displayAmt = isFutures ? String(amt) : amt.toFixed(2);
           return (
             <button
               key={pct}
-              onClick={() => setPartialQty(isFutures ? String(amt) : amt.toFixed(2))}
+              onClick={() => setPartialQty(displayAmt)}
               className={cn(
                 "text-[10px] py-2 rounded-lg border transition-colors font-medium",
-                parseFloat(partialQty) === amt
+                Math.abs(parseFloat(partialQty) - amt) < 1e-9
                   ? "bg-[#2962ff]/15 text-[#2962ff] border-[#2962ff]/40 font-bold"
                   : "bg-[#1e222d] border-[#2a2e39] text-neutral-400 hover:text-neutral-200 hover:bg-[#2a2e39]",
               )}
             >
               {pct}%
               <div className="text-[9px] text-neutral-500 font-mono">
-                {isFutures ? amt : amt.toFixed(2)}
+                {displayAmt}
               </div>
             </button>
           );

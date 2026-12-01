@@ -15,8 +15,12 @@ export const _pendingLiveTicks = new Map<string, TickEntry>();
 export const _symbolDecimals = new Map<string, number>();
 
 export function _pipDecimals(tickSize?: number | null): number {
-  if (!tickSize) return 5;
+  if (!tickSize || !Number.isFinite(tickSize) || tickSize <= 0) return 5;
   const s = String(tickSize);
+  if (s.includes("e-") || s.includes("E-")) {
+    const exp = parseInt(s.split(/e-/i)[1] || "2", 10);
+    return Number.isFinite(exp) ? Math.min(10, Math.max(0, exp)) : 5;
+  }
   const dot = s.indexOf(".");
   return dot >= 0 ? s.length - dot - 1 : 2;
 }

@@ -51,6 +51,8 @@ export function PineTablesOverlay({ tables }: PineTablesOverlayProps) {
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
       {tables.map((tbl) => {
         const posClass = getPositionClass(tbl.position);
+        const frameW = tbl.frameWidth ?? 1;
+        const borderW = tbl.borderWidth ?? 1;
         const frameColor = tbl.frameColor || "rgba(209, 212, 220, 0.2)";
         const borderColor = tbl.borderColor || "rgba(209, 212, 220, 0.08)";
         const bgColor = tbl.bgColor || "rgba(30, 41, 59, 0.88)";
@@ -61,7 +63,7 @@ export function PineTablesOverlay({ tables }: PineTablesOverlayProps) {
             className={`pointer-events-auto absolute ${posClass} select-none rounded-[4px] shadow-xl backdrop-blur-md transition-all`}
             style={{
               backgroundColor: bgColor,
-              border: `${tbl.frameWidth || 1}px solid ${frameColor}`,
+              border: frameW > 0 ? `${frameW}px solid ${frameColor}` : "none",
             }}
           >
             <table className="border-collapse text-left" style={{ borderSpacing: 0 }}>
@@ -70,9 +72,41 @@ export function PineTablesOverlay({ tables }: PineTablesOverlayProps) {
                   <tr key={`r_${rIdx}`}>
                     {row.map((cell: PineTableCell, cIdx) => {
                       if (cell.merged) return null;
+                      const isRuleRow =
+                        Boolean(cell.colSpan && cell.colSpan > 1) &&
+                        /^[━─\-_=]+$/.test(cell.text.trim());
+                      if (isRuleRow) {
+                        return (
+                          <td
+                            key={`c_${rIdx}_${cIdx}`}
+                            colSpan={cell.colSpan}
+                            className="p-0"
+                          >
+                            <div
+                              className="w-full"
+                              style={{
+                                height: "1px",
+                                backgroundColor: cell.textColor || frameColor,
+                                opacity: 0.75,
+                              }}
+                            />
+                          </td>
+                        );
+                      }
+
                       const sizeClass = getFontSizeClass(cell.size);
-                      const textAlign = cell.halign === "right" ? "text-right" : cell.halign === "center" ? "text-center" : "text-left";
-                      const vAlign = cell.valign === "top" ? "align-top" : cell.valign === "bottom" ? "align-bottom" : "align-middle";
+                      const textAlign =
+                        cell.halign === "right"
+                          ? "text-right"
+                          : cell.halign === "center"
+                            ? "text-center"
+                            : "text-left";
+                      const vAlign =
+                        cell.valign === "top"
+                          ? "align-top"
+                          : cell.valign === "bottom"
+                            ? "align-bottom"
+                            : "align-middle";
 
                       return (
                         <td
@@ -80,11 +114,11 @@ export function PineTablesOverlay({ tables }: PineTablesOverlayProps) {
                           colSpan={cell.colSpan && cell.colSpan > 1 ? cell.colSpan : undefined}
                           rowSpan={cell.rowSpan && cell.rowSpan > 1 ? cell.rowSpan : undefined}
                           title={cell.tooltip}
-                          className={`px-2.5 py-1 ${sizeClass} ${textAlign} ${vAlign} font-mono tracking-tight`}
+                          className={`px-2 py-0.5 ${sizeClass} ${textAlign} ${vAlign} font-mono tracking-tight whitespace-nowrap`}
                           style={{
                             color: cell.textColor || "#d1d4dc",
                             backgroundColor: cell.bgColor || "transparent",
-                            border: `${tbl.borderWidth || 1}px solid ${borderColor}`,
+                            border: borderW > 0 ? `${borderW}px solid ${borderColor}` : "none",
                           }}
                         >
                           {cell.text}

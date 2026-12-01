@@ -142,7 +142,7 @@ export function useIndicatorChart(
       chartRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeframe, _isDark]);
+  }, [timeframe]);
 
   useEffect(() => {
     chartRef.current?.applyOptions({

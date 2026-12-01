@@ -52,16 +52,32 @@ export function useTradingLayoutResize() {
 
   // Vertical resize: chart vs bottom panel
   const [bottomPanelHeight, setBottomPanelHeight] = useState(() => {
-    const saved = localStorage.getItem("bottomPanelHeight");
-    return saved ? parseInt(saved, 10) : 220;
+    try {
+      const saved = localStorage.getItem("bottomPanelHeight");
+      if (saved) {
+        const val = parseInt(saved, 10);
+        if (!isNaN(val) && val >= 100 && val <= 600) return val;
+      }
+    } catch {}
+    return 220;
   });
   const resizingRef = useRef(false);
   const resizeStartY = useRef(0);
   const resizeStartH = useRef(0);
+  const cleanupDragRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupDragRef.current?.();
+      cleanupDragRef.current = null;
+    };
+  }, []);
 
   const handleResizeStart = useCallback(
     (e: ReactMouseEvent | ReactTouchEvent) => {
       e.preventDefault();
+      if ("touches" in e && e.touches.length === 0) return;
+      cleanupDragRef.current?.();
       resizingRef.current = true;
       const clientY = "touches" in e ? e.touches[0]!.clientY : e.clientY;
       resizeStartY.current = clientY;
@@ -69,22 +85,30 @@ export function useTradingLayoutResize() {
 
       const onMove = (ev: MouseEvent | TouchEvent) => {
         if (!resizingRef.current) return;
+        if ("touches" in ev && ev.touches.length === 0) return;
         const y = "touches" in ev ? ev.touches[0]!.clientY : (ev as MouseEvent).clientY;
         const delta = resizeStartY.current - y;
         const newH = Math.max(100, Math.min(600, resizeStartH.current + delta));
         setBottomPanelHeight(newH);
       };
-      const onUp = () => {
+      const detach = () => {
         resizingRef.current = false;
-        setBottomPanelHeight((h) => {
-          localStorage.setItem("bottomPanelHeight", String(h));
-          return h;
-        });
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", onUp);
         window.removeEventListener("touchmove", onMove);
         window.removeEventListener("touchend", onUp);
+        if (cleanupDragRef.current === detach) cleanupDragRef.current = null;
       };
+      const onUp = () => {
+        detach();
+        setBottomPanelHeight((h) => {
+          try {
+            localStorage.setItem("bottomPanelHeight", String(h));
+          } catch {}
+          return h;
+        });
+      };
+      cleanupDragRef.current = detach;
       window.addEventListener("mousemove", onMove);
       window.addEventListener("mouseup", onUp);
       window.addEventListener("touchmove", onMove, { passive: false });
@@ -114,6 +138,8 @@ export function useTradingLayoutResize() {
   const handleRightResizeStart = useCallback(
     (e: ReactMouseEvent | ReactTouchEvent) => {
       e.preventDefault();
+      if ("touches" in e && e.touches.length === 0) return;
+      cleanupDragRef.current?.();
       rightResizingRef.current = true;
       setIsResizingRight(true);
 
@@ -126,6 +152,7 @@ export function useTradingLayoutResize() {
 
       const onMove = (ev: MouseEvent | TouchEvent) => {
         if (!rightResizingRef.current) return;
+        if ("touches" in ev && ev.touches.length === 0) return;
         const x = "touches" in ev ? ev.touches[0]!.clientX : (ev as MouseEvent).clientX;
         const delta = rightResizeStartX.current - x;
         const maxW = Math.min(750, Math.max(300, window.innerWidth - 350));
@@ -133,25 +160,29 @@ export function useTradingLayoutResize() {
         setRightPanelWidth(newW);
       };
 
-      const onUp = () => {
+      const detach = () => {
         rightResizingRef.current = false;
         setIsResizingRight(false);
         document.body.style.userSelect = "";
         document.body.style.cursor = "";
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+        window.removeEventListener("touchmove", onMove);
+        window.removeEventListener("touchend", onUp);
+        if (cleanupDragRef.current === detach) cleanupDragRef.current = null;
+      };
 
+      const onUp = () => {
+        detach();
         setRightPanelWidth((w) => {
           try {
             localStorage.setItem("rightPanelWidth", String(w));
           } catch {}
           return w;
         });
-
-        window.removeEventListener("mousemove", onMove);
-        window.removeEventListener("mouseup", onUp);
-        window.removeEventListener("touchmove", onMove);
-        window.removeEventListener("touchend", onUp);
       };
 
+      cleanupDragRef.current = detach;
       window.addEventListener("mousemove", onMove);
       window.addEventListener("mouseup", onUp);
       window.addEventListener("touchmove", onMove, { passive: false });

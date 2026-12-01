@@ -131,7 +131,8 @@
 }
 
 /* Safe area for bottom nav on notched devices */
-.safe-bottom {
+.safe-bottom,
+.safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -175,10 +176,7 @@
   scrollbar-width: none;
 }
 
-/* Safe area for bottom nav on notched devices */
-.safe-area-bottom {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
+/* Touch utilities */
 
 /* Prevent text selection on touch targets */
 .touch-action-pan-x {

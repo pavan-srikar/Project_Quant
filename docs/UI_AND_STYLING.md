@@ -11,30 +11,40 @@ src/
 ├── pages/
 │   ├── trading-page/                 # Master page layout coordinator (<280 lines each)
 │   │   ├── TradingPage.tsx           # Assembles header, main center view, and right sidebar
-│   │   ├── TradingPageHeader.tsx     # Brand header, symbol search trigger, layout toggles
+│   │   ├── TradingPageHeader.tsx     # Brand header wrapper + MarketClosedBanner
 │   │   ├── TradingMainArea.tsx       # Center area hosting tool rail, chart, bottom indicators
 │   │   ├── TradingCenterView.tsx     # Main chart canvas and bottom indicator splitters
-│   │   ├── TradingRightPanel.tsx     # Right sidebar switching: Watchlist / Order / Tree
-│   │   ├── TradingDialogContainer.tsx# Wrapper mounting confirm, modify, journal modals
-│   │   ├── MobileTradingSection.tsx  # Responsive drawer container for small viewports
+│   │   ├── TradingRightPanel.tsx     # Right sidebar switching: Watchlist / Order / DOM / AI Trader
+│   │   ├── TradingDialogContainer.tsx# Wrapper mounting symbol search, confirm & modify dialogs
+│   │   ├── MobileTradingSection.tsx  # Responsive mobile account bar & trading panel launcher
+│   │   ├── useTradingPageData.ts     # Aggregates account, positions, orders, ticks & PnL queries
+│   │   ├── useTradingActions.ts      # Order confirmation, one-click & quick-order handlers
+│   │   ├── useTradingChartControls.ts# Active indicators, drawings & plugin toggles
+│   │   ├── useTradingJournal.ts      # Journal panel & closed trade feedback hooks
 │   │   ├── useTradingLayoutResize.ts # Splitter dragging and panel width resize hooks
-│   │   ├── useTradingShortcuts.ts    # Global keyboard shortcuts (Alt+keys, Del, Esc)
-│   │   └── useChartViewportController.ts # Coordinates calendar-time & zoom across switches
+│   │   ├── useTradingShortcuts.ts    # Type-to-search keyboard shortcut for opening symbol search
+│   │   ├── useChartViewportController.ts # Coordinates calendar-time & zoom across switches
+│   │   └── types.ts                  # Shared trading page action and layout types
 │   └── trading/
-│       ├── chart-toolbar/            # Top horizontal chart toolbar (<250 lines each)
+│       ├── chart-toolbar/            # Top horizontal chart toolbar (<275 lines each)
 │       │   ├── ChartToolbar.tsx      # Main toolbar bar container
 │       │   ├── SymbolAndChartTypeCapsule.tsx # Unified enlarged symbol badge & chart type selector
-│       │   ├── SymbolPicker.tsx      # Active symbol trigger with live quote badge
-│       │   ├── TimeframeSelector.tsx # 1m, 5m, 15m, 1h, 4h, 1d quick buttons
-│       │   ├── ChartTypeSelector.tsx # Candles vs Footprint vs Liquidation Heatmap selector
+│       │   ├── SymbolPicker.tsx      # Active symbol trigger dropdown
+│       │   ├── TimeframeSelector.tsx # 1m, 5m, 15m, 1h, 4h, 1d, 1w quick buttons
+│       │   ├── ChartTypeSelector.tsx # Candles vs Footprint vs Liquidation Heatmap selector & options
 │       │   ├── ChartTypeSettingsModal.tsx # Dedicated modal for Footprint & Heatmap settings
 │       │   ├── HeatmapSettingsTab.tsx # Heatmap intensity, band height, and colormap options
-│       │   ├── IndicatorMenu.tsx     # Indicator dropdown with search, categories & {/} Pine action
-│       │   ├── PineScriptEditorModal.tsx # Universal indicator Pine Script editor modal
+│       │   ├── DrawingToolsDropdown.tsx # Quick drawing tools dropdown menu
+│       │   ├── ToolButton.tsx        # Reusable compact toolbar icon/action button
+│       │   ├── IndicatorMenu.tsx     # Indicator dropdown with search, ♥ Favorites, Active & {/} Pine
+│       │   ├── IndicatorMenuRow.tsx  # Indicator menu item with heart favorite toggle
+│       │   ├── PineScriptEditorModal.tsx # Universal indicator Pine Script editor & test runner
+│       │   ├── PineEditorSubparts.tsx # Line-numbered editor, cursor bar & worker console
 │       │   ├── PineScriptImportModal.tsx # Backward-compatible facade for Pine imports
-│       │   ├── PluginsDropdown.tsx   # Toggles session breaks & delta tooltip
-│       │   ├── RightPanelSelector.tsx# Toggles right sidebar between Watchlist and Orders
-│       │   └── LivePriceBadge.tsx    # Live price ticker badge with 24h % change
+│       │   ├── PluginsDropdown.tsx   # Toggles crosshair, session, session-breaks, bands, tooltip, delta-tooltip
+│       │   ├── RightPanelSelector.tsx# Switches right sidebar (Watchlist, Order, DOM, AI Trader)
+│       │   ├── LivePriceBadge.tsx    # Live price ticker badge with 24h % change
+│       │   └── types.ts              # Shared toolbar symbol & option types
 │       ├── drawing-rail/             # Left vertical tool rail (<200 lines each)
 │       │   ├── DrawingToolRail.tsx   # Primary tool rail with active indicators & magnets
 │       │   ├── CompactRail.tsx       # Compact rail variant for narrower screens
@@ -68,12 +78,24 @@ src/
 │   │   ├── ColorPicker.tsx           # Palette swatch button with inline & flyout popovers
 │   │   ├── ColorPickerContext.tsx    # Context managing flyout positioning & active target
 │   │   └── RgbPickerPanel.tsx        # 2D saturation/brightness spectrum, Hue & Opacity sliders
+│   ├── indicator-settings/           # Universal indicator & Pine input/style settings modal
+│   │   ├── IndicatorSettingsModal.tsx# Modal coordinator with live preview & revert
+│   │   ├── IndicatorInputsTab.tsx    # Numeric steppers & Pine inputs delegator
+│   │   ├── PineScriptInputsSection.tsx # Inline-grouped Pine inputs, colors & steppers
+│   │   ├── IndicatorStyleTab.tsx     # Color pickers, line widths & Pine plot styles
+│   │   ├── PineScriptStyleSection.tsx# Plot styles, precision & status line toggles
+│   │   ├── IndicatorVisibilityTab.tsx# Timeframe visibility toggles
+│   │   ├── EmaSlotsSection.tsx       # Multi-EMA 5-slot manager
+│   │   ├── NumberStepper.tsx         # Decrement/increment numeric input
+│   │   ├── ColorPickerOverlay.tsx    # Desktop/mobile RGB color flyout
+│   │   └── types.ts                  # Settings modal types
 │   └── mobile-trading/               # Dedicated mobile trading drawer (<200 lines each)
-│       ├── MobileTradingPanel.tsx    # Draggable bottom sheet drawer
+│       ├── MobileTradingPanel.tsx    # Horizontal swipe tabbed drawer (Order / Positions / Alerts)
 │       ├── MobileOrderTab.tsx        # Compact touch-friendly order form
 │       ├── MobilePositionsTab.tsx    # Card-based active position list
 │       ├── MobileSymbolSelector.tsx  # Compact symbol dropdown with price badge
-│       └── MobileAccountBar.tsx      # Account equity, margin, and unrealized PnL summary
+│       ├── MobileAccountBar.tsx      # Account equity, margin, and unrealized PnL summary
+│       └── types.ts                  # Mobile tab & position contracts
 └── styles/
     ├── global.css                    # Tailwind directives & base styles
     ├── theme.css                     # CSS variables for light/dark color tokens
@@ -87,13 +109,13 @@ src/
 The terminal utilizes a three-column CSS flex layout:
 1. **Left Drawing Rail**: Fixed width (48px default, 36px compact).
 2. **Center Main Area**:
-   - `ChartToolbar`: Fixed top bar (38px height).
+   - `ChartToolbar`: Top toolbar strip (`px-3 py-1.5`, horizontal scroll on mobile, wrap on desktop).
    - `ChartPanel`: Takes remaining height or splits with `BottomIndicatorsPanel`.
    - Draggable horizontal splitter: Adjusted via `useTradingLayoutResize.ts`, persisted in `localStorage`.
    - `BottomPanel`: Tabbed tray (Positions, Orders, History) with minimize toggle.
 3. **Right Sidebar**:
-   - Resizable width ($280\text{px} - 450\text{px}$), draggable divider.
-   - Hosts `WatchlistPanel`, `OrderPanel`, or `ObjectTreePanel`.
+   - Resizable width ($260\text{px}$ up to `Math.min(750, window.innerWidth - 350)`), draggable divider with unmount cleanup.
+   - Hosts `WatchlistPanel`, `OrderPanel`, `DOMPanel`, or `AiTraderPanel`.
 
 ### Combined Symbol & Chart Visualization Capsule (`SymbolAndChartTypeCapsule.tsx`)
 Inspired by TradingView's compact header layout, the symbol search trigger and the chart type visualization selector are unified into a single rounded pill:
@@ -114,17 +136,14 @@ The toolbar uses professional TradingView/CoinGlass-aligned vector iconography:
 
 ## 3. Color System & Theme Tokens (`src/styles/theme.css`)
 
-Project Quant features a complete financial color token system implemented via CSS custom variables:
+Project Quant implements HSL CSS custom properties in `src/styles/theme.css`:
 
-| Token | Dark Theme | Light Theme | Usage |
-| :--- | :--- | :--- | :--- |
-| `--bg-primary` | `#131722` | `#ffffff` | Primary canvas & panel background |
-| `--bg-secondary` | `#1e222d` | `#f0f3fa` | Header, sidebar & toolbars |
-| `--bg-card` | `#2a2e39` | `#e0e3eb` | Cards, popovers & dropdown menus |
-| `--color-border` | `#2a2e39` | `#e0e3eb` | Panel borders & dividers |
-| `--color-bullish` | `#089981` | `#089981` | Green up candles, profitable PnL |
-| `--color-bearish` | `#f23645` | `#f23645` | Red down candles, losing PnL |
-| `--color-brand` | `#2962ff` | `#2962ff` | Active tab highlights, indicators divider |
+| Token Group | CSS Variables | Purpose |
+| :--- | :--- | :--- |
+| **Surfaces & Ink** | `--background`, `--foreground`, `--card`, `--secondary`, `--muted`, `--panel-header` | Page canvas, headers, sidebars, cards & panels |
+| **Borders & Focus** | `--border`, `--input`, `--ring`, `--radius`, `--glow` | Panel borders, form outlines & focus rings |
+| **Brand & Accent** | `--primary`, `--accent` | Active controls, primary buttons & highlights |
+| **Trading Semantics** | `--buy`, `--sell`, `--success`, `--destructive`, `--warning` | Bullish/bearish actions, positive/negative PnL & alerts |
 
 ---
 
@@ -132,6 +151,6 @@ Project Quant features a complete financial color token system implemented via C
 
 For viewports under `768px`:
 - Desktop sidebars (OrderPanel, Watchlist) automatically collapse into the background.
-- `MobileTradingPanel.tsx` mounts as a swipeable bottom sheet drawer.
+- `MobileTradingPanel.tsx` mounts in a bottom sheet with horizontal swipe tabs (`Order`, `Positions`, `Alerts`).
 - Hit detection radiuses in `touch.ts` are scaled by $2\times$ (`TOUCH_HIT_SCALE`) for reliable finger interaction.
 - Long-press ($500\text{ms}$) opens drawing settings without requiring double-tap.

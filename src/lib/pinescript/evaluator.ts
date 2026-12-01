@@ -2,7 +2,7 @@ import type { CandleData, IndicatorPoint } from "../indicators/types";
 import type { ParsedPineScript } from "./parser";
 import type { PineEvaluationResult, PinePlot } from "./types";
 import { seriesLag, seriesMACD } from "./mathFunctions";
-import { evalBinaryOp, evalComparisonOp, evalTAFunction, evalMathOrSpecialFunction, evaluateDrawings } from "./evaluatorHelpers";
+import { evalBinaryOp, evalComparisonOp, evalTAFunction, evalMathOrSpecialFunction, evaluateDrawings, unwrapOuterParens } from "./evaluatorHelpers";
 import { splitArgs } from "./parserHelpers";
 import { runPineTS } from "./pineTSRunner";
 
@@ -37,7 +37,7 @@ export function evaluatePineScript(
   }
 
   function resolve(expr: string): any {
-    expr = expr.trim();
+    expr = unwrapOuterParens(expr);
     if (!expr) return NaN;
 
     const strMatch = expr.match(/^["']([^"']*)["']$/);
@@ -143,21 +143,26 @@ export function evaluatePineScript(
       return evalComparisonOp(compMatch[1], left, right, n);
     }
 
-    // Binary arithmetic
-    for (const op of ["+", "-", "*", "/"]) {
+    // Binary arithmetic (scan each precedence group right-to-left for left-associative evaluation)
+    for (const ops of [
+      ["+", "-"],
+      ["*", "/"],
+    ]) {
       let depth = 0;
       let opIdx = -1;
+      let matchedOp = "";
       for (let i = expr.length - 1; i >= 0; i--) {
-        const ch = expr[i];
-        if (ch === ")") depth++;
-        else if (ch === "(") depth--;
-        else if (depth === 0 && ch === op && i > 0 && expr[i - 1] !== "(") {
+        const ch = expr[i]!;
+        if (ch === ")" || ch === "]") depth++;
+        else if (ch === "(" || ch === "[") depth--;
+        else if (depth === 0 && ops.includes(ch) && i > 0 && expr[i - 1] !== "(") {
           opIdx = i;
+          matchedOp = ch;
           break;
         }
       }
       if (opIdx !== -1) {
-        return evalBinaryOp(op, resolve(expr.substring(0, opIdx)), resolve(expr.substring(opIdx + 1)), n);
+        return evalBinaryOp(matchedOp, resolve(expr.substring(0, opIdx)), resolve(expr.substring(opIdx + 1)), n);
       }
     }
 
@@ -254,10 +259,11 @@ export async function evaluatePineScriptAsync(
   parsed: ParsedPineScript,
   customInputs: Record<string, any> = {},
   rawCode?: string,
+  symbol?: string,
 ): Promise<PineEvaluationResult> {
   const code = rawCode || parsed.rawCode;
   if (code) {
-    const tsRes = await runPineTS(candles, code, customInputs);
+    const tsRes = await runPineTS(candles, code, customInputs, symbol);
     if (
       tsRes &&
       (tsRes.plots.length > 0 ||

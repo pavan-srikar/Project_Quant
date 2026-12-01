@@ -15,6 +15,15 @@ export function useLineCrossAlerts(
 ) {
   const alertMidRef = useRef<number | null>(null);
   const alertFiredRef = useRef<Map<string, number>>(new Map());
+  const prevSymbolRef = useRef(selectedSymbol);
+
+  useEffect(() => {
+    if (prevSymbolRef.current !== selectedSymbol) {
+      prevSymbolRef.current = selectedSymbol;
+      alertMidRef.current = null;
+      alertFiredRef.current.clear();
+    }
+  }, [selectedSymbol]);
 
   useEffect(() => {
     if (!tick) return;

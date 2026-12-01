@@ -11,9 +11,11 @@ import {
   type IndicatorType,
 } from "../../../lib/indicators.ts";
 import {
+  CUSTOM_PINE_UPDATED_EVENT,
   getCustomPineIndicators,
   parsePineScript,
   evaluatePineScriptAsync,
+  hashPineCode,
 } from "../../../lib/pinescript";
 import { toIndicatorCandles } from "../utils.ts";
 import type { IndicatorCalculatedData } from "./types.ts";
@@ -32,11 +34,18 @@ export function useIndicatorCalculation(
     [indCandles.length, firstBarTime, lastBarTime],
   );
   const [asyncPineData, setAsyncPineData] = useState<IndicatorCalculatedData>(null);
+  const [pineRevision, setPineRevision] = useState(0);
   const lastComputedKeyRef = useRef<string>("");
   const activeCompKeyRef = useRef<string>("");
   const timePriceMapRef = useRef<Map<number, number>>(new Map());
   const prevDataLenRef = useRef<number>(0);
   const prevMapKeyRef = useRef<string>("");
+
+  useEffect(() => {
+    const onPineUpdated = () => setPineRevision((v) => v + 1);
+    window.addEventListener(CUSTOM_PINE_UPDATED_EVENT, onPineUpdated);
+    return () => window.removeEventListener(CUSTOM_PINE_UPDATED_EVENT, onPineUpdated);
+  }, []);
 
   useEffect(() => {
     if (!selectedType.startsWith("pine_") || indCandles.length === 0) {
@@ -57,7 +66,7 @@ export function useIndicatorCalculation(
       ...(custom.inputs || {}),
       ...(currentSettings.pineInputs || {}),
     };
-    const compKey = `${selectedType}_${custom.code.length}_${JSON.stringify(mergedInputs)}_${firstBarTime}_${firstBarClose}_${indCandles.length}_${lastBarTime}`;
+    const compKey = `${selectedType}_${hashPineCode(custom.code)}_${JSON.stringify(mergedInputs)}_${firstBarTime}_${firstBarClose}_${indCandles.length}_${lastBarTime}_${pineRevision}`;
     if (lastComputedKeyRef.current === compKey && asyncPineData) {
       return;
     }
@@ -78,7 +87,7 @@ export function useIndicatorCalculation(
               currentSettings.plotVisibility?.[p.title] ??
               true),
         );
-        const firstPlot = visiblePlots[0] ?? evalRes.plots[0];
+        const firstPlot = visiblePlots[0];
         const pts = firstPlot ? firstPlot.values : [];
         const plots = visiblePlots.map((p) => ({
           id: p.id,
@@ -129,6 +138,7 @@ export function useIndicatorCalculation(
     currentSettings.plotColors,
     currentSettings.plotLineWidths,
     currentSettings.plotStyles,
+    pineRevision,
   ]);
 
   const indicatorData = useMemo<IndicatorCalculatedData>(() => {

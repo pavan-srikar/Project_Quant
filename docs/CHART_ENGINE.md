@@ -8,7 +8,9 @@ This document details the inner workings of Project Quant' core charting engine,
 
 ```
 src/pages/trading/chart/
-├── ChartPanel.tsx               # Master viewport coordinator (<270 lines)
+├── ChartPanel.tsx               # Master viewport coordinator (<300 lines)
+├── ChartDialogs.tsx             # Floating drawing & indicator context menus/dialogs
+├── PineTablesOverlay.tsx        # Renders native Pine Script table HUD overlays
 ├── chartConfig.ts               # Options factory (theme, scales, grid, layout)
 ├── chartSeriesInit.ts           # Initializes CandlestickSeries & VolumeHistogram
 ├── chartFraming.ts              # Mathematical framing of latest bars + right margin
@@ -51,13 +53,13 @@ src/pages/trading/chart/
 1. **Instantiation**:
    `chartConfig.ts` creates the chart instance using `createChart(container, options)`:
    - `layout`: Background color from `theme.css`, mono font (`11px`).
-   - `rightPriceScale`: Auto-scaling enabled with margins `{ top: 0.06, bottom: 0.18 }` to leave space for volume.
-   - `timeScale`: Minimum bar spacing `1.5px` to prevent sub-pixel bar collapse.
+   - `rightPriceScale`: `autoScale` disabled by default (`chartPrefs.autoScale ?? false`) with margins `{ top: 0.06, bottom: 0.18 }` to leave space for volume.
+   - `timeScale`: Initial minimum bar spacing `1.5px` in `chartConfig.ts` (dynamically adjusted to `0.5px` in `useChartOptionSync.ts`).
 2. **Series Construction**:
    `chartSeriesInit.ts` adds:
    - Primary `CandlestickSeries` with `#d1d4dc` (ash grey bullish) and `#5d606b` (dark grey bearish) styling.
-   - Secondary `HistogramSeries` for volume on an overlay scale with `scaleMargins: { top: 0.82, bottom: 0 }`, matching the ash grey (`rgba(209, 212, 220, 0.4)`) and dark grey (`rgba(93, 96, 107, 0.4)`) theme colors. Visibility in `useChartOptionSync.ts` respects both active indicator membership (`"VOL"`) and the per-indicator eye toggle (`indicatorSettings.VOL.visible !== false`).
-   - Dashed Bid and Ask price lines created on `candleSeries.createPriceLine` (disabled by default unless toggled on).
+   - Secondary `HistogramSeries` for volume on an overlay scale with `scaleMargins: { top: 0.85, bottom: 0 }`, matching the ash grey (`rgba(209, 212, 220, 0.4)`) and dark grey (`rgba(93, 96, 107, 0.4)`) theme colors. Visibility in `useChartOptionSync.ts` respects both active indicator membership (`"VOL"`) and the per-indicator eye toggle (`indicatorSettings.VOL.visible !== false`).
+   - Dashed Bid and Ask price lines (and fallback `midLine` when both are hidden) managed dynamically in `useRealtimeEffects.ts` via `bidAskLines.ts`.
 
 ---
 
@@ -88,16 +90,13 @@ export function frameLatestCandles(
   chart: IChartApi | null,
   barCount: number,
   autoScale: boolean = false,
-): void {
-  if (!chart || barCount <= 0) return;
-  const ts = chart.timeScale();
-  const visibleBars = Math.min(barCount, 80);
-  const from = Math.max(0, barCount - visibleBars);
-  const to = barCount + 8; // 8 bars right margin for comfortable forward view
-  ts.setVisibleLogicalRange({ from, to });
-  if (autoScale) chart.priceScale("right").applyOptions({ autoScale: true });
-}
+  preservedPriceRange?: { min: number; max: number } | null,
+  preservedTimeScale?: ChartTimeScaleState | null,
+  data?: readonly { time: Time }[],
+  series?: ISeriesApi<"Candlestick"> | null,
+): void
 ```
+Frames the latest window (`visibleBars`, preserving `barSpacing` and `rightOffset` when `preservedTimeScale` is supplied, without clamping `from` to `0` on `>= 100`-bar datasets) and applies `autoScale` only as requested.
 A second pass runs on `requestAnimationFrame` to ensure correct framing after the browser DOM layout pass.
 When switching instruments (`selectedSymbol`), `autoScale: true` is momentarily triggered to fit the price range of the new instrument (e.g. from Bitcoin's $60k+ to Solana's $72), and then locked to `autoScale: false` on requestAnimationFrame unless the user has explicitly enabled `autoScale` in chart preferences.
 When loading older historical candles (going back in time via continuous pagination), the chart's price scale remains completely untouched and never automatically turns on `autoScale: true`, ensuring auto-scale ("fits data to screen") remains strictly off by default unless manually enabled by the user in the context menu.
@@ -154,10 +153,10 @@ The charting engine implements seamless bidirectional infinite pagination:
    - Older bars are prepended to the series and logical range is adjusted by the prepended bar count, maintaining the user's visual position.
 
 2. **Forward Pagination (Newer Data / Toward Live Edge)**:
-   - Evaluated by `isLoadForwardEligible(logicalRange, totalBars, newestBarMs)`:
-     - Triggers when `barsAfter <= 25` (scrolling toward the right edge of loaded history).
-     - ONLY triggers if the newest loaded bar is genuinely in the past (`newestBarMs < Date.now() - 2 * intervalMs`).
-   - Calls `fetchNewerRange()`, which requests contiguous subsequent klines via `candleRepository.fetchNewer()`.
+   - Evaluated by `isLoadForwardEligible(state, series, range, timeframe, ...)`:
+     - Triggers when `barsAfter <= LOAD_MORE_THRESHOLD (20)` (scrolling toward the right edge of loaded history).
+     - ONLY triggers if the newest loaded bar is genuinely in the past (`nowMs - newestMs > intervalMs * 3`).
+   - Calls `fetchNewerRange()`, which requests contiguous subsequent klines via `api.getCandles(...)`.
    - Bars are appended to the series via `onLoaded(bars, isForward = true)`. Because forward-loaded bars extend into the right void without shifting existing bar indices, no synthetic offset is applied to `logicalRange`, completely eliminating voids when scrolling or switching timeframes.
 
 ---
@@ -204,7 +203,7 @@ When switching timeframes on the same symbol (e.g. 4H → 1H, 4H → 30m), Tradi
    - Clamping to artificial bounds (e.g. 80 or 150 bars) is eliminated, faithfully preserving the user's zoom whether zoomed in to a few candles or zoomed out to hundreds of bars.
 3. **Symbol Switch Zoom Preservation**:
    - Before destroying a chart on symbol change, `useChartLifecycle.ts` captures the active `ChartTimeScaleState` (`barSpacing`, `visibleBars`, `rightOffset`) into `preservedTimeScaleRef`.
-   - `resolvePreservedTimeScale` in `useChartStateRefs.ts` carries over the zoom ratio (excluding `lastVisibleTime` and historical `scrollPosition`) so `frameLatestCandles` preserves the user's exact candle zoom across coin switches while price-scale `autoScale` remains governed by `chartPrefs.autoScale`.
+   - `resolvePreservedTimeScale` in `useChartStateRefs.ts` carries over the zoom ratio (`barSpacing`, `visibleBars`, `rightOffset`, and `scrollPosition: Math.max(refEntry.state.rightOffset ?? 6, 0)`, excluding `lastVisibleTime`) so `frameLatestCandles` preserves the user's exact candle zoom across coin switches while price-scale `autoScale` remains governed by `chartPrefs.autoScale`.
 4. **Primary Timeframe Background Prefetching**:
    - `useChartViewportController` prefetches primary intervals (`15m`, `30m`, `1h`, `4h`, `1d`) via `prefetchCandles(queryClient, ...)`.
    - On the very first timeframe switch, candles are already cached in TanStack Query memory, guaranteeing zero-flash instant transitions.
@@ -214,9 +213,9 @@ When switching timeframes on the same symbol (e.g. 4H → 1H, 4H → 30m), Tradi
 6. **Infinite Re-render Loop & CPU Glitch Elimination (`useRealtimeEffects.ts` & `ChartPanel.tsx`)**:
    - `makeRtCtx` Reference Stability: The `refs` wrapper object is excluded from the `useCallback` dependency array (`[colors, timeframe, selectedSymbol, queryClient]`) because all ref members are stable `useRef` instances, preventing function reference changes on every render.
    - Gated `setLegend`: `setLegend(legendFromSeries(...))` is strictly gated inside the `if (isNewChart || lastSetDataKeyRef.current !== chartDataKey)` branch, preventing state-update cascades that cause `Maximum update depth exceeded` and canvas freezing.
-7. **Clean Instrument Switch & Price Scale Rescaling (`useRealtimeEffects.ts` & `useIndicators.ts`)**:
+7. **Clean Instrument Switch & Price Scale Invariants (`useRealtimeEffects.ts` & `useIndicators.ts`)**:
    - Switching instruments (e.g. BTC to SOL) purges stale Bid/Ask lines and cleans up attached indicator overlay series.
-   - When indicator lines are removed, `useIndicators.ts` triggers `chart.priceScale("right").applyOptions({ autoScale: true })` and `chart.timeScale().applyOptions({})`, preventing BTC's vertical scale from squishing lower-priced coins into a flat line.
+   - `useIndicators.ts` prunes removed/hidden series and primitives and invalidates the time scale (`chart.timeScale().applyOptions({})`) without forcing `priceScale("right").autoScale = true`, letting `useRealtimeEffects.ts` fit new symbols momentarily and restore `chartPrefs.autoScale` (`false` by default). Also `useChartPluginAttachment.ts` and `useReplayMarkers.ts` depend on `chartEpoch` so active plugins and replay markers automatically re-attach whenever the chart instance recreates, and `useLineCrossAlerts.ts` resets `alertMidRef` on symbol change.
 
 ---
 
@@ -240,12 +239,12 @@ When switching timeframes on the same symbol (e.g. 4H → 1H, 4H → 30m), Tradi
 - **Generator (`footprint-generator.ts`)**:
   - Generates price-level volume clusters strictly bounded between `candle.low` and `candle.high`.
   - Exactly conserves Binance buy/sell volume and delta per candle.
-  - Flags Point of Control (POC) level with maximum volume and computes diagonal volume imbalances ($\ge 2.5\times$).
+  - Highlights Point of Control (POC) level with maximum traded volume and computes diagonal volume imbalances ($\ge 2.5\times$ when volume $\ge 5$).
 - **Renderer (`footprint-renderer.ts`)**:
   - **Candle Structure**: TradingView-styled central candle body with wicks and dotted High/Low ticks.
-  - **Volume Ladder**: Flanking Bid $\times$ Ask columns with proportional histogram fills and imbalance highlights.
+  - **Volume Ladder**: Flanking Sell $\times$ Buy columns with proportional histogram fills and imbalance highlights.
   - **POC Highlight**: High-contrast solid black POC box (`#000000`) with 1.5px white border and extension lines.
-  - **Bottom Readout**: Dynamically anchored below `maxBarY` (lowest pixel of clusters and wicks), rendering centered Sell/Buy totals followed by a compact high-contrast card (`rgba(18, 22, 34, 0.94)`) containing signed Delta and Total volume.
+  - **Bottom Readout**: Dynamically anchored below `maxBarY` (lowest pixel of clusters and wicks), rendering centered Sell/Buy totals followed by a compact high-contrast card (`rgba(18, 22, 34, 0.94)`) containing signed `Delta` and `Total` volume.
 
 ---
 
@@ -259,27 +258,13 @@ When switching timeframes on the same symbol (e.g. 4H → 1H, 4H → 30m), Tradi
   - `generateHeatmapGrid`: Constructs a continuous 2D liquidation density matrix $N \times M$ ($N$ candle columns $\times$ $M$ price rows).
   - Accumulates leveraged liquidation volume ($10x, 25x, 50x, 100x$) chronologically across candles into active long and short buckets with Gaussian-like price distribution.
   - Price sweeps: When a candle low touches or breaches a price bucket, long pools wipe out instantly; when a candle high touches or breaches a short bucket, short pools wipe out instantly, creating sharp vertical sweep cutoff lines.
-  - Supports CoinGlass Sensitivity presets (`high`, `medium`, `low`) controlling noise threshold and saturation ceiling.
+  - Supports Sensitivity presets (`high`, `medium`, `low`) controlling noise threshold and saturation ceiling.
 - **Primitive (`heatmap-primitive.ts`)**:
   - Custom `ISeriesPrimitive` implementing `zOrder(): "bottom"` to project liquidation bands behind candlesticks, wicks, and drawing tools without obstructing interaction.
-  - Offscreen GPU Canvas: Rasterizes the $N \times M$ matrix into an offscreen canvas texture using 2D `ImageData`.
-  - Stretches and maps offscreen canvas texture to exact media coordinates using hardware-accelerated bilinear smoothing (`imageSmoothingQuality = "high"`).
-  - Subscribes to `crosshairMove` to provide real-time hover inspection (date/time, price, and liquidation leverage volume).
+  - Offscreen GPU Canvas: Rasterizes the $N \times M$ matrix into an offscreen canvas texture (`imageSmoothingEnabled = false`).
 - **Renderer (`heatmap-renderer.ts`)**:
-  - Fills pane background with authentic CoinGlass deep dark eggplant purple (`#201936`).
-  - Draws continuous 2D thermal field with GPU bilinear interpolation:
-    - Peak: Radiant Cream Yellow (`#eaf3c3`)
-    - Upper: Soft Light Green (`#9ecba9`)
-    - Mid: Seafoam Teal (`#529994`)
-    - Lower: Petrol Navy Blue (`#2b5c77`)
-    - Baseline: Deep Dark Eggplant (`#201936`)
-  - Left Color Scale Bar: Vertical scale bar with 0 to peak volume readouts (`M`, `K`).
+  - Fills pane background with deep dark baseline (`#201936`) and renders Viridis/Plasma/Inferno heatmap grids.
+  - Left Color Scale Bar: Vertical scale bar on the left side (`barX = 14`) with 0 to peak volume readouts (`M`, `K`).
   - Crosshair Hover Card: Floating dark card (`rgba(16, 20, 31, 0.94)`) displaying formatted date, price, and exact liquidation volume at the cursor.
 - **Settings Modal (`ChartTypeSettingsModal.tsx` & `HeatmapSettingsTab.tsx`)**:
-  - Quick-access gear icons in the toolbar and within the `ChartTypeSelector` dropdown provide full controls:
-    - **Sensitivity**: `[ High ]`, `[ Medium ]`, `[ Low ]` quick presets.
-    - **Intensity & Brightness**: `1.0x` – `5.0x` slider.
-    - **Band Thickness / Height**: `3px` – `24px` slider.
-    - **Minimum Visibility Floor**: `10%` – `80%` slider.
-    - **Color Themes**: `CoinGlass`, `Plasma`, `Inferno`.
-    - Visual order intensity color guide explaining what each color level represents.
+  - Quick-access gear button in the toolbar provides controls for Sensitivity presets, threshold/ceiling histogram range, Brightness Boost, Band Thickness, Min Visibility Floor, and Color Themes (`Viridis`, `Plasma`, `Inferno`).

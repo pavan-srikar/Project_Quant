@@ -8,29 +8,42 @@ This document details the market data pipeline, caching mechanisms, WebSocket br
 
 ```
 src/services/
-├── market-data/                # Unified Market Data Subsystem (<220 lines each)
+├── market-data/                # Unified Market Data Subsystem (<280 lines each)
 │   ├── index.ts                # Central barrel export
 │   ├── types.ts                # Market data mode, query, and metadata interfaces
-│   ├── binanceClient.ts        # Direct Binance v3 REST client with deduplication & offline fallback
+│   ├── binanceClient.ts        # Direct Binance v3 REST multi-mirror client & JSON fallback
 │   └── candleRepository.ts     # Single Source of Truth for candles with contiguity checks
-├── queries/                    # TanStack React Query hooks (<220 lines each)
+├── queries/                    # TanStack React Query hooks (<240 lines each)
 │   ├── keys.ts                 # Deterministic query key factories
-│   ├── market.ts               # useCandles, useTicker, useOrderBook
-│   ├── trading.ts              # usePositions, useOrders, useTradeHistory
-│   ├── accounts.ts             # useAccount, useAccounts
-│   ├── journal.ts              # useJournalEntries, useCreateJournalEntry
+│   ├── market.ts               # useSymbols, useEconomicCalendar, useCandles, prefetchCandles
+│   ├── trading.ts              # usePositions, useOrders, useFills, useClosedPositions, etc.
+│   ├── accounts.ts             # useMyAccounts, stats, equity, ledger, payouts & metrics
+│   ├── journal.ts              # useJournalEntries, create/update/delete journal mutations
 │   ├── analytics.ts            # Performance analytics and win-rate queries
-│   ├── features.ts             # Feature flags and terminal preferences
-│   └── botAndNotifications.ts  # Trading bot status and alert notifications
+│   ├── features.ts             # Profiles, scaling, split, merge, useReplaySession, useDailyPnl
+│   ├── aiTrader.ts             # AI trader toggle & status hooks
+│   ├── competitions.ts         # Trading competition queries & mutations
+│   ├── supportAndFirm.ts       # Support tickets & useFeatureFlags hooks
+│   └── botAndNotifications.ts  # Bot activity logs, status & alert notifications
 ├── demo/binance/               # Binance REST facade & ticker storage
-│   ├── klines.ts               # Fetches historical OHLCV klines
+│   ├── klines.ts               # Direct Binance historical OHLCV klines helper
 │   ├── tickers.ts              # Fetches 24h ticker price change and volumes
-│   ├── priceStorage.ts         # In-memory and localStorage cache for klines
+│   ├── priceStorage.ts         # LocalStorage cache for last known prices & 24h changes
 │   └── symbolMapping.ts        # Maps standard pairs (BTCUSD -> BTCUSDT)
-└── stores/                     # Zustand stores
-    ├── useTradingStore.ts      # Live ticks, active candle, and replay state
+└── stores/                     # Zustand stores & tick buffers
+    ├── useAuthStore.ts         # Auth session, JWT refresh scheduling & logout cleanup
+    ├── useTradingStore.ts      # High-frequency ticks, candle updates, replay & account state
     ├── watchlistSlice.ts       # Watchlist tabs, symbol ordering, and bookmarks
-    └── useTickStore.ts         # Ultra-high-frequency symbol price quotes
+    ├── watchlistStorage.ts     # LocalStorage persistence for custom watchlists & flags
+    └── useTickStore.ts         # RAF tick buffer maps & scientific-safe _pipDecimals helper
+components/market-data-bridge/  # Headless WebSocket -> Store / Query cache bridge
+├── MarketDataBridge.tsx        # Mounts WS listeners for market, account, orders & positions
+├── types.ts                    # WebSocket event contracts
+├── coalesceInvalidation.ts     # 150ms debounced cache invalidation helper
+├── useMarketDataWs.ts          # Ticks, HftLiveTick, CandleUpdate, CandleClosed & Replay events
+├── useAccountWs.ts             # Live equity updates and account status refresh
+├── useOrderWsCache.ts          # Direct order cache patching & WS reconnect gap-fill
+└── usePositionWsCache.ts       # 50ms batched position cache patching & cleanup
 ```
 
 ---
@@ -41,20 +54,17 @@ src/services/
 Binance Cluster Endpoints (api.binance.com, api1, api2, api3) ──► Promise.any Race (2.5s timeout)
             │ (on failure / offline)
             ▼
-Bundled JSON Fallback (src/services/demo/data/*.json)
+Bundled JSON Fallback (../demo/data/*.json via binanceClient.ts)
             │
             ▼
-klines.ts ──► Normalize timestamps & volumes ──► priceStorage.ts Cache
-                                                        │
-                                                        ▼
-                                             useCandles (React Query)
-                                                        │
-                                                        ▼
-                                             Chart Data Pipeline
+candleRepository.ts ──► priceStorage.ts (spot prices/24h cache) & seriesMap
+            │
+            ▼
+useCandles (React Query) ──► Chart Data Pipeline
 ```
 
 ### Binance Multi-Cluster Mirror Racing
-To guarantee sub-second (<500ms) chart loading when switching or opening new coins, `binanceClient.ts` races requests across official Binance endpoints (`api.binance.com`, `api1.binance.com`, `api2.binance.com`, `api3.binance.com`) using `Promise.any` paired with `AbortController` signals (2.5s timeout). The fastest responding cluster delivers data immediately, eliminating regional ISP throttling delays.
+To guarantee sub-second (<500ms) chart loading when switching or opening new coins, `binanceClient.ts` races requests across official Binance endpoints (`api.binance.com`, `api1.binance.com`, `api2.binance.com`, `api3.binance.com`) using `Promise.any` paired with `AbortController` signals (2.5s timeout), falling back to bundled demo JSON data when offline.
 
 ### Candle Normalization
 Binance kline arrays `[time, open, high, low, close, volume, ...]` are mapped into strictly typed `Candle` objects:
@@ -67,10 +77,10 @@ Binance kline arrays `[time, open, high, low, close, volume, ...]` are mapped in
 ## 3. WebSocket Integration (`src/components/market-data-bridge/`)
 
 `MarketDataBridge.tsx` runs headlessly to connect live WebSocket feeds with stores and queries:
-- `useMarketDataWs.ts`: Connects ticker streams and pushes updates directly into `useTradingStore.ticks`.
-- `useAccountWs.ts`: Listens for margin and balance updates.
-- `useOrderWsCache.ts` & `usePositionWsCache.ts`: Intercepts order fill and position liquidation events.
-- `coalesceInvalidation.ts`: Debounces high-frequency WebSocket updates within 100ms windows, preventing React re-render thrashing.
+- `useMarketDataWs.ts`: Subscribes to market events (`Tick`, `HftLiveTick`, `CandleUpdate`, `CandleClosed`, `ReplayStateChanged`) and pushes into `useTradingStore`.
+- `useAccountWs.ts`: Listens for equity and account lifecycle updates.
+- `useOrderWsCache.ts` & `usePositionWsCache.ts`: Patch already-cached order/position queries directly (preserving unmounted REST fetches and handling WS reconnect invalidations).
+- `coalesceInvalidation.ts`: Debounces high-frequency invalidations with a `150ms` default window.
 
 ---
 
@@ -80,17 +90,17 @@ To avoid cache collision across symbols, timeframes, and replay states, all Reac
 ```ts
 export const queryKeys = {
   market: {
-    candles: (symbol: string, tf: string, limit?: number, replayVer?: number) =>
-      ["candles", symbol, tf, limit, replayVer] as const,
-    ticker: (symbol: string) => ["ticker", symbol] as const,
+    symbols: ["symbols"] as const,
+    candles: (symbol: string, tf: string) => ["candles", symbol, tf] as const, // + [limit, replayVer, targetTimeSec] in market.ts
+    economicCalendar: (currencies: string[]) => ["economicCalendar", ...currencies] as const,
   },
   trading: {
-    positions: (accountId: string | null) => ["positions", accountId] as const,
-    orders: (accountId: string | null) => ["orders", accountId] as const,
+    positions: (accountId: string) => ["positions", accountId] as const,
+    orders: (accountId: string, status?: string) => ["orders", accountId, status] as const,
   },
 };
 ```
-- `placeholderData: keepPreviousData`: Preserves existing chart candles when expanding history from 400 to 10,000 bars, eliminating flash-of-empty-content.
+- Custom `placeholderData` matching the active symbol & timeframe preserves existing candles when expanding bar counts without flashing empty content.
 - `staleTime: 30_000`: Historical candle data is cached for 30 seconds before triggering background refetch.
 
 ---
@@ -99,11 +109,11 @@ export const queryKeys = {
 
 The `CandleRepository` is the terminal's Single Source of Truth for candlestick series. It enforces strict invariants to prevent data corruption and charting anomalies:
 
-1. **Request Deduplication**: `binanceClient.ts` maintains an in-flight promise map (`inflightRequests`) keyed by `${symbol}:${interval}:${fromMs}:${toMs}`. Concurrent calls across components collapse into a single network fetch.
-2. **Strict Contiguity Check (`areCandlesConnecting`)**: Two candle chunks are only stitched if the gap between them does not exceed 4 intervals or 4 calendar days (accounting for weekend forex closures). If disconnected, the repository replaces the current series with the requested chunk instead of creating Frankenstein charts (e.g., February candles placed directly next to October candles).
+1. **Request Deduplication**: `binanceClient.ts` maintains an in-flight promise map (`inflightRequests`) keyed by `${binancePair}:${timeframe}:${safeLimit}:${start}:${end}`. Concurrent calls collapse into a single fetch.
+2. **Strict Contiguity Check (`areCandlesConnecting`)**: Two candle chunks are only stitched if the gap between them does not exceed 4 intervals or 4 calendar days (accounting for weekend forex closures). If disconnected, the repository replaces the current series with the requested chunk instead of creating Frankenstein charts.
 3. **Monotonic Timestamps**: Any candle array loaded into memory is validated for strict monotonic order (`t[i] > t[i-1]`). Duplicate timestamps are merged or discarded.
-4. **Targeted Historical Windows (`loadHistoricalWindow`)**: When navigating to a specific historical date/timestamp, the repository fetches a centered window dynamically sized to cover the entire anchor time range plus buffer, providing instant navigation without loading millions of bars.
-5. **Bidirectional Range Fetching (`fetchNewer` & `fetchHistoricalChunk`)**: Supports continuous scrolling both backward (into deeper history) and forward (towards newer dates and the live edge).
+4. **Targeted Historical Windows (`loadHistoricalWindow`)**: Fetches a centered window dynamically sized around the requested anchor timestamp.
+5. **Bidirectional Range Fetching (`fetchOlder` & `fetchNewer`)**: Supports scrolling backward (`fetchOlder`) and forward (`fetchNewer`), with `loadLive` enforcing `nowSec - lastTime <= intervalSec * 3` before serving cached intraday live series.
 
 ---
 

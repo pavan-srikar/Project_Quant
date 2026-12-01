@@ -43,7 +43,7 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
       setTp(order.takeProfit != null ? String(order.takeProfit) : "");
       setSl(order.stopLoss != null ? String(order.stopLoss) : "");
     }
-  }, [order]);
+  }, [order?.id]);
 
   if (!order) return null;
 
@@ -52,22 +52,42 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
     try {
       const modifications: {
         price?: number;
+        stopPrice?: number;
         quantity?: number;
         takeProfit?: number | null;
         stopLoss?: number | null;
       } = {};
       const newPrice = parseFloat(price);
       const newQty = parseFloat(quantity);
-      const newTp = tp ? parseFloat(tp) : null;
-      const newSl = sl ? parseFloat(sl) : null;
+      const tpTrim = tp.trim();
+      const slTrim = sl.trim();
+      const newTp = tpTrim !== "" ? parseFloat(tpTrim) : null;
+      const newSl = slTrim !== "" ? parseFloat(slTrim) : null;
 
-      if (!isNaN(newPrice) && newPrice > 0) modifications.price = newPrice;
-      if (!isNaN(newQty) && newQty > 0 && newQty !== order.quantity)
+      if (newTp !== null && (!Number.isFinite(newTp) || newTp <= 0)) {
+        toast.warning("Invalid Take Profit", "Take Profit must be a positive number");
+        setSaving(false);
+        return;
+      }
+      if (newSl !== null && (!Number.isFinite(newSl) || newSl <= 0)) {
+        toast.warning("Invalid Stop Loss", "Stop Loss must be a positive number");
+        setSaving(false);
+        return;
+      }
+
+      if (Number.isFinite(newPrice) && newPrice > 0) {
+        if (order.type === "STOP") {
+          if (newPrice !== order.stopPrice) modifications.stopPrice = newPrice;
+        } else if (newPrice !== order.price) {
+          modifications.price = newPrice;
+        }
+      }
+      if (Number.isFinite(newQty) && newQty > 0 && newQty !== order.quantity)
         modifications.quantity = newQty;
-      if (tp !== "" && newTp !== order.takeProfit) modifications.takeProfit = newTp;
-      if (sl !== "" && newSl !== order.stopLoss) modifications.stopLoss = newSl;
-      if (tp === "" && order.takeProfit != null) modifications.takeProfit = null;
-      if (sl === "" && order.stopLoss != null) modifications.stopLoss = null;
+      if (tpTrim !== "" && newTp !== null && newTp !== order.takeProfit) modifications.takeProfit = newTp;
+      if (slTrim !== "" && newSl !== null && newSl !== order.stopLoss) modifications.stopLoss = newSl;
+      if (tpTrim === "" && order.takeProfit != null) modifications.takeProfit = null;
+      if (slTrim === "" && order.stopLoss != null) modifications.stopLoss = null;
 
       if (Object.keys(modifications).length === 0) {
         toast.info("No Changes", "No modifications to apply");

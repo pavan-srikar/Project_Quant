@@ -61,15 +61,6 @@ export function parsePineScript(code: string): ParsedPineScript {
     rawCode: migrated,
   };
 
-  if (/liquidity\s+sweeps/i.test(migrated)) {
-    result.isLiquiditySweeps = true;
-    result.hasBoxesOrLines = true;
-  }
-  if (/liquidity\s+swings/i.test(migrated)) {
-    result.isLiquiditySwings = true;
-    result.hasBoxesOrLines = true;
-  }
-
   const lines = foldLines(migrated);
   const stringMap = new Map<string, string>();
 
@@ -89,7 +80,16 @@ export function parsePineScript(code: string): ParsedPineScript {
     if (hdr && hdr[1]) {
       const args = splitArgs(hdr[1]);
       const strMatch = (args[0] ?? "").match(/^["']([^"']+)["']/);
-      if (strMatch && strMatch[1]) result.title = strMatch[1];
+      if (strMatch && strMatch[1]) {
+        result.title = strMatch[1];
+        if (/^liquidity\s+sweeps\b/i.test(result.title)) {
+          result.isLiquiditySweeps = true;
+          result.hasBoxesOrLines = true;
+        } else if (/^liquidity\s+swings\b/i.test(result.title)) {
+          result.isLiquiditySwings = true;
+          result.hasBoxesOrLines = true;
+        }
+      }
       for (const arg of args) {
         const ov = arg.match(/overlay\s*=\s*(true|false)/i);
         if (ov && ov[1]) result.overlay = ov[1].toLowerCase() === "true";
@@ -134,7 +134,11 @@ export function parsePineScript(code: string): ParsedPineScript {
         if (optMatch && optMatch[1]) {
           options = optMatch[1]
             .split(",")
-            .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+            .map((s) => {
+              const t = s.trim();
+              if (/^["'].*["']$/.test(t)) return t.replace(/^["']|["']$/g, "");
+              return stringMap.get(t) ?? t;
+            })
             .filter(Boolean);
         }
 
@@ -170,7 +174,9 @@ export function parsePineScript(code: string): ParsedPineScript {
       } else if (typeStr === "color") {
         defval = parsePineColor(rawDefval);
       } else if (typeStr === "string") {
-        defval = rawDefval.replace(/^["']|["']$/g, "");
+        defval = /^["'].*["']$/.test(rawDefval)
+          ? rawDefval.replace(/^["']|["']$/g, "")
+          : (stringMap.get(rawDefval) ?? rawDefval);
       }
 
       result.inputs.push({ id: varName, type: typeStr, defval, title, group, inline, min, max, options });

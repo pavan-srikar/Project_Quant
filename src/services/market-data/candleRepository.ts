@@ -89,7 +89,7 @@ class CandleRepository {
     const intervalSec = TF_SECONDS[timeframe] ?? 3600;
     const isLive =
       existing.length > 0 &&
-      nowSec - existing[existing.length - 1]!.time <= Math.max(intervalSec * 3, 86400 * 3) &&
+      nowSec - existing[existing.length - 1]!.time <= intervalSec * 3 &&
       !hasDiscontinuity(existing, timeframe);
 
     if (isLive && this.liveLoadedSet.has(key) && existing.length >= limit) {

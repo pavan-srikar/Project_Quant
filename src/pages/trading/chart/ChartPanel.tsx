@@ -188,26 +188,10 @@ export function ChartPanel({
   );
 
   useRealtimeEffects({
-    ...refs,
-    chartData,
-    volumeData,
-    selectedSymbol,
-    timeframe,
-    makeRtCtx,
-    setLegend,
-    liveCandle,
-    tick,
-    drawingsRef: drawingRefs.drawingsRef,
-    pipDigits,
-    isReplaying,
-    queryClient,
-    chartPrefs,
-    positions,
-    orders,
-    colors,
-    symbolInfo,
-    replayTradeEvents,
-    setCountdown,
+    ...refs, chartData, volumeData, selectedSymbol, timeframe, makeRtCtx, setLegend,
+    liveCandle, tick, drawingsRef: drawingRefs.drawingsRef, pipDigits, isReplaying,
+    queryClient, chartPrefs, positions, orders, colors, symbolInfo,
+    replayTradeEvents, setCountdown, chartEpoch,
   });
 
   useChartPluginAttachment({
@@ -218,6 +202,7 @@ export function ChartPanel({
     selectedSymbol,
     timeframe,
     symbolCategory: symbolInfo?.category,
+    chartEpoch,
   });
 
   useFootprintAttachment({
@@ -231,7 +216,6 @@ export function ChartPanel({
   });
 
   useHeatmapAttachment({
-    chartRef: refs.chartRef,
     candleSeriesRef: refs.candleSeriesRef,
     allCandlesRef,
     chartType: chartPrefs.chartType,

@@ -26,7 +26,7 @@ export function BottomIndicatorsPanel({
 
   const [settingsModalType, setSettingsModalType] = useState<IndicatorType | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-  const [, setPineRevision] = useState(0);
+  const [pineRevision, setPineRevision] = useState(0);
 
   useEffect(() => {
     const onPineUpdated = () => setPineRevision((v) => v + 1);
@@ -35,6 +35,7 @@ export function BottomIndicatorsPanel({
   }, []);
   // Filter active indicators to only those designated for below / sub-chart
   const activeBelow = useMemo(() => {
+    void pineRevision;
     const customScripts = getCustomPineIndicators();
     return activeIndicators.filter((t) => {
       if (t.startsWith("pine_")) {
@@ -44,7 +45,7 @@ export function BottomIndicatorsPanel({
       const config = INDICATOR_REGISTRY.find((r) => r.type === t);
       return config && config.pane === "below";
     });
-  }, [activeIndicators]);
+  }, [activeIndicators, pineRevision]);
 
   const fallbackSettings = { color: "#2962ff", visible: true };
 

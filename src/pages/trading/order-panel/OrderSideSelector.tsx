@@ -65,7 +65,7 @@ export function OrderSideSelector({
                   : "bg-[#1e222d] border-[#2a2e39] text-neutral-400 hover:text-neutral-200 hover:bg-[#2a2e39]",
               )}
             >
-              {t.replace("_", " ")}
+              {t}
             </button>
           ))}
         </div>

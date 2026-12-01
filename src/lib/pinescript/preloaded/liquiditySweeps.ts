@@ -18,14 +18,14 @@ len    = input.int(5, 'Swings', minval=1, group='Liquidity Sweeps')
 opt    = input.string('Only Wicks', 'options'
        , options=['Only Wicks', 'Only Outbreaks & Retest', 'Wicks + Outbreaks & Retest'], group='Liquidity Sweeps')
 
-colBl  = input.color(#089981, 'Bull ', group='Liquidity Sweeps', inline='c1')
+colBl  = input.color(#089981, 'Bull ', group='Liquidity Sweeps', inline='c1')
 colBr  = input.color(#f23645, 'Bear' , group='Liquidity Sweeps', inline='c2')
 colBl2 = input.color(#08998180,  ''  , group='Liquidity Sweeps', inline='c1')
 colBr2 = input.color(#f2364580,  ''  , group='Liquidity Sweeps', inline='c2')
 
 extend = input.bool(true, 'Extend', group='Sweep Area') 
 maxB   = input.int(300, 'Max bars', minval=1, maxval=5000, group='Sweep Area')
-colBl3 = input.color(#08998141, 'Bull ', group='Sweep Area')
+colBl3 = input.color(#08998141, 'Bull ', group='Sweep Area')
 colBr3 = input.color(#f2364541, 'Bear' , group='Sweep Area')
 
 oW = opt == 'Only Wicks'

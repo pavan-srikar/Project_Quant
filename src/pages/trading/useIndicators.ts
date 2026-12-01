@@ -3,7 +3,7 @@ import type { IChartApi, ISeriesApi, CandlestickData, Time } from "lightweight-c
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../lib/indicators.ts";
 import {
   getCustomPineIndicators, parsePineScript,
-  evaluatePineScriptAsync, CUSTOM_PINE_UPDATED_EVENT,
+  evaluatePineScriptAsync, CUSTOM_PINE_UPDATED_EVENT, hashPineCode,
 } from "../../lib/pinescript";
 import type { PineTable } from "../../lib/pinescript/types.ts";
 import type { PineRendererPrimitive } from "../../lib/chart-plugins/pine-primitive";
@@ -139,6 +139,7 @@ export function useIndicators(
           try { s.update({ time: lastPoint.time as Time, value: lastPoint.value }); } catch {}
         } else if (!dataKey || prevKey !== dataKey) {
           try {
+            s.applyOptions(opts);
             s.setData(values.map((p) => ({ time: p.time as Time, value: p.value })));
             if (dataKey) lastSeriesDataKeyRef.current.set(key, dataKey);
           } catch {}
@@ -195,10 +196,10 @@ export function useIndicators(
           try {
             const parsed = parsePineScript(script.code);
             const mergedInputs = { ...(script.inputs || {}), ...(curSettings?.pineInputs || {}) };
-            const cacheKey = `${type}_${script.code.length}_${JSON.stringify(mergedInputs)}_${firstTime}_${firstClose}_${indCandles.length}_${indCandles[indCandles.length - 1]?.time ?? 0}`;
+            const cacheKey = `${type}_${hashPineCode(script.code)}_${JSON.stringify(mergedInputs)}_${firstTime}_${firstClose}_${indCandles.length}_${indCandles[indCandles.length - 1]?.time ?? 0}`;
             let evalRes = pineCacheRef.current.get(type)?.key === cacheKey ? pineCacheRef.current.get(type)!.result : null;
             if (!evalRes) {
-              evalRes = await evaluatePineScriptAsync(indCandles, parsed, mergedInputs, script.code);
+              evalRes = await evaluatePineScriptAsync(indCandles, parsed, mergedInputs, script.code, selectedSymbol);
               if (activeEvalTokenRef.current !== evalToken) return;
               pineCacheRef.current.set(type, { key: cacheKey, result: evalRes });
             }
@@ -206,18 +207,16 @@ export function useIndicators(
             if (!visiblePineIndicators.includes(type as any)) continue;
 
             applyPineEvaluationResult({
-              type,
-              isOverlay,
-              curSettings,
-              cacheKey,
-              evalRes,
-              indCandles,
-              chart: curChart,
-              candleSeries: curSeries,
-              setOrAdd,
-              pinePrimitivesRef,
-              hadForecastRef,
-              tablesAcc,
+              type, isOverlay, curSettings, cacheKey, evalRes, indCandles,
+              chart: curChart, candleSeries: curSeries, setOrAdd,
+              removeSeriesKey: (k) => {
+                const s = indicatorSeriesRef.current.get(k);
+                if (!s) return;
+                try { curChart.removeSeries(s); } catch {}
+                indicatorSeriesRef.current.delete(k);
+                lastSeriesDataKeyRef.current.delete(k);
+              },
+              pinePrimitivesRef, hadForecastRef, tablesAcc,
             });
           } catch (err) {
             console.error("[useIndicators] Error evaluating Pine indicator:", type, err);
@@ -225,9 +224,8 @@ export function useIndicators(
         }
 
         if (activeEvalTokenRef.current !== evalToken) return;
-        setPineTables((prev) => (
-          prev.length === tablesAcc.length && prev.every((p, i) => p.id === tablesAcc[i]?.id && p.cells.length === tablesAcc[i]?.cells.length) ? prev : tablesAcc
-        ));
+        const nextTablesSig = JSON.stringify(tablesAcc);
+        setPineTables((prev) => (JSON.stringify(prev) === nextTablesSig ? prev : tablesAcc));
       } finally {
         isEvaluatingRef.current = false;
         if (hasPendingRunRef.current) {

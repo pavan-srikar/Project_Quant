@@ -67,8 +67,8 @@ export function resolveVolumeProfile(
 
   if (minPrice === Infinity || maxPrice === -Infinity || maxPrice <= minPrice) {
     const flat = minPrice === Infinity ? d.price : minPrice;
-    minPrice = flat * 0.999;
-    maxPrice = flat * 1.001;
+    minPrice = flat === 0 ? -0.001 : flat * 0.999;
+    maxPrice = flat === 0 ? 0.001 : flat * 1.001;
   }
 
   const numRows = d.numRows && d.numRows >= 5 && d.numRows <= 2000 ? d.numRows : 500;

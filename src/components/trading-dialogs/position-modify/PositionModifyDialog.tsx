@@ -38,7 +38,7 @@ export function PositionModifyDialog({
       setSl(position.stopLoss != null ? String(position.stopLoss) : "");
       setPartialQty("");
     }
-  }, [position]);
+  }, [position?.id]);
 
   if (!position) return null;
 
@@ -61,15 +61,25 @@ export function PositionModifyDialog({
     const mods: { takeProfit?: number | null; stopLoss?: number | null } = {};
     // Empty string means "remove this level". Non-empty means "set to this value".
     // We only send the field if it actually changed from the persisted value.
-    if (tp === "" && position.takeProfit != null) {
+    if (tp.trim() === "" && position.takeProfit != null) {
       mods.takeProfit = null; // removal
-    } else if (tp !== "" && parseFloat(tp) !== position.takeProfit) {
-      mods.takeProfit = parseFloat(tp);
+    } else if (tp.trim() !== "") {
+      const parsedTp = parseFloat(tp);
+      if (!Number.isFinite(parsedTp) || parsedTp <= 0) {
+        toast.warning("Invalid Take Profit", "Take Profit must be a positive number");
+        return;
+      }
+      if (parsedTp !== position.takeProfit) mods.takeProfit = parsedTp;
     }
-    if (sl === "" && position.stopLoss != null) {
+    if (sl.trim() === "" && position.stopLoss != null) {
       mods.stopLoss = null; // removal
-    } else if (sl !== "" && parseFloat(sl) !== position.stopLoss) {
-      mods.stopLoss = parseFloat(sl);
+    } else if (sl.trim() !== "") {
+      const parsedSl = parseFloat(sl);
+      if (!Number.isFinite(parsedSl) || parsedSl <= 0) {
+        toast.warning("Invalid Stop Loss", "Stop Loss must be a positive number");
+        return;
+      }
+      if (parsedSl !== position.stopLoss) mods.stopLoss = parsedSl;
     }
     if (Object.keys(mods).length === 0) {
       toast.info("No Changes", "No modifications to apply");

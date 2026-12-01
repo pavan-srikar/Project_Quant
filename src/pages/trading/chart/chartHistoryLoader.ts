@@ -62,11 +62,13 @@ export function fetchOlderRange(
       if (bars.length === 0) {
         state.emptyFetchCount = (state.emptyFetchCount ?? 0) + 1;
         const upper = symbol.toUpperCase();
+        const isForexOrMetal = /^(?:EUR|GBP|AUD|NZD|CHF|CAD|JPY|XAU|XAG|XPT|XPD|US30|SPX|NAS|NDX|DAX)/i.test(upper);
         const isCrypto =
-          upper.endsWith("USDT") ||
-          upper.endsWith("USD") ||
-          upper.endsWith("BTC") ||
-          upper.endsWith("ETH");
+          !isForexOrMetal &&
+          (upper.endsWith("USDT") ||
+            upper.endsWith("USD") ||
+            upper.endsWith("BTC") ||
+            upper.endsWith("ETH"));
         if (isCrypto || (state.emptyFetchCount ?? 0) >= 2) {
           state.noMoreData = true;
         } else {
@@ -149,6 +151,7 @@ export function fetchNewerRange(
         onLoaded(bars as Candle[], true);
       }
     })
+    .catch(() => {})
     .finally(() => {
       state.loadingForward = false;
     });

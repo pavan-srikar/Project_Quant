@@ -3,7 +3,6 @@ import type {
   HeatmapGridData,
   HeatmapSettings,
   HoveredHeatmapPoint,
-  ResolvedLiquidationBand,
 } from "./heatmap-types.ts";
 
 const COLOR_STOPS: Record<
@@ -258,19 +257,4 @@ export function renderHeatmapField(
   drawScaleBadge(ctx, "0", centerX, barY + barH + 4, "#8b8f9a");
 
   ctx.restore();
-}
-
-/**
- * Legacy compatibility renderer.
- */
-export function renderLiquidationHeatmap(
-  scope: any,
-  _b: ResolvedLiquidationBand[],
-  _m: number,
-  _w: number,
-  _h: number,
-  _s?: Partial<HeatmapSettings>,
-): void {
-  const ctx: CanvasRenderingContext2D = scope.context;
-  if (!ctx) return;
 }

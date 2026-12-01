@@ -1,6 +1,6 @@
 import type { Order, Position } from "../../schemas.ts";
 import { publish } from "../bus.ts";
-import { account, orders, positions, lastPrice } from "./state.ts";
+import { account, orders, positions, lastPrice, getLastPrice } from "./state.ts";
 import { pnlOf, recomputeEquity, emitEquity } from "./accounting.ts";
 import { openPosition, closePosition } from "./positions.ts";
 
@@ -16,7 +16,7 @@ export type PlaceOrderArgs = {
   stopLoss?: number;
 };
 
-export function makeFilledOrder(input: PlaceOrderArgs, price: number): Order {
+function makeFilledOrder(input: PlaceOrderArgs, price: number): Order {
   const now = new Date().toISOString();
   return {
     id: crypto.randomUUID(),
@@ -40,7 +40,7 @@ export function makeFilledOrder(input: PlaceOrderArgs, price: number): Order {
 
 /** Market orders fill instantly at the latest price; an open position is created. */
 export function placeOrder(input: PlaceOrderArgs): Order {
-  const price = input.price ?? lastPrice.get(input.symbol) ?? 0;
+  const price = input.price ?? input.stopPrice ?? getLastPrice(input.symbol);
   const order = makeFilledOrder(input, price);
   orders.unshift(order);
   publish("orders", { eventType: "OrderPlaced", accountId: account.id, orderId: order.id, _entity: { ...order } });
@@ -80,7 +80,7 @@ export function cancelOrder(orderId: string): { success: boolean } {
   return { success: true };
 }
 
-export function checkStops(pos: Position, price: number): boolean {
+function checkStops(pos: Position, price: number): boolean {
   const hitTp = pos.takeProfit != null && (pos.side === "LONG" ? price >= pos.takeProfit : price <= pos.takeProfit);
   const hitSl = pos.stopLoss != null && (pos.side === "LONG" ? price <= pos.stopLoss : price >= pos.stopLoss);
   return hitTp || hitSl;
@@ -91,11 +91,13 @@ export function mark(symbol: string, price: number): void {
   lastPrice.set(symbol, price);
   const affected = positions.filter((p) => p.symbolName === symbol);
   if (affected.length === 0) return;
+  let hasOpenRemaining = false;
   for (const pos of affected) {
     if (checkStops(pos, price)) {
       closePosition(pos.id);
       continue;
     }
+    hasOpenRemaining = true;
     pos.currentPrice = price;
     pos.unrealizedPnl = pnlOf(pos, price);
     publish("positions", {
@@ -107,6 +109,8 @@ export function mark(symbol: string, price: number): void {
       averagePrice: pos.entryPrice,
     });
   }
-  recomputeEquity();
-  emitEquity();
+  if (hasOpenRemaining) {
+    recomputeEquity();
+    emitEquity();
+  }
 }

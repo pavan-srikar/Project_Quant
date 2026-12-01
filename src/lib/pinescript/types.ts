@@ -50,6 +50,12 @@ export interface PineBox {
   bgColor?: string;
   borderColor?: string;
   borderWidth?: number;
+  borderStyle?: "solid" | "dashed" | "dotted";
+  text?: string;
+  textColor?: string;
+  textHalign?: "left" | "center" | "right";
+  textValign?: "top" | "center" | "bottom";
+  textSize?: string;
   forceOverlay?: boolean;
 }
 
@@ -71,7 +77,7 @@ export interface PineLabel {
   y: number; // price
   text: string;
   color?: string;
-  style?: "up" | "down" | "center";
+  style?: "up" | "down" | "left" | "right" | "center";
   bgColor?: string;
   size?: "tiny" | "small" | "normal" | "large" | "huge" | string;
   forceOverlay?: boolean;

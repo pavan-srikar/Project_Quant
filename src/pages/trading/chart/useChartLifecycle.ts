@@ -196,8 +196,6 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
             if (pendingHistoricalTargetRef) pendingHistoricalTargetRef.current = null;
             if (lastVisibleTimeRangeRef) lastVisibleTimeRangeRef.current = null;
           }
-        } else if (hasUserPannedOrZoomedRef.current && !pendingHistoricalTargetRef?.current && lastVisibleTimeRangeRef) {
-          lastVisibleTimeRangeRef.current = null;
         }
       }
       handleRangeChange(range);

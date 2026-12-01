@@ -223,6 +223,10 @@ export function reapplyLive(
   if (!live) return;
   const bar = liveBarFrom(live);
   if (!bar) return;
+  const lastHistBarSec = (ctx.lastCandle.current?.time as number) ?? 0;
+  if (lastHistBarSec > 0 && (!isSeriesAtLiveEdge(lastHistBarSec, ctx.timeframe) || (bar.time as number) < lastHistBarSec)) {
+    return;
+  }
   try {
     ctx.series.update(bar);
   } catch {

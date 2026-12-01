@@ -3,12 +3,6 @@ import { useTradingStore } from "../../services/store.tsx";
 import { useReplaySession } from "../../services/queries.ts";
 import { accountsApi } from "../../services/api/accounts.ts";
 
-/**
- * Maximum candles advanced per rAF frame when catching up (e.g. after seek).
- * Prevents blocking the main thread on high-speed or large-jump scenarios.
- */
-const MAX_TICKS_PER_FRAME = 10;
-
 /** How often to push replayCursorTimestamp to the Zustand store (ms). */
 const STORE_SYNC_MS = 250;
 
@@ -18,19 +12,6 @@ const SERVER_SYNC_MS = 2000;
 type TickBar = { t: number; o: number; h: number; l: number; c: number; v: number };
 
 type MutableRef<T> = { current: T };
-
-/** Advance the tick index up to the cursor, chunked to MAX_TICKS_PER_FRAME. */
-function advanceTickIndex(buf: TickBar[], idxRef: MutableRef<number>, cursorMs: number): void {
-  let chunk = 0;
-  while (
-    idxRef.current < buf.length &&
-    (buf[idxRef.current]?.t ?? Infinity) <= cursorMs &&
-    chunk < MAX_TICKS_PER_FRAME
-  ) {
-    idxRef.current++;
-    chunk++;
-  }
-}
 
 /** Throttled store write (drives scrubber + HUD timestamp). */
 function syncCursorToStore(now: number, lastSyncRef: MutableRef<number>, cursorMs: number): void {
@@ -89,7 +70,6 @@ export function useReplayPlayback(accountId: string) {
   const speedRef = useRef(replaySpeed);
   const sessionDateRef = useRef(replaySessionDate);
   const tickBufferRef = useRef<TickBar[]>([]);
-  const nextTickIdxRef = useRef(0);
   const localCursorMsRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef<number | null>(null);
   const lastStoreSyncRef = useRef(0);
@@ -103,37 +83,33 @@ export function useReplayPlayback(accountId: string) {
   }, [replaySpeed]);
   useEffect(() => {
     sessionDateRef.current = replaySessionDate;
+    localCursorMsRef.current = null;
+    tickBufferRef.current = [];
   }, [replaySessionDate]);
 
-  // Reset playback position whenever a replay session (re)starts. Without this
-  // the local cursor/index refs survive a stop, so replaying the same day
-  // resumed from the previous end-of-buffer and auto-stopped immediately.
+  // Reset playback state whenever replay stops or restarts so stale buffers
+  // from a previous session never bleed into the next date while loading.
   useEffect(() => {
-    if (isReplaying) {
+    if (!isReplaying) {
+      tickBufferRef.current = [];
       localCursorMsRef.current = null;
-      nextTickIdxRef.current = 0;
+    } else {
+      localCursorMsRef.current = null;
     }
   }, [isReplaying]);
 
   // Sync tick buffer ref when session data loads
   useEffect(() => {
-    if (sessionData?.tickBuffer) {
-      tickBufferRef.current = sessionData.tickBuffer;
-    }
+    tickBufferRef.current = sessionData?.tickBuffer ?? [];
   }, [sessionData]);
 
   // Detect external seeks: if the store cursor diverges from our local cursor
-  // by more than 1s, accept the new position and recompute the tick index.
+  // by more than 1s, accept the new position.
   useEffect(() => {
     if (replayCursorTimestamp == null) return;
     const local = localCursorMsRef.current;
     if (local == null || Math.abs(replayCursorTimestamp - local) > 1000) {
       localCursorMsRef.current = replayCursorTimestamp;
-      // Recompute tick index after seek
-      const buf = tickBufferRef.current;
-      let idx = 0;
-      while (idx < buf.length && (buf[idx]?.t ?? Infinity) <= replayCursorTimestamp) idx++;
-      nextTickIdxRef.current = idx;
     }
   }, [replayCursorTimestamp]);
 
@@ -174,7 +150,6 @@ export function useReplayPlayback(accountId: string) {
       const newCursorMs = Math.min(prevCursorMs + replayDeltaMs, endMs);
       localCursorMsRef.current = newCursorMs;
 
-      advanceTickIndex(buf, nextTickIdxRef, newCursorMs);
       syncCursorToStore(now, lastStoreSyncRef, newCursorMs);
       syncCursorToServer(now, lastServerSyncRef, accountId, sessionDateRef.current, newCursorMs);
 
@@ -202,12 +177,4 @@ export function useReplayPlayback(accountId: string) {
       }
     };
   }, [isReplaying, replayPaused, accountId]);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      isActiveRef.current = false;
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-    };
-  }, []);
 }

@@ -1,5 +1,5 @@
-import { useState, useEffect, type ChangeEvent, type DragEvent } from "react";
-import { Code2, FileUp, X, AlertCircle, CheckCircle2, Play } from "lucide-react";
+import { useState, useEffect, useRef, type ChangeEvent, type DragEvent } from "react";
+import { Code2, FileUp, X, AlertCircle, CheckCircle2 } from "lucide-react";
 import {
   parsePineScript,
   saveCustomPineIndicator,
@@ -9,6 +9,13 @@ import {
 } from "../../../lib/pinescript";
 import type { IndicatorType } from "../../../lib/indicators/types";
 import { useIndicatorSettings } from "../../../hooks/useIndicatorSettings";
+import {
+  PineCodeEditor,
+  PineEditorConsole,
+  PineEditorFooter,
+  executePineEditorTest,
+  type EditorConsoleEntry,
+} from "./PineEditorSubparts";
 
 export interface PineScriptEditorModalProps {
   isOpen: boolean;
@@ -28,11 +35,20 @@ export function PineScriptEditorModal({
   const [name, setName] = useState<string>("");
   const [dragActive, setDragActive] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [isTesting, setIsTesting] = useState<boolean>(false);
+  const [consoleLogs, setConsoleLogs] = useState<EditorConsoleEntry[]>([]);
 
-  // Initialize script code and name when modal opens
+  const pushLog = (kind: EditorConsoleEntry["kind"], text: string) => {
+    const ts = new Date().toISOString().slice(11, 19);
+    setConsoleLogs((prev) => [...prev.slice(-19), { kind, text, ts }]);
+  };
+
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
   useEffect(() => {
     if (!isOpen) return;
-
+    setConsoleLogs([]);
     if (indicatorType) {
       if (indicatorType.startsWith("pine_")) {
         const custom = getCustomPineIndicators().find((c) => c.id === indicatorType);
@@ -43,9 +59,7 @@ export function PineScriptEditorModal({
           return;
         }
       }
-      const stg = settings[indicatorType];
-      const template = getIndicatorPineScript(indicatorType, stg);
-      setCode(template);
+      setCode(getIndicatorPineScript(indicatorType, settingsRef.current[indicatorType]));
       setName(indicatorType);
       setError(null);
     } else {
@@ -53,7 +67,7 @@ export function PineScriptEditorModal({
       setName("");
       setError(null);
     }
-  }, [isOpen, indicatorType, settings]);
+  }, [isOpen, indicatorType]);
 
   if (!isOpen) return null;
 
@@ -67,6 +81,7 @@ export function PineScriptEditorModal({
         const parsed = parsePineScript(content);
         if (parsed.title) setName(parsed.title);
         setError(parsed.errors.length > 0 ? (parsed.errors[0] ?? null) : null);
+        pushLog("info", `Loaded ${file.name}`);
       }
     };
     reader.readAsText(file);
@@ -94,6 +109,19 @@ export function PineScriptEditorModal({
 
   const parsedPreview = parsePineScript(code);
 
+  const handleTestRun = async () => {
+    if (!code.trim() || isTesting) return;
+    setIsTesting(true);
+    setError(null);
+    try {
+      const res = await executePineEditorTest(code);
+      if (res.error) setError(res.error);
+      for (const entry of res.entries) pushLog(entry.kind, entry.text);
+    } finally {
+      setIsTesting(false);
+    }
+  };
+
   const handleSave = () => {
     if (
       parsedPreview.errors.length > 0 &&
@@ -110,9 +138,7 @@ export function PineScriptEditorModal({
 
     if (indicatorType && indicatorType.startsWith("pine_")) {
       const updated = updateCustomPineIndicator(indicatorType, code, indicatorName);
-      if (updated) {
-        onIndicatorSaved?.(updated.id as IndicatorType, updated.overlay);
-      }
+      if (updated) onIndicatorSaved?.(updated.id as IndicatorType, updated.overlay);
     } else {
       const item = saveCustomPineIndicator(code, indicatorName);
       onIndicatorSaved?.(item.id as IndicatorType, item.overlay);
@@ -122,6 +148,11 @@ export function PineScriptEditorModal({
   };
 
   const isEditing = Boolean(indicatorType);
+  const hasOutputs =
+    parsedPreview.plots.length > 0 ||
+    parsedPreview.hlines.length > 0 ||
+    parsedPreview.hasBoxesOrLines ||
+    parsedPreview.hasForecastPolyline;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
@@ -129,7 +160,6 @@ export function PineScriptEditorModal({
         className="relative w-full max-w-3xl bg-[#1e222d] border border-[#2a2e39] rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
         onDragEnter={handleDrag}
       >
-        {/* Modal Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#2a2e39] bg-[#171b26]">
           <div className="flex items-center gap-2.5">
             <div className="p-1.5 rounded-lg bg-[#2962ff]/20 text-[#2962ff]">
@@ -140,54 +170,38 @@ export function PineScriptEditorModal({
                 {isEditing ? `Edit Pine Script: ${name || indicatorType}` : "Import / Create Pine Script"}
               </h2>
               <p className="text-[11px] text-neutral-400">
-                TradingView Pine Script v4/v5 code • Modify calculations, inputs, and plots
+                TradingView Pine Script v1–v5 (auto-upgraded) • Web Worker validated
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-[#2a2e39] transition-colors"
-          >
+          <button onClick={onClose} className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-[#2a2e39] transition-colors">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Modal Body */}
-        <div className="p-5 flex-1 overflow-y-auto space-y-4 text-xs">
-          {/* File Upload Dropzone (for quick import) */}
+        <div className="p-5 flex-1 overflow-y-auto space-y-3.5 text-xs">
           {!isEditing && (
             <div
               onDragEnter={handleDrag}
               onDragLeave={handleDrag}
               onDragOver={handleDrag}
               onDrop={handleDrop}
-              className={`border-2 border-dashed rounded-xl p-3 text-center transition-colors cursor-pointer ${
-                dragActive
-                  ? "border-[#2962ff] bg-[#2962ff]/10"
-                  : "border-[#2a2e39] hover:border-[#363a45] bg-[#131722]/50"
+              className={`border-2 border-dashed rounded-xl p-2.5 text-center transition-colors cursor-pointer ${
+                dragActive ? "border-[#2962ff] bg-[#2962ff]/10" : "border-[#2a2e39] hover:border-[#363a45] bg-[#131722]/50"
               }`}
               onClick={() => document.getElementById("pine-file-input")?.click()}
             >
-              <input
-                id="pine-file-input"
-                type="file"
-                accept=".pine,.txt"
-                className="hidden"
-                onChange={handleFileChange}
-              />
+              <input id="pine-file-input" type="file" accept=".pine,.txt,.pinescript" className="hidden" onChange={handleFileChange} />
               <div className="flex items-center justify-center gap-2 text-neutral-300">
                 <FileUp className="h-4 w-4 text-[#2962ff]" />
-                <span className="font-medium">Upload .pine or .txt script file</span>
-                <span className="text-neutral-500">or drag and drop here</span>
+                <span className="font-medium">Upload .pine or .txt script</span>
+                <span className="text-neutral-500">or drag &amp; drop</span>
               </div>
             </div>
           )}
 
-          {/* Indicator Name Input */}
           <div>
-            <label className="block text-[11px] font-semibold text-neutral-300 mb-1">
-              Indicator Name
-            </label>
+            <label className="block text-[11px] font-semibold text-neutral-300 mb-1">Indicator Name</label>
             <input
               type="text"
               placeholder={parsedPreview.title || "Custom Indicator Name"}
@@ -197,49 +211,34 @@ export function PineScriptEditorModal({
             />
           </div>
 
-          {/* Code Editor */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-[11px] font-semibold text-neutral-300">
-                Pine Script Source Code
-              </label>
+              <label className="text-[11px] font-semibold text-neutral-300">Pine Script Source Code</label>
               <div className="flex items-center gap-2 text-[11px]">
                 <span className="text-neutral-400">Target Pane:</span>
-                <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                    parsedPreview.overlay
-                      ? "bg-[#2962ff]/20 text-[#2962ff]"
-                      : "bg-purple-500/20 text-purple-400"
-                  }`}
-                >
+                <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${parsedPreview.overlay ? "bg-[#2962ff]/20 text-[#2962ff]" : "bg-purple-500/20 text-purple-400"}`}>
                   {parsedPreview.overlay ? "Main Chart (Overlay)" : "Sub-Chart (Oscillator)"}
                 </span>
               </div>
             </div>
-            <textarea
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
+            <PineCodeEditor
+              code={code}
+              onChange={(next) => {
+                setCode(next);
                 setError(null);
               }}
-              rows={13}
-              spellCheck={false}
-              className="w-full font-mono text-[11px] px-3.5 py-2.5 rounded-xl bg-[#131722] border border-[#2a2e39] text-neutral-100 focus:outline-none focus:border-[#2962ff] resize-none leading-relaxed shadow-inner"
-              placeholder="//@version=5&#10;indicator('My Indicator', overlay=true)&#10;plot(close, 'Price')"
+              onTestRun={handleTestRun}
+              onSaveApply={handleSave}
             />
           </div>
 
-          {/* Validation Status */}
           {error ? (
             <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-[11px]">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           ) : (
-            (parsedPreview.plots.length > 0 ||
-              parsedPreview.hlines.length > 0 ||
-              parsedPreview.hasBoxesOrLines ||
-              parsedPreview.hasForecastPolyline) && (
+            hasOutputs && (
               <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
@@ -250,35 +249,20 @@ export function PineScriptEditorModal({
               </div>
             )
           )}
+
+          <PineEditorConsole entries={consoleLogs} />
         </div>
 
-        {/* Modal Footer */}
-        <div className="flex items-center justify-between px-5 py-3 border-t border-[#2a2e39] bg-[#171b26]">
-          <span className="text-[11px] text-neutral-400">
-            {parsedPreview.inputs.length} user input(s) configured
-          </span>
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-[#2a2e39] font-medium transition-colors text-xs"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={
-                parsedPreview.plots.length === 0 &&
-                parsedPreview.hlines.length === 0 &&
-                !parsedPreview.hasBoxesOrLines &&
-                !parsedPreview.hasForecastPolyline
-              }
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#2962ff] hover:bg-[#1e53e5] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold transition-colors text-xs shadow-lg shadow-[#2962ff]/20"
-            >
-              <Play className="h-3.5 w-3.5 fill-current" />
-              {isEditing ? "Save & Apply Changes" : "Save & Add Indicator"}
-            </button>
-          </div>
-        </div>
+        <PineEditorFooter
+          inputCount={parsedPreview.inputs.length}
+          isTesting={isTesting}
+          hasCode={Boolean(code.trim())}
+          hasOutputs={hasOutputs}
+          isEditing={isEditing}
+          onTestRun={handleTestRun}
+          onClose={onClose}
+          onSave={handleSave}
+        />
       </div>
     </div>
   );

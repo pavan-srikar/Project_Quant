@@ -145,6 +145,25 @@ export function evalBinaryOp(op: string, left: any, right: any, n: number): numb
   return out;
 }
 
+export function unwrapOuterParens(expr: string): string {
+  let out = expr.trim();
+  while (out.startsWith("(") && out.endsWith(")")) {
+    let depth = 0;
+    let wrapsWhole = true;
+    for (let i = 0; i < out.length - 1; i++) {
+      if (out[i] === "(") depth++;
+      else if (out[i] === ")") depth--;
+      if (depth === 0) {
+        wrapsWhole = false;
+        break;
+      }
+    }
+    if (!wrapsWhole) break;
+    out = out.slice(1, -1).trim();
+  }
+  return out;
+}
+
 export function evaluateDrawings(
   candles: CandleData[],
   parsed: ParsedPineScript,

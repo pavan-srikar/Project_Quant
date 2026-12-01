@@ -42,6 +42,7 @@ export function WatchlistBurgerMenu({ activeTab, setActiveTab }: WatchlistBurger
       ) {
         setShowMenu(false);
         setIsCreating(false);
+        setNewListName("");
         setEditingId(null);
       }
     };
@@ -110,6 +111,7 @@ export function WatchlistBurgerMenu({ activeTab, setActiveTab }: WatchlistBurger
               onClick={() => {
                 setShowMenu(false);
                 setIsCreating(false);
+                setNewListName("");
                 setEditingId(null);
               }}
               className="p-1 rounded-lg text-neutral-300 hover:text-white hover:bg-[#31384c] transition-colors"

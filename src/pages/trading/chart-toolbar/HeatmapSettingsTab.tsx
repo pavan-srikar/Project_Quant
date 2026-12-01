@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
   updateChartPreferences,
   useChartPreferences,
@@ -22,12 +22,21 @@ export function HeatmapSettingsTab() {
   const currentSensitivity = prefs.heatmapSensitivity || "medium";
   const containerRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef<"threshold" | "ceiling" | null>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
 
   const handlePointer = useCallback(
     (clientX: number) => {
       const el = containerRef.current;
       if (!el || !draggingRef.current) return;
       const rect = el.getBoundingClientRect();
+      if (rect.width <= 0) return;
       const raw = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       const val = Number(raw.toFixed(3));
 
@@ -50,6 +59,8 @@ export function HeatmapSettingsTab() {
     const el = containerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    dragCleanupRef.current?.();
     const raw = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const dThresh = Math.abs(raw - currentRatio);
     const dCeil = Math.abs(raw - currentCeil);
@@ -63,7 +74,9 @@ export function HeatmapSettingsTab() {
       draggingRef.current = null;
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
+      if (dragCleanupRef.current === onPointerUp) dragCleanupRef.current = null;
     };
+    dragCleanupRef.current = onPointerUp;
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
   };

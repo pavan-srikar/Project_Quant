@@ -89,9 +89,9 @@ export async function getBinanceTickers(): Promise<BinanceSearchResult[]> {
       quoteVolume: string;
     }>;
 
-    // Filter USDT spot trading pairs
+    // Filter USDT spot trading pairs (exclude leveraged *UPUSDT/*DOWNUSDT tokens without dropping JUPUSDT/SUPERUSDT)
     const usdtPairs = data
-      .filter((item) => item.symbol.endsWith("USDT") && !item.symbol.includes("UP") && !item.symbol.includes("DOWN"))
+      .filter((item) => item.symbol.endsWith("USDT") && !/(?:UP|DOWN)USDT$/.test(item.symbol))
       .map((item) => {
         const baseAsset = item.symbol.replace("USDT", "");
         const price = parseFloat(item.lastPrice) || 0;
@@ -149,24 +149,6 @@ export async function getBinanceTickers(): Promise<BinanceSearchResult[]> {
     }
   } catch (err) {
     console.warn("Could not fetch 24hr tickers from Binance, falling back:", err);
-  }
-
-  // Fallback default list
-  if (_cachedTickers.length === 0) {
-    _cachedTickers = Object.entries(CRYPTO_NAMES).map(([base, name]) => {
-      const symbol = `${base}USD`;
-      const saved = _priceMap.get(symbol) ?? 0;
-      return {
-        symbol,
-        binancePair: `${base}USDT`,
-        baseAsset: base,
-        displayName: name,
-        price: saved,
-        change24h: 0,
-        volume24h: 1000000,
-        tickSize: 0.01,
-      };
-    });
   }
 
   return _cachedTickers;

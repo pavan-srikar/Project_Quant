@@ -1,7 +1,6 @@
 import type { CandleData } from "../indicators/types";
 import type { ParsedPineScript } from "./parser";
 import type { PineBox, PineLine, PineLabel, PinePolyline, PineFill } from "./types";
-import { PineDrawingHeap } from "./pineRuntime";
 import { computeLiquiditySwings } from "./liquiditySwingsEngine";
 import { computeLiquiditySweeps } from "./liquiditySweepsEngine";
 import { computeForecastAndFills } from "./forecastEngine";
@@ -13,12 +12,6 @@ export interface PineVMOptions {
 }
 
 export class PineVirtualMachine {
-  public heap: PineDrawingHeap;
-
-  constructor() {
-    this.heap = new PineDrawingHeap();
-  }
-
   public run(
     candles: CandleData[],
     parsed: ParsedPineScript,

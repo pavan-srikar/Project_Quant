@@ -23,7 +23,6 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const initialLoadCompleteRef = useRef(false);
   const hasUserPannedOrZoomedRef = useRef(false);
-  const lastRenderedBarCountRef = useRef(0);
 
   const [historicalExtra, setHistoricalExtra] = useState<any[]>([]);
   const loadMoreRef = useRef<LoadMoreState>({
@@ -106,7 +105,6 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
       }
     }
     setHistoricalExtra([]);
-    lastRenderedBarCountRef.current = 0;
     loadMoreRef.current = {
       loading: false,
       noMoreData: false,
@@ -126,7 +124,6 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
     candleSeriesRef,
     initialLoadCompleteRef,
     hasUserPannedOrZoomedRef,
-    lastRenderedBarCountRef,
     historicalExtra,
     setHistoricalExtra,
     loadMoreRef,

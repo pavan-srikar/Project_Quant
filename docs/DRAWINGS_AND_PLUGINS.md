@@ -33,18 +33,21 @@ src/lib/chart-plugins/
 │   ├── resolve-trendline.ts        # Resolves start/end endpoints and midpoint labels
 │   ├── resolve-volume-profile.ts   # Computes volume profile histogram bins
 │   ├── line-alerts.ts              # Price cross alert engine
+│   ├── hit-test.ts                 # Top-level hit-testing coordinator
 │   ├── hit-test/                   # Geometric collision detection
-│   │   ├── body-tests.ts           # Box, channel, and position body hit detection
-│   │   ├── distance-tests.ts       # Point-to-segment distance calculations
-│   │   └── point-tests.ts          # Anchor point resize handle hit detection
+│   │   ├── common.ts               # Shared point/bounding hit helpers
+│   │   ├── complex-hits.ts         # Channel, fibonacci, position & volume profile hit tests
+│   │   ├── line-hits.ts            # Trendline, ray & arrow hit tests
+│   │   └── shape-hits.ts           # Rectangle, circle & text hit tests
+│   ├── renderers.ts                # Top-level drawing renderer dispatch
 │   └── renderers/                  # Canvas2D rendering routines
 │       ├── canvas-utils.ts         # High-DPI canvas scaling, handles, dashes
 │       ├── channel-renderer.ts     # Parallel channel boundary and midline renderer
-│       ├── fib-renderer.ts         # Fibonacci levels and colored zones renderer
-│       ├── line-renderer.ts        # Trendlines, horizontal rays, and arrows renderer
+│       ├── fibonacci-renderer.ts   # Fibonacci levels and colored zones renderer
+│       ├── line-renderers.ts       # Trendlines, horizontal rays, and arrows renderer
 │       ├── position-renderer.ts    # Long/short position risk/reward boxes renderer
 │       ├── position-tracker-renderer.ts # Live position PnL badge and trailing target tag
-│       ├── shape-renderer.ts       # Rectangles, circles, and shaded zones renderer
+│       ├── shape-renderers.ts      # Rectangles, circles, and shaded zones renderer
 │       ├── text-renderer.ts        # Text callout annotations renderer
 │       └── volume-profile-renderer.ts # Horizontal volume profile histogram renderer
 ├── footprint/                      # Order Flow Volume Footprint Subsystem
@@ -54,20 +57,38 @@ src/lib/chart-plugins/
 │   └── footprint-types.ts          # Types for footprint price levels and summary stats
 ├── heatmap/                        # Liquidation Heatmap Subsystem
 │   ├── heatmap-primitive.ts        # Custom ISeriesPrimitive rendering heatmap behind candles
-│   ├── heatmap-renderer.ts         # Viridis colormap rasterizer, diffuse glow & color scale
+│   ├── heatmap-renderer.ts         # Viridis/Plasma/Inferno rasterizer & left color scale
 │   ├── heatmap-generator.ts        # Computes leverage tiers (10x-100x) & price sweep cutoffs
 │   └── heatmap-types.ts            # Types for leverage tiers and liquidation pool bands
-├── bands-indicator/                # Bollinger Bands Shaded Area Subsystem
-│   └── bands-indicator.ts          # Primitive & Canvas2D renderer drawing filled band zones
+├── bands-indicator/                # Envelope Shaded Area Subsystem
+│   └── bands-indicator.ts          # Primitive & Canvas2D renderer drawing static ±10% band fill
 ├── pine-primitive/                 # Pine Script Drawing & Vector Primitive Subsystem
 │   ├── index.ts                    # Barrel export
 │   ├── pine-renderer-primitive.ts  # ISeriesPrimitive mounting background & foreground Pine renderers
+│   ├── pine-canvas-draw.ts         # Canvas2D box (borderStyle + inside text) & label badge drawing
 │   └── pine-coord-resolver.ts      # Dual time & bar-index coordinate resolver with forward extrapolation
+├── helpers/                        # Shared Lightweight Charts primitive helpers
+│   ├── assertions.ts               # Runtime assertion guards
+│   ├── closest-index.ts            # Binary search closest timestamp finder
+│   ├── delegate.ts                 # Event subscription delegate helper
+│   ├── min-max-in-range.ts         # Chunked min/max lookup in logical range
+│   ├── simple-clone.ts             # Deep clone utility
+│   ├── time.ts                     # Time & BusinessDay conversion/formatting
+│   └── dimensions/
+│       ├── common.ts               # Shared dimension helpers
+│       └── positions.ts            # Position dimension alignment helpers
+├── highlight-bar-crosshair/
+│   └── highlight-bar-crosshair.ts  # Full-bar highlight crosshair primitive
 ├── session-breaks/                 # Market Session Separators
-│   └── session-breaks.ts           # Dotted vertical lines marking Asian, London, and NY opens
-├── delta-tooltip/                  # Multi-Touch Candlestick Inspector
-│   ├── delta-tooltip.ts            # Primitive coordinator and event listener
-│   ├── delta-tooltip-pane.ts       # Floating inspection card renderer
+│   └── session-breaks.ts           # Dotted vertical lines marking UTC midnight / NY 09:30 sessions
+├── session-highlighting/           # Session background tint primitive
+│   └── session-highlighting.ts     # Column background highlighter for trading sessions
+├── tooltip/                        # Lightweight hover tooltip primitive
+│   ├── tooltip.ts                  # Hover tooltip primitive coordinator
+│   └── tooltip-element.ts          # Floating DOM tooltip container
+├── delta-tooltip/                  # Multi-Touch Two-Point Delta Inspector
+│   ├── delta-tooltip.ts            # Primitive coordinator and multi-touch listener
+│   ├── delta-tooltip-pane.ts       # Floating price & delta inspection card renderer
 │   ├── tooltip-layout.ts           # Coordinate clamping and boundary placement
 │   ├── multi-touch-chart-events.ts # Touch event gestures for mobile inspection
 │   └── crosshair-line-pane.ts      # Vertical & horizontal inspection guidelines
@@ -167,17 +188,17 @@ Drawing Persisted ──► Broadcast to onAdd callback ──► Save in useCha
 The footprint plugin attaches directly to the primary candlestick series, rendering institutional Bid × Ask volume profile clusters inside each bar:
 
 1. **Volume Profile Generator (`footprint-generator.ts`)**:
-   - Takes OHLCV and bar delta, generates discrete price ladders at configured tick sizes (e.g. 10 or 25 USD for BTC).
-   - Preserves exact bar buy/sell volume and delta invariants. Identifies Point of Control (POC) level with maximum traded volume.
+   - Takes candle OHLCV and generates an adaptive 6–14 price-level cluster ladder per candle.
+   - Preserves exact bar buy/sell volume and delta invariants. Identifies Point of Control (POC) level with maximum traded volume before sorting descending by price.
 2. **Canvas2D Rasterizer (`footprint-renderer.ts`)**:
    - Renders split Bid × Ask ladder columns per candle:
-     - Left column: Bid volume (selling aggression, red tint).
-     - Right column: Ask volume (buying aggression, green tint).
+     - Left column: Sell volume (red tint).
+     - Right column: Buy volume (green tint).
    - Outlines Point of Control (POC) with high-contrast border.
-   - Computes imbalance badges (e.g., Ask volume $> 3\times$ Bid volume at diagonal price level).
-   - Renders bottom summary card: Bar Delta, Cumulative Volume Delta (CVD), and Total Volume.
+   - Highlights diagonal volume imbalances (`>= 2.5x` ratio with `>= 5` volume) directly in cell fills and text colors.
+   - Renders bottom summary card: Total Sell/Buy volumes plus signed `Delta` and `Total` volume.
 3. **Primitive Attachment (`useFootprintAttachment.ts`)**:
-   - Reduces main candle body opacity (`upColor: rgba(..., 0.15)`) when Footprint mode is active so clusters remain legible.
+   - Reduces main candle body opacity (`rgba(..., 0.15)`) when Footprint mode is active so clusters remain legible.
 
 ---
 
@@ -187,32 +208,27 @@ The liquidation heatmap primitive attaches behind candles (`zOrder: "bottom"`), 
 
 1. **Leverage Tier Simulator (`heatmap-generator.ts`)**:
    - Models standard retail and institutional leverage tiers: $10\times, 25\times, 50\times, 100\times$.
-   - Estimates liquidation thresholds from open interest, bar delta, and volume.
+   - Estimates liquidation thresholds from candle OHLC, volume, and bar-delta heuristics.
    - Simulates price sweep cutoffs: once candle highs/lows breach a liquidation band, that pool is marked liquidated and its intensity drops.
-2. **Canvas2D Viridis Rasterizer (`heatmap-renderer.ts`)**:
-   - Uses perceptually uniform Viridis colormap (purple -> teal -> yellow) to represent pool density.
-   - Implements diffuse horizontal blur and glow for visual depth.
-   - Renders vertical intensity color scale on the price axis.
+2. **Canvas2D Thermal Rasterizer (`heatmap-renderer.ts`)**:
+   - Uses Viridis, Plasma, or Inferno colormaps to represent pool density.
+   - Renders a crisp offscreen grid texture (`imageSmoothingEnabled = false`).
+   - Renders the vertical intensity color scale bar on the left side of the canvas (`barX = 14`).
 3. **Settings Integration (`HeatmapSettingsTab.tsx`)**:
-   - Configurable brightness boost, band height multiplier, floor opacity, and colormap selection.
+   - Configurable sensitivity presets, brightness, band height, threshold/ceiling ratios, and colormap selection.
 
 ---
 
 ## 5. Other Custom Primitives
 
-### A. Shaded Bollinger Bands (`bands-indicator/`)
-- Custom primitive rendering a semi-transparent colored fill between Bollinger upper and lower bands.
-- Redraws dynamically during time-scale scrolling and auto-scale events.
+### A. Static Envelope Bands (`bands-indicator/`)
+- Custom primitive rendering a semi-transparent colored fill across a static $\pm 10\%$ price envelope (`price * 1.1` / `price * 0.9`).
+- Redraws dynamically during time-scale scrolling and autoscale events with empty-array guards.
 
 ### B. Market Session Breaks (`session-breaks/`)
-- Renders vertical dashed lines on the chart canvas corresponding to market open times:
-  - Asian Session: 00:00 UTC
-  - London Session: 08:00 UTC
-  - New York Session: 13:30 UTC
+- Renders vertical separator lines supporting two modes:
+  - `"utc-midnight"`: Daily 00:00 UTC rollover markers.
+  - `"ny-0930"`: 09:30 `America/New_York` regular session open markers.
 
-### C. Delta Tooltip Inspector (`delta-tooltip/`)
-- Multi-touch and cursor hover inspector displaying high-precision candle metrics:
-  - Exact Open, High, Low, Close, Volume.
-  - Taker Buy Volume vs Taker Sell Volume.
-  - Net Delta and Delta % of candle volume.
-  - Clamps to chart edges to prevent clipping.
+### C. Two-Point Delta Tooltip (`delta-tooltip/`)
+- Multi-touch and cursor comparison inspector displaying point price + timestamp and computing price change and percentage delta between two selected points (with zero-price division protection).

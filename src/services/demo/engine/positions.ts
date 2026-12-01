@@ -38,7 +38,7 @@ export function openPosition(
   return pos;
 }
 
-export function recordClose(pos: Position, qty: number, exitPrice: number, realized: number): void {
+function recordClose(pos: Position, qty: number, exitPrice: number, realized: number): void {
   const now = new Date().toISOString();
   closed.unshift({
     id: crypto.randomUUID(),
@@ -72,9 +72,12 @@ export function recordClose(pos: Position, qty: number, exitPrice: number, reali
 export function closePosition(positionId: string, quantity?: number): { success: boolean } {
   const idx = positions.findIndex((p) => p.id === positionId);
   if (idx < 0) return { success: false };
+  if (quantity !== undefined && (!Number.isFinite(quantity) || quantity <= 0)) {
+    return { success: false };
+  }
   const pos = positions[idx]!;
   const price = lastPrice.get(pos.symbolName) ?? pos.entryPrice;
-  const qty = quantity && quantity < pos.quantity ? quantity : pos.quantity;
+  const qty = quantity !== undefined && quantity < pos.quantity ? quantity : pos.quantity;
   const realized = pnlOf({ ...pos, quantity: qty }, price);
   account.balance += realized;
   recordClose(pos, qty, price, realized);
@@ -82,7 +85,9 @@ export function closePosition(positionId: string, quantity?: number): { success:
     positions.splice(idx, 1);
     publish("positions", { eventType: "PositionClosed", accountId: account.id, positionId });
   } else {
+    const remainingRatio = (pos.quantity - qty) / pos.quantity;
     pos.quantity -= qty;
+    pos.margin = Math.max(0, pos.margin * remainingRatio);
     publish("positions", {
       eventType: "PositionUpdated",
       accountId: account.id,

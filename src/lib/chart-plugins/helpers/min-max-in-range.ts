@@ -23,9 +23,14 @@ export class UpperLowerInRange<T extends UpperLowerData> {
       lower: Infinity,
       upper: -Infinity,
     };
+    if (this._arr.length === 0 || endIndex < 0 || startIndex >= this._arr.length || endIndex < startIndex) {
+      return result;
+    }
+    const clampedStart = Math.max(0, startIndex);
+    const clampedEnd = Math.min(this._arr.length - 1, endIndex);
     // Check if we have precalculated min and max values for any of the chunks.
-    const startChunkIndex = Math.floor(startIndex / this._chunkSize);
-    const endChunkIndex = Math.floor(endIndex / this._chunkSize);
+    const startChunkIndex = Math.floor(clampedStart / this._chunkSize);
+    const endChunkIndex = Math.floor(clampedEnd / this._chunkSize);
     for (let chunkIndex = startChunkIndex; chunkIndex <= endChunkIndex; chunkIndex++) {
       const chunkStart = chunkIndex * this._chunkSize;
       const chunkEnd = Math.min((chunkIndex + 1) * this._chunkSize - 1, this._arr.length - 1);

@@ -74,13 +74,11 @@ export function OrderPanel({
       toast.warning("Missing Stop Price", "Stop orders require a valid stop price");
       return;
     }
-    const effectiveType = orderType;
-
     const input: PlaceOrderInput = {
       accountId,
       symbol,
       side,
-      type: effectiveType as PlaceOrderInput["type"],
+      type: orderType as PlaceOrderInput["type"],
       quantity: qty,
     };
 
@@ -92,7 +90,7 @@ export function OrderPanel({
     const doSubmit = () =>
       placeOrder.mutateAsync(input, {
         onSuccess: () => {
-          toast.success("Order Sent", `${side} ${qty} ${symbol} (${effectiveType})`);
+          toast.success("Order Sent", `${side} ${qty} ${symbol} (${orderType})`);
           onOrderSuccess?.();
         },
         onError: (err: unknown) => {
@@ -128,7 +126,7 @@ export function OrderPanel({
         accountId,
         symbol,
         side,
-        type: effectiveType,
+        type: orderType,
         quantity: qty,
         price: input.price,
         stopPrice: input.stopPrice,
@@ -139,7 +137,7 @@ export function OrderPanel({
       return;
     }
 
-    doSubmit();
+    doSubmit().catch(() => {});
   };
 
   return (

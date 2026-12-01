@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useChartDrawings } from "../../hooks/useChartDrawings.ts";
 import {
   getChartPreferencesFromStorage,
@@ -42,24 +42,27 @@ export function useTradingChartControls({
     }
   }, [chartPrefs.activeIndicators]);
 
+  const activeIndicatorsRef = useRef(activeIndicators);
+  activeIndicatorsRef.current = activeIndicators;
+
   const handleToggleIndicator = useCallback(
     (type: IndicatorType) => {
-      setActiveIndicators((prev) => {
-        const isAdding = !prev.includes(type);
-        const next = isAdding ? [...prev, type] : prev.filter((t) => t !== type);
-        const patch: Parameters<typeof updateChartPreferences>[0] = { activeIndicators: next };
-        if (type === "VOL") {
-          patch.showVolume = isAdding;
+      const prev = activeIndicatorsRef.current;
+      const isAdding = !prev.includes(type);
+      const next = isAdding ? [...prev, type] : prev.filter((t) => t !== type);
+      activeIndicatorsRef.current = next;
+      setActiveIndicators(next);
+      const patch: Parameters<typeof updateChartPreferences>[0] = { activeIndicators: next };
+      if (type === "VOL") {
+        patch.showVolume = isAdding;
+      }
+      updateChartPreferences(patch);
+      if (isAdding) {
+        const cfg = INDICATOR_REGISTRY.find((r) => r.type === type);
+        if (cfg && cfg.pane === "below") {
+          onBottomTabToIndicators();
         }
-        updateChartPreferences(patch);
-        if (isAdding) {
-          const cfg = INDICATOR_REGISTRY.find((r) => r.type === type);
-          if (cfg && cfg.pane === "below") {
-            onBottomTabToIndicators();
-          }
-        }
-        return next;
-      });
+      }
     },
     [onBottomTabToIndicators],
   );
@@ -93,12 +96,14 @@ export function useTradingChartControls({
   const [activePlugins, setActivePlugins] = useState<string[]>(
     () => getChartPreferencesFromStorage().activePlugins,
   );
+  const activePluginsRef = useRef(activePlugins);
+  activePluginsRef.current = activePlugins;
   const handleTogglePlugin = useCallback((id: string) => {
-    setActivePlugins((prev) => {
-      const next = prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id];
-      updateChartPreferences({ activePlugins: next });
-      return next;
-    });
+    const prev = activePluginsRef.current;
+    const next = prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id];
+    activePluginsRef.current = next;
+    setActivePlugins(next);
+    updateChartPreferences({ activePlugins: next });
   }, []);
   const handleSetPlugins = useCallback((ids: string[]) => {
     setActivePlugins(ids);

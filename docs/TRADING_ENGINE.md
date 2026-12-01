@@ -8,30 +8,31 @@ This document details the in-browser paper trading engine, order entry panel, ri
 
 ```
 src/
+├── services/demo/engine.ts          # Barrel re-export for in-memory matching engine
 ├── services/demo/engine/            # In-memory paper trading matching engine (<200 lines each)
-│   ├── index.ts                     # Central barrel re-export
 │   ├── state.ts                     # In-memory storage for accounts, orders, positions, trades
-│   ├── orders.ts                    # Order placement, tick-matching, and cancellation logic
-│   ├── positions.ts                 # Position mark-to-market PnL, partial closes, TP/SL triggers
-│   └── accounting.ts                # Margin requirements, equity calculation, liquidation checks
-├── pages/trading/order-panel/       # Right sidebar order entry panel (<200 lines each)
+│   ├── orders.ts                    # Immediate-fill order creation, modify, cancel & stop marking
+│   ├── positions.ts                 # Position mark-to-market PnL, partial closes & margin scaling
+│   └── accounting.ts                # Notional value, PnL, margin used, and equity recalculation
+├── pages/trading/order-panel/       # Right sidebar order entry panel (<300 lines each)
 │   ├── OrderPanel.tsx               # Primary order entry coordinator
-│   ├── OrderPanelHeader.tsx         # Account balance, leverage selector, close-all button
-│   ├── OrderSideSelector.tsx        # Segmented Buy (Long) / Sell (Short) control
-│   ├── OrderQuantityInput.tsx       # Size input with equity percentage buttons (25%, 50%, 75%, 100%)
-│   ├── OrderRiskAnalysis.tsx        # Real-time required margin, fee, and risk/reward preview
+│   ├── OrderPanelHeader.tsx         # Order header, symbol label, sound mute & 1-Click toggle
+│   ├── OrderSideSelector.tsx        # Buy (Long) / Sell (Short) & Market/Limit/Stop tabs
+│   ├── OrderQuantityInput.tsx       # Size input with ±0.01 steppers and quick lot presets
+│   ├── OrderRiskAnalysis.tsx        # Real-time required margin, commission estimate & TP/SL summary
 │   └── types.ts                     # Order form state models and validation types
 ├── components/trading-dialogs/      # Confirmation, modification & journal dialogs
-│   ├── OrderConfirmDialog.tsx       # Safety confirmation modal for market/leveraged orders
-│   ├── OrderModifyDialog.tsx        # Edits price, quantity, TP/SL on active working orders
-│   ├── TradeCalculator.tsx          # Risk sizing and target profit calculator
+│   ├── OrderConfirmDialog.tsx       # Safety confirmation modal before non-1-Click order submission
+│   ├── OrderModifyDialog.tsx        # Edits price/stopPrice, quantity & TP/SL on working orders
+│   ├── PositionModifyDialog.tsx     # Re-export barrel for position-modify/PositionModifyDialog
+│   ├── TradeJournalPanel.tsx        # Re-export barrel for journal/TradeJournalPanel
 │   ├── position-modify/             # Position TP/SL and partial close tabs
 │   │   ├── PositionModifyDialog.tsx # Modal coordinator
-│   │   ├── ModifyTpSlTab.tsx        # Price and percentage input for TP and SL
-│   │   ├── PartialCloseTab.tsx      # Partial quantity close with instant PnL preview
+│   │   ├── ModifyTpSlTab.tsx        # Price input & breakeven shortcut for TP and SL
+│   │   ├── PartialCloseTab.tsx      # Partial quantity close (25/50/75/100%) with PnL preview
 │   │   └── types.ts                 # Form data contracts
 │   └── journal/                     # Trade journal log subsystem
-│       ├── TradeJournalPanel.tsx    # Journal entries container and filter bar
+│       ├── TradeJournalPanel.tsx    # Journal entries container
 │       ├── JournalCard.tsx          # Render card showing trade tags, notes, and metrics
 │       ├── JournalEntryForm.tsx     # Add/edit entry form
 │       └── types.ts                 # Journal data contracts
@@ -42,23 +43,18 @@ src/
 
 ---
 
-## 2. Order Matching Mechanics (`orders.ts`)
+## 2. Order Execution & Tick Marking (`orders.ts`)
 
-The paper trading engine executes entirely client-side without network latency:
+The local demo engine executes client-side via `src/services/demo/engine.ts`:
 
-1. **Market Orders**:
-   - Filled immediately against active best bid/ask from the tick feed.
-   - Longs execute at `Tick.Ask`; Shorts execute at `Tick.Bid`.
-2. **Limit Orders**:
-   - Placed into working orders queue in `state.orders`.
-   - Matched when incoming tick crosses the limit price:
-     - Buy Limit: `Tick.Ask <= limitPrice`.
-     - Sell Limit: `Tick.Bid >= limitPrice`.
-3. **Stop & Stop-Limit Orders**:
-   - Matched when incoming tick touches `stopPrice`.
-   - Converted to immediate market fill or placed as active limit order at specified limit price.
-4. **Order Cancellation**:
-   - Released immediately from `state.orders`, restoring allocated margin to free margin.
+1. **Order Placement (`placeOrder`)**:
+   - Uses `input.price ?? input.stopPrice ?? getLastPrice(input.symbol)`.
+   - Records a filled `Order` (`OrderPlaced` + `OrderFilled` events), opens a `Position`, and recomputes account equity.
+2. **Modify & Cancel (`modifyOrder` / `cancelOrder`)**:
+   - Updates `price`, `stopPrice`, `quantity`, `takeProfit`, or `stopLoss` on stored orders and publishes `OrderUpdated`.
+   - Removes an order by ID and publishes `OrderCanceled`.
+3. **Tick Marking (`mark`)**:
+   - Updates `lastPrice` for the symbol, evaluates `takeProfit` / `stopLoss` thresholds (`checkStops`) to auto-close hit positions, updates remaining positions' `unrealizedPnl`, and emits `PositionUpdated` + `EquityUpdated`.
 
 ---
 
@@ -67,61 +63,49 @@ The paper trading engine executes entirely client-side without network latency:
 ### A. Position State
 Each open position tracks:
 - `id`: Unique identifier.
-- `symbol`: Trading pair (e.g., `"BTCUSD"`).
+- `symbolName`: Trading pair (e.g., `"BTCUSD"`).
 - `side`: `"LONG"` or `"SHORT"`.
-- `quantity`: Position size in base currency.
-- `entryPrice`: Volume-weighted average entry price (VWAP on scale-in).
-- `leverage`: Selected leverage multiplier ($1\times$ to $100\times$).
+- `quantity`: Position size.
+- `entryPrice` / `currentPrice`: Execution and marked prices.
+- `contractSize`: Instrument contract multiplier (defaults to `1`).
+- `margin`: Initial margin (`notional(symbol, qty, price) / DEFAULT_LEVERAGE`, scaled proportionally when partially closed).
 - `takeProfit` & `stopLoss`: Optional bracket prices.
 - `unrealizedPnl`: Current mark-to-market return.
 
-### B. Mark-to-Market PnL Formulas
-Calculated in real time on every price tick via `src/lib/livePnl.ts`:
-$$\text{Long PnL} = (\text{Current Bid} - \text{Entry Price}) \times \text{Quantity}$$
-$$\text{Short PnL} = (\text{Entry Price} - \text{Current Ask}) \times \text{Quantity}$$
-
-### C. Margin Accounting
-- **Initial Margin Required**:
-  $$\text{Initial Margin} = \frac{\text{Entry Price} \times \text{Quantity}}{\text{Leverage}}$$
-- **Account Equity**:
-  $$\text{Equity} = \text{Balance} + \sum \text{Unrealized PnL}$$
-- **Free Margin**:
-  $$\text{Free Margin} = \text{Equity} - \sum \text{Used Margin}$$
-- **Margin Level %**:
-  $$\text{Margin Level} = \left(\frac{\text{Equity}}{\text{Used Margin}}\right) \times 100$$
-
-### D. Liquidation Protection
-If account equity drops below maintenance margin requirement (default 50% of used margin), positions are systematically liquidated at current market price to prevent negative balance.
+### B. Accounting Formulas (`accounting.ts`)
+- **Initial Margin**:
+  $$\text{Initial Margin} = \frac{\text{Price} \times \text{Quantity} \times \text{Contract Size}}{\text{DEFAULT\_LEVERAGE (100)}}$$
+- **Unrealized PnL**:
+  $$\text{Long PnL} = (\text{Mark Price} - \text{Entry Price}) \times \text{Quantity} \times \text{Contract Size}$$
+  $$\text{Short PnL} = (\text{Entry Price} - \text{Mark Price}) \times \text{Quantity} \times \text{Contract Size}$$
+- **Equity & Free Margin**:
+  $$\text{Equity} = \text{Balance} + \sum \text{Unrealized PnL}, \quad \text{Free Margin} = \text{Equity} - \sum \text{Position Margin}$$
 
 ---
 
 ## 4. Order Entry & Risk Analysis (`src/pages/trading/order-panel/`)
 
-1. **Quick Size Buttons**:
-   - $25\%, 50\%, 75\%, 100\%$ buttons calculate max affordable contracts from current `Free Margin \times Leverage`.
-2. **Risk Analysis Breakdown (`OrderRiskAnalysis.tsx`)**:
-   - Margin Required: Upfront capital deducted from available balance.
-   - Estimated Fee: Calculated using maker/taker fee tiers.
-   - Risk/Reward Ratio: Displayed when both TP and SL are configured.
-   - Liquidation Estimate: Projected price level where margin exhaustion occurs.
+1. **Lot Controls (`OrderQuantityInput.tsx`)**:
+   - Provides `-`/`+` `0.01` steppers (safe against empty/non-numeric inputs) and fixed lot presets (`0.01`, `0.05`, `0.1`, `0.5`, `1.0`).
+2. **Risk Analysis (`OrderRiskAnalysis.tsx`)**:
+   - Displays required margin estimate and flat commission (`symbolInfo.commission * qty`).
 
 ---
 
 ## 5. Trading Dialogs & Position Management (`src/components/trading-dialogs/`)
 
-- **Order Confirmation (`OrderConfirmDialog.tsx`)**: Optional dialog triggered when placing large positions or trading with leverage $> 20\times$.
-- **Order Modification (`OrderModifyDialog.tsx`)**: Allows moving limit prices, stop triggers, or updating brackets without canceling the order.
+- **Order Confirmation (`OrderConfirmDialog.tsx`)**: Shown before submission unless One-Click Market mode is active (`!(oneClick && orderType === "MARKET")`).
+- **Order Modification (`OrderModifyDialog.tsx`)**: Updates limit `price` (or `stopPrice` on `"STOP"` orders), quantity, and TP/SL brackets (validating positive numeric values) while keyed on `order?.id` so incoming ticks don't reset edits.
 - **Position Modification (`PositionModifyDialog.tsx`)**:
-  - `ModifyTpSlTab`: Adjust TP/SL prices by absolute price or target percentage.
-  - `PartialCloseTab`: Close a fraction of the open position (e.g. 50% derisk) while leaving remaining size open.
-- **Trade Calculator (`TradeCalculator.tsx`)**: Computes optimal position size based on user's target risk in dollars or percentage of equity.
-- **Trade Journal (`TradeJournalPanel.tsx`)**: Attaches notes, strategies, emotional state, and screenshots to trade records for post-trade review.
+  - `ModifyTpSlTab`: Updates or clears TP/SL prices with breakeven shortcut, preserving edits across live price ticks (`[position?.id]`).
+  - `PartialCloseTab`: 25%, 50%, 75%, and 100% partial-close quick buttons with live PnL preview.
+- **Trade Journal (`journal/TradeJournalPanel.tsx`)**: Attaches notes, ratings, and lessons to closed trades.
 
 ---
 
-## 6. Event Bus & Audio Integration (`src/services/demo/bus.ts`)
+## 6. Event Bus Integration (`src/services/demo/bus.ts`)
 
-Decoupled event publication:
-- `ORDER_FILLED`: Emitted on execution. Triggers `useTradeSound.ts` audio chime and invalidates React Query `["orders"]` and `["positions"]`.
-- `POSITION_CLOSED`: Emitted on manual close or TP/SL fill. Updates trade history ledger and balance.
-- `SL_TP_HIT`: Emitted when candle high/low touches bracket price.
+Decoupled topic publication consumed by `MarketDataBridge` (`orders`, `positions`, `account`):
+- `OrderPlaced`, `OrderFilled`, `OrderUpdated`, `OrderCanceled`
+- `PositionOpened`, `PositionUpdated`, `PositionClosed`
+- `EquityUpdated`, `AccountFailed`, `AccountPassed`, `AccountFrozen`

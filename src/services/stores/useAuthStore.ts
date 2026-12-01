@@ -24,10 +24,29 @@ export interface AuthState {
   restoreSession: () => Promise<void>;
 }
 
+function safeParseStoredUser(): User | null {
+  try {
+    const raw = localStorage.getItem("user");
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
+function decodeJwtPayload(token: string): Record<string, any> {
+  const parts = token.split(".");
+  if (parts.length < 2 || !parts[1]) throw new Error("Invalid JWT");
+  const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+  return JSON.parse(atob(padded));
+}
+
+let refreshGeneration = 0;
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: localStorage.getItem("access_token"),
   refreshToken: localStorage.getItem("refresh_token"),
-  user: JSON.parse(localStorage.getItem("user") || "null"),
+  user: safeParseStoredUser(),
   isDemo: localStorage.getItem("is_demo") === "true",
   mfaPending: null,
 
@@ -123,6 +142,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: () => {
+    refreshGeneration++;
+    stopTokenRefresh();
     // AUTH-VULN-06/07: Send refresh token to server for proper revocation
     const rt = localStorage.getItem("refresh_token");
     api.logout(rt || undefined).catch(() => {});
@@ -131,7 +152,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     localStorage.removeItem("user");
     localStorage.removeItem("is_demo");
     localStorage.removeItem("active_account");
-    set({ accessToken: null, refreshToken: null, user: null, isDemo: false });
+    set({ accessToken: null, refreshToken: null, user: null, isDemo: false, mfaPending: null });
     wsClient.disconnect();
   },
 
@@ -163,9 +184,7 @@ let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 export function isTokenStale(token: string, thresholdMs = 5 * 60 * 1000): boolean {
   if (!token || !token.includes(".")) return false;
   try {
-    const parts = token.split(".");
-    if (parts.length < 2 || !parts[1]) return false;
-    const payload = JSON.parse(atob(parts[1]));
+    const payload = decodeJwtPayload(token);
     return payload.exp * 1000 - Date.now() < thresholdMs;
   } catch {
     return true;
@@ -175,9 +194,7 @@ export function isTokenStale(token: string, thresholdMs = 5 * 60 * 1000): boolea
 export function getTokenExpiresIn(token: string): number {
   if (!token || !token.includes(".")) return 13 * 60 * 1000;
   try {
-    const parts = token.split(".");
-    if (parts.length < 2 || !parts[1]) return 13 * 60 * 1000;
-    const payload = JSON.parse(atob(parts[1]));
+    const payload = decodeJwtPayload(token);
     const exp = payload.exp;
     if (typeof exp !== "number") return 13 * 60 * 1000; // fallback
     const msRemaining = exp * 1000 - Date.now();
@@ -189,15 +206,18 @@ export function getTokenExpiresIn(token: string): number {
 
 export function startTokenRefresh() {
   stopTokenRefresh();
+  const gen = ++refreshGeneration;
 
   let retries = 0;
   const MAX_RETRIES = 3;
 
   const doRefresh = async () => {
+    if (gen !== refreshGeneration) return;
     const rt = localStorage.getItem("refresh_token");
     if (!rt) return;
     try {
       const result = await api.refreshToken(rt);
+      if (gen !== refreshGeneration) return;
       retries = 0; // reset on success
       localStorage.setItem("access_token", result.accessToken);
       localStorage.setItem("refresh_token", result.refreshToken);

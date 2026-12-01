@@ -10,6 +10,17 @@ import { WatchlistBurgerMenu } from "./WatchlistBurgerMenu";
 import { WatchlistTabBar } from "./WatchlistTabBar";
 import { WatchlistSymbolRow } from "./WatchlistSymbolRow";
 
+function toWatchlistFallback(name: string) {
+  const baseAsset = name.replace(/USD[T]?$/, "");
+  return {
+    id: name,
+    name,
+    displayName: baseAsset,
+    category: "CRYPTO",
+    isActive: true,
+  };
+}
+
 export function WatchlistPanel({
   symbols,
   ticks,
@@ -47,35 +58,13 @@ export function WatchlistPanel({
   const currentWatchlistItems = useMemo(() => {
     const symbolMap = new Map(symbols.map((s) => [s.name, s]));
     const list = activeWatchlist?.symbols || [];
-    return list.map((name) => {
-      const existing = symbolMap.get(name);
-      if (existing) return existing;
-      const baseAsset = name.replace(/USD[T]?$/, "");
-      return {
-        id: name,
-        name,
-        displayName: baseAsset,
-        category: "CRYPTO",
-        isActive: true,
-      };
-    });
+    return list.map((name) => symbolMap.get(name) ?? toWatchlistFallback(name));
   }, [symbols, activeWatchlist]);
 
   // Map flagged symbols
   const flaggedItems = useMemo(() => {
     const symbolMap = new Map(symbols.map((s) => [s.name, s]));
-    return flaggedSymbols.map((name) => {
-      const existing = symbolMap.get(name);
-      if (existing) return existing;
-      const baseAsset = name.replace(/USD[T]?$/, "");
-      return {
-        id: name,
-        name,
-        displayName: baseAsset,
-        category: "CRYPTO",
-        isActive: true,
-      };
-    });
+    return flaggedSymbols.map((name) => symbolMap.get(name) ?? toWatchlistFallback(name));
   }, [symbols, flaggedSymbols]);
 
   // Map all catalog symbols + any custom symbols from watchlists/flagged
@@ -89,16 +78,7 @@ export function WatchlistPanel({
 
     const list = [...symbols];
     for (const name of allKnownNames) {
-      if (!knownMap.has(name)) {
-        const baseAsset = name.replace(/USD[T]?$/, "");
-        list.push({
-          id: name,
-          name,
-          displayName: baseAsset,
-          category: "CRYPTO",
-          isActive: true,
-        });
-      }
+      if (!knownMap.has(name)) list.push(toWatchlistFallback(name));
     }
     return list;
   }, [symbols, watchlists, flaggedSymbols]);
@@ -149,7 +129,8 @@ export function WatchlistPanel({
       const next = [...currentList];
       const [moved] = next.splice(fromIdx, 1);
       if (moved !== undefined) {
-        next.splice(toIdx, 0, moved);
+        const insertIdx = fromIdx < toIdx ? toIdx - 1 : toIdx;
+        next.splice(insertIdx, 0, moved);
         reorderWatchlist(next, activeWatchlist.id);
       }
     }
@@ -269,7 +250,6 @@ export function WatchlistPanel({
                     accountId={accountId}
                     isFeedConnected={isFeedConnected}
                     activeTab={activeTab}
-                    activeWatchlistName={activeWatchlist?.name}
                     isDragAllowed={isDragAllowed}
                     draggedSymbol={draggedSymbol}
                     dragOverSymbol={dragOverSymbol}

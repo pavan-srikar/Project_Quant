@@ -61,11 +61,13 @@ export function MobileTradingSection({
               symbol={selectedSymbol}
               bid={tick?.bid}
               ask={tick?.ask}
+              accountBalance={account?.balance}
               positions={positions || []}
               onPlaceOrder={(order) => {
+                if (!activeAccountId) return;
                 if (oneClick) {
                   api
-                    .placeOrder({ ...order, accountId: activeAccountId! } as PlaceOrderInput)
+                    .placeOrder({ ...order, accountId: activeAccountId } as PlaceOrderInput)
                     .catch(() => {});
                   setMobilePanelOpen(false);
                   return;
@@ -73,7 +75,7 @@ export function MobileTradingSection({
                 setConfirmOrder({
                   ...order,
                   _submit: () =>
-                    api.placeOrder({ ...order, accountId: activeAccountId! } as PlaceOrderInput),
+                    api.placeOrder({ ...order, accountId: activeAccountId } as PlaceOrderInput),
                 });
                 setMobilePanelOpen(false);
               }}

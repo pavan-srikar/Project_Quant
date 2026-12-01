@@ -33,6 +33,7 @@ class BandsIndicatorPaneRenderer implements ISeriesPrimitivePaneRenderer {
   draw() {}
   drawBackground(target: CanvasRenderingTarget2D) {
     const points: BandRendererData[] = this._viewData.data;
+    if (points.length === 0) return;
     target.useBitmapCoordinateSpace((scope) => {
       const ctx = scope.context;
       ctx.scale(scope.horizontalPixelRatio, scope.verticalPixelRatio);
@@ -160,20 +161,14 @@ export class BandsIndicator extends PluginBase implements ISeriesPrimitive<Time>
     }
   }
 
-  _minValue: number = Number.POSITIVE_INFINITY;
-  _maxValue: number = Number.NEGATIVE_INFINITY;
   calculateBands() {
     const bandData: BandData[] = new Array(this._seriesData.length);
     let index = 0;
-    this._minValue = Number.POSITIVE_INFINITY;
-    this._maxValue = Number.NEGATIVE_INFINITY;
     this._seriesData.forEach((d) => {
       const price = extractPrice(d);
       if (price === undefined) return;
       const upper = price * 1.1;
       const lower = price * 0.9;
-      if (upper > this._maxValue) this._maxValue = upper;
-      if (lower < this._minValue) this._minValue = lower;
       bandData[index] = {
         upper,
         lower,

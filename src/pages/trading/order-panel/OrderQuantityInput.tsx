@@ -18,7 +18,11 @@ export function OrderQuantityInput({ quantity, setQuantity }: OrderQuantityInput
       <div className="flex items-center gap-1.5 mt-1">
         <button
           onClick={() =>
-            setQuantity((v) => String(Math.max(0.01, parseFloat(v) - 0.01).toFixed(2)))
+            setQuantity((v) => {
+              const cur = parseFloat(v);
+              const base = Number.isFinite(cur) ? cur : 0.02;
+              return Math.max(0.01, base - 0.01).toFixed(2);
+            })
           }
           className="px-2.5 py-1.5 rounded-lg bg-[#1e222d] hover:bg-[#2a2e39] border border-[#2a2e39] text-neutral-200 transition-colors"
         >
@@ -33,7 +37,13 @@ export function OrderQuantityInput({ quantity, setQuantity }: OrderQuantityInput
           min="0.01"
         />
         <button
-          onClick={() => setQuantity((v) => String((parseFloat(v) + 0.01).toFixed(2)))}
+          onClick={() =>
+            setQuantity((v) => {
+              const cur = parseFloat(v);
+              const base = Number.isFinite(cur) ? cur : 0;
+              return (base + 0.01).toFixed(2);
+            })
+          }
           className="px-2.5 py-1.5 rounded-lg bg-[#1e222d] hover:bg-[#2a2e39] border border-[#2a2e39] text-neutral-200 transition-colors"
         >
           <Plus className="h-3.5 w-3.5" />

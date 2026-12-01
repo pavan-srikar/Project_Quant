@@ -775,4 +775,189 @@ plot(sma(close, prd))
     expect(PINE_SAMPLES.some((s: any) => s.name.includes("Liquidity Swings"))).toBe(true);
     expect(PINE_SAMPLES.some((s: any) => s.name === "AlphaTrend")).toBe(true);
   });
+
+  it("migrates Pine v1-v4 safely with comment/string masking, user-symbol preservation, iff, transp, and security compat", async () => {
+    const { migratePineSourceDetailed } = await import("../lib/pinescript/pineMigrator");
+
+    const v3Script = `//@version=3
+study("sma(close, 14) study", overlay=true)
+// ema(close, 20) in comment should stay untouched
+atr = close - low
+mySma(x) => x * 2
+sig = iff(close > open, green, red)
+p = plot(sma(close, 5), title="sma(close, 5)", style=line, color=blue, transp=50)
+sec = security(tickerid, "", close)
+`;
+    const res = migratePineSourceDetailed(v3Script);
+    expect(res.from).toBe(3);
+    expect(res.changed).toBe(true);
+    expect(res.source).toContain("//@version=5");
+    expect(res.source).toContain('indicator("sma(close, 14) study", overlay=true)');
+    expect(res.source).toContain("// ema(close, 20) in comment should stay untouched");
+    expect(res.source).toContain('title="sma(close, 5)"');
+    // User-declared `atr` variable stays bare while `sma` becomes `ta.sma`
+    expect(res.source).toContain("atr = close - low");
+    expect(res.source).toContain("ta.sma(close, 5)");
+    // v3 bare colors, style, iff, transp, tickerid, and empty security timeframe
+    expect(res.source).toContain("(close > open ? color.green : color.red)");
+    expect(res.source).toContain("style=plot.style_line");
+    expect(res.source).toContain("color=color.new(color.blue, 50)");
+    expect(res.source).toContain("request.security(syminfo.tickerid, timeframe.period, close)");
+    expect(res.warnings.length).toBeGreaterThanOrEqual(2);
+
+    // v1/v2 self-referencing variable split
+    const v1Script = `x = nz(x[1]) + 1
+plot(x)`;
+    const v1Res = migratePineSourceDetailed(v1Script);
+    expect(v1Res.from).toBe(1);
+    expect(v1Res.source).toContain("float x = na");
+    expect(v1Res.source).toContain("x := nz(x[1]) + 1");
+  });
+
+  it("computes O(n) seriesHighest and seriesLowest accurately with NaN gaps", async () => {
+    const { seriesHighest, seriesLowest } = await import("../lib/pinescript/mathFunctions");
+    const data = [10, 25, 15, NaN, 30, 5, 18];
+    const hi = seriesHighest(data, 3);
+    const lo = seriesLowest(data, 3);
+    expect(Number.isNaN(hi[0])).toBe(true);
+    expect(Number.isNaN(hi[1])).toBe(true);
+    expect(hi[2]).toBe(25);
+    expect(hi[3]).toBe(25);
+    expect(hi[4]).toBe(30);
+    expect(hi[5]).toBe(30);
+    expect(hi[6]).toBe(30);
+
+    expect(lo[2]).toBe(10);
+    expect(lo[3]).toBe(15);
+    expect(lo[4]).toBe(15);
+    expect(lo[5]).toBe(5);
+    expect(lo[6]).toBe(5);
+  });
+
+  it("executes newly added Pine Library templates via runPineTSDetailed", async () => {
+    const { PINE_SAMPLES } = await import("../lib/pinescript/samples");
+    const { runPineTSDetailed, generateSampleCandles } = await import("../lib/pinescript/pineTSRunner");
+    const candles = generateSampleCandles(80);
+    const libraryNames = [
+      "Supertrend",
+      "EMA Cross 9 / 21",
+      "Donchian Channels",
+      "Keltner Channels",
+      "ADX / DMI",
+      "Stochastic RSI",
+      "On-Balance Volume (OBV)",
+    ];
+    for (const name of libraryNames) {
+      const tpl = PINE_SAMPLES.find((s) => s.name === name);
+      expect(tpl, `Missing template ${name}`).toBeDefined();
+      const res = await runPineTSDetailed(candles, tpl!.code);
+      expect(res.error, `Error running ${name}: ${res.error}`).toBeUndefined();
+      expect(res.result).not.toBeNull();
+      expect(res.result!.plots.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("preserves method calls at EOF, extracts box text/dashed borders, style_label_left, border_width=0 tables, and ignores barcolor plots", async () => {
+    const { runPineTSDetailed, generateSampleCandles } = await import("../lib/pinescript/pineTSRunner");
+    const { parsePineScript } = await import("../lib/pinescript/parser");
+    const script = `//@version=6
+indicator("FX EVO Test", overlay = true)
+string TOP_RIGHT = 'Top Right'
+string BOTTOM_RIGHT = 'Bottom Right'
+pos = input.string(TOP_RIGHT, 'Position', options = [TOP_RIGHT, BOTTOM_RIGHT])
+var table tbl = table.new(position.top_right, 2, 2, bgcolor = #151922, border_width = 0, frame_color = #5C4A1A, frame_width = 1, force_overlay = true)
+if bar_index == 20
+    box.new(10, high + 1, 20, low - 1, border_color = color.new(#f23645, 0), border_style = line.style_dashed, bgcolor = color.new(#f23645, 80), text = "+1.2K", text_color = #089981, text_halign = text.align_right, text_size = size.auto)
+    label.new(21, close, text = "100%", style = label.style_label_left, color = color.new(#f23645, 20), textcolor = color.white)
+barcolor(close > open ? color.aqua : na)
+if barstate.islast
+    tbl.cell(0, 0, "Header", text_color = #FBBD23, text_halign = text.align_center)
+`;
+    const parsed = parsePineScript(script);
+    const posInput = parsed.inputs.find((i) => i.id === "pos");
+    expect(posInput?.defval).toBe("Top Right");
+    expect(posInput?.options).toEqual(["Top Right", "Bottom Right"]);
+
+    const res = await runPineTSDetailed(generateSampleCandles(30), script);
+    expect(res.error).toBeUndefined();
+    expect(res.result).not.toBeNull();
+    expect(res.result!.plots.length).toBe(0);
+    expect(res.result!.boxes?.length).toBe(1);
+    expect(res.result!.boxes?.[0]).toMatchObject({
+      borderStyle: "dashed",
+      text: "+1.2K",
+      textColor: "#089981",
+      textHalign: "right",
+      textSize: "auto",
+    });
+    expect(res.result!.labels?.length).toBe(1);
+    expect(res.result!.labels?.[0]?.style).toBe("left");
+    expect(res.result!.tables?.length).toBe(1);
+    expect(res.result!.tables?.[0]?.borderWidth).toBe(0);
+  });
+
+  it("supports request.security with timeframe variables and syminfo.mintick / math.round_to_mintick", async () => {
+    const { runPineTSDetailed, generateSampleCandles } = await import("../lib/pinescript/pineTSRunner");
+    const script = `//@version=6
+indicator("MTF Security + Mintick Test", overlay = true)
+tf = input.timeframe("240", "HTF")
+htfEma = request.security(syminfo.tickerid, tf, ta.ema(close, 5), lookahead = barmerge.lookahead_off)
+plot(htfEma, "HTF EMA")
+var table tbl = table.new(position.top_right, 1, 1)
+if barstate.islast
+    tbl.cell(0, 0, str.tostring(math.round_to_mintick(close)) + "|" + str.tostring(syminfo.mintick))
+`;
+    const candles = generateSampleCandles(60);
+    const res = await runPineTSDetailed(candles, script, {}, "BTCUSD");
+    expect(res.error).toBeUndefined();
+    expect(res.result).not.toBeNull();
+    expect(res.result!.plots.length).toBe(1);
+    expect(res.result!.plots[0]!.values.length).toBeGreaterThan(0);
+    const cellText = res.result!.tables?.[0]?.cells?.[0]?.[0]?.text ?? "";
+    expect(cellText).not.toContain("NaN");
+    expect(cellText).not.toContain("undefined");
+    expect(cellText).toContain("|0.01");
+  });
+
+  it("pre-loads FX EVO Delta Profile and LE Breaker v1.9.2 into default Pine scripts and evaluates them", async () => {
+    const { getCustomPineIndicators } = await import("../lib/pinescript/storage");
+    const { runPineTSDetailed, generateSampleCandles } = await import("../lib/pinescript/pineTSRunner");
+
+    const custom = getCustomPineIndicators();
+    const fxEvo = custom.find((c) => c.id === "pine_fxevo_delta_profile");
+    const leBreaker = custom.find((c) => c.id === "pine_le_breaker");
+    expect(fxEvo).toBeDefined();
+    expect(fxEvo?.name).toBe("FX EVO Delta Profile");
+    expect(fxEvo?.overlay).toBe(true);
+    expect(leBreaker).toBeDefined();
+    expect(leBreaker?.name).toBe("LE Breaker v1.9.2");
+    expect(leBreaker?.overlay).toBe(true);
+
+    // Ensure tooltips/comments mentioning "liquidity sweeps" or "liquidity swings" do not hijack PineTS execution
+    const fxParsed = parsePineScript(fxEvo!.code);
+    const leParsed = parsePineScript(leBreaker!.code);
+    expect(fxParsed.isLiquiditySweeps).toBe(false);
+    expect(fxParsed.isLiquiditySwings).toBe(false);
+    expect(leParsed.isLiquiditySweeps).toBe(false);
+    expect(leParsed.isLiquiditySwings).toBe(false);
+    const customSweepComment = parsePineScript(`//@version=6
+indicator("Custom Zone Profile", overlay = true)
+// Tracks liquidity sweeps and liquidity swings in tooltip only
+ok = input.bool(true, "Track", tooltip = "Detects liquidity sweeps")
+plot(close)`);
+    expect(customSweepComment.isLiquiditySweeps).toBe(false);
+    expect(customSweepComment.isLiquiditySwings).toBe(false);
+
+    const candles = generateSampleCandles(150);
+    const fxRes = await runPineTSDetailed(candles, fxEvo!.code, {}, "BTCUSD");
+    expect(fxRes.error).toBeUndefined();
+    expect(fxRes.result).not.toBeNull();
+    expect(fxRes.result!.boxes?.length).toBeGreaterThan(0);
+    expect(fxRes.result!.tables?.length).toBeGreaterThanOrEqual(1);
+
+    const leRes = await runPineTSDetailed(candles, leBreaker!.code, {}, "BTCUSD");
+    expect(leRes.error).toBeUndefined();
+    expect(leRes.result).not.toBeNull();
+    expect(leRes.result!.tables?.length).toBe(1);
+  });
 });

@@ -10,19 +10,18 @@ This document details the symbol discovery, search query filtering, and custom w
 src/
 ├── components/symbol-search/
 │   ├── SymbolSearchModal.tsx       # Dialog coordinator with keyboard navigation
-│   ├── SymbolSearchResultRow.tsx   # Result item row with 24h change & volume badge
-│   ├── CategoryFilterBar.tsx       # Category tabs (All, Crypto, Forex, Indices)
-│   ├── useSymbolSearchResults.ts   # Debounced search query & Binance ticker filtering
+│   ├── SymbolSearchResultRow.tsx   # Result row with BINANCE badge, price, 24h % & watchlist toggle
+│   ├── CategoryFilterBar.tsx       # Category tabs (All, Crypto, Watchlist)
+│   ├── useSymbolSearchResults.ts   # Synchronous search filtering & Binance 24h ticker fetch on open
 │   └── types.ts                    # Search item interfaces and query contracts
 ├── pages/trading/watchlist/
-│   ├── WatchlistPanel.tsx          # Master watchlist sidebar coordinator
-│   ├── WatchlistHeader.tsx         # Watchlist name selector and Add Symbol button
-│   ├── WatchlistTabBar.tsx         # Multi-tab switcher between custom lists
-│   ├── WatchlistSymbolRow.tsx      # Draggable row showing ticker, bid/ask, % change
+│   ├── WatchlistPanel.tsx          # Master watchlist sidebar coordinator & Add Symbol trigger
+│   ├── WatchlistTabBar.tsx         # Multi-tab switcher between Flagged, custom lists & All
+│   ├── WatchlistSymbolRow.tsx      # Draggable row showing ticker, bid/ask, 24h % & quick-trade buttons
 │   ├── WatchlistBurgerMenu.tsx     # Menu for creating, renaming, deleting lists
 │   ├── WatchlistNameEditor.tsx     # Shared inline input for creating/renaming lists
-│   ├── RibbonFlagIcon.tsx          # Color-coded ribbon bookmarking icons
-│   ├── useTickerChanges.ts         # Flash green/red animation on live price changes
+│   ├── RibbonFlagIcon.tsx          # Red bookmark ribbon toggle icon
+│   ├── useTickerChanges.ts         # 24h percentage change map (cache, WS/ticker events & 15s poll)
 │   └── types.ts                    # Watchlist state types and row models
 └── services/stores/
     ├── watchlistSlice.ts           # Zustand slice managing CRUD operations
@@ -31,21 +30,19 @@ src/
 
 ---
 
-## 2. Real-Time Price Update Animations (`useTickerChanges.ts`)
+## 2. 24h Ticker Change Tracking (`useTickerChanges.ts`)
 
-When incoming ticks arrive from `useTradingStore.ticks`:
-- `useTickerChanges` compares the new price with previous price.
-- Flashes `bg-emerald-500/20` text green on uptick or `bg-rose-500/20` text red on downtick.
-- Clears the flash state after $300\text{ms}$ with smooth CSS transitions.
+`useTickerChanges.ts` keeps 24h percentage changes (`change24h`) synchronized across watchlist rows:
+- Initializes immediately from `getCachedTickers()`, subscribes to `onTickersUpdated`, and polls `getBinanceTickers()` every 15s (with `.catch()` and unmount cleanup).
+- Indexes changes by `symbol`, `binancePair`, and `baseAsset` via a shared `buildChangeMap()` helper.
 
 ---
 
 ## 3. Custom Watchlist Persistence (`watchlistSlice.ts`)
 
-Users can create multiple named watchlists (e.g., "Top Crypto", "Favorites", "DeFi"):
+Users can create multiple named watchlists (e.g., "Main", "Favorites", "DeFi"):
 - Data is saved in `localStorage` under `project_quant_watchlists`.
-- Symbols can be added, removed, flagged, and dragged to reorder.
-- Flag colors (red, blue, green, orange, purple) allow quick filtering within any active watchlist.
+- Symbols can be added, removed, flagged (`flaggedSymbols` red ribbon toggle viewed under the `Flagged` tab), and dragged to reorder within a watchlist (inserting above the top-highlighted target row).
 
 ---
 

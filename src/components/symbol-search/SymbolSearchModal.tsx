@@ -64,7 +64,9 @@ export function SymbolSearchModal({
         onClose();
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        setSelectedIndex((prev) => Math.min(prev + 1, filteredResults.length - 1));
+        setSelectedIndex((prev) =>
+          filteredResults.length === 0 ? 0 : Math.min(prev + 1, filteredResults.length - 1),
+        );
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         setSelectedIndex((prev) => Math.max(prev - 1, 0));
@@ -78,8 +80,7 @@ export function SymbolSearchModal({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, filteredResults, selectedIndex]);
+  }, [isOpen, filteredResults, selectedIndex, handleSelect, onClose]);
 
   // Scroll active item into view
   useEffect(() => {
@@ -121,6 +122,7 @@ export function SymbolSearchModal({
             <button
               onClick={() => {
                 setQuery("");
+                setSelectedIndex(0);
                 inputRef.current?.focus();
               }}
               className="text-muted-foreground hover:text-foreground text-xs px-1.5 py-0.5 rounded bg-secondary hover:bg-secondary/80 transition-colors"
@@ -137,7 +139,13 @@ export function SymbolSearchModal({
         </div>
 
         {/* Categories Bar */}
-        <CategoryFilterBar category={category} onSelectCategory={setCategory} />
+        <CategoryFilterBar
+          category={category}
+          onSelectCategory={(cat) => {
+            setCategory(cat);
+            setSelectedIndex(0);
+          }}
+        />
 
         {/* Results List */}
         <div ref={listRef} className="flex-1 overflow-y-auto divide-y divide-border/20">

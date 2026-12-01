@@ -42,7 +42,10 @@ export function sanitizePineCode(code: string): string {
     if (lastMatch) {
       const lastIdx = cleaned.lastIndexOf(lastMatch);
       const after = cleaned.substring(lastIdx + lastMatch.length).trim();
-      if (after && !after.includes("plot") && !after.includes("=") && !after.includes("alert")) {
+      if (
+        after &&
+        !/\b(plot|alert|if|for|while|var|table|box|line|label|indicator|strategy)\b|\(|=/i.test(after)
+      ) {
         cleaned = cleaned.substring(0, lastIdx + lastMatch.length);
       }
     }
@@ -51,14 +54,13 @@ export function sanitizePineCode(code: string): string {
   while (lines.length > 0) {
     const last = lines[lines.length - 1]!.trim();
     if (!last) { lines.pop(); continue; }
-    const isPineStmt = /^(indicator|strategy|library|var|varip|plot|plotcandle|plotchar|plotshape|plotarrow|plotbar|hline|fill|alert|alertcondition|table\.|box\.|line\.|label\.|polyline\.|array\.|matrix\.|map\.|if\b|for\b|while\b|switch\b|type\b|export\b|import\b|method\b|const\b|[a-zA-Z_]\w*\s*(\[.*?\])?\s*(\:?\=|\+=|-=|\*=|\/=)|[a-zA-Z_]\w*\s*\(|\[.*?\]\s*=|\/\/|\/\*|\})/i.test(last);
+    const isPineStmt = /^(indicator|strategy|library|var|varip|plot|plotcandle|plotchar|plotshape|plotarrow|plotbar|hline|fill|alert|alertcondition|barcolor|bgcolor|table\.|box\.|line\.|label\.|polyline\.|array\.|matrix\.|map\.|if\b|else\b|for\b|while\b|switch\b|type\b|export\b|import\b|method\b|const\b|[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*(?:\[.*?\])?\s*(?::?=|\+=|-=|\*=|\/=)|[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*\s*\(|\[.*?\]\s*=|\/\/|\/\*|\}|[)\]])/i.test(last);
     const isDangling = /^(and|or|not|in|is|then|else|to|by|so|like|didnt|bro|why)\b/i.test(last);
     if (isDangling || !isPineStmt) lines.pop();
     else break;
   }
   cleaned = lines.join("\n");
   cleaned = cleaned.replace(/\bbarstate\.isconfirmed\b/g, "(barstate.isconfirmed or barstate.ishistory or true)");
-  cleaned = cleaned.replace(/\bsyminfo\.mintick\b/g, "0.01");
   cleaned = cleaned.replace(/\[\s*([a-zA-Z_]\w*(?:\s*,\s*[a-zA-Z_]\w*)*)\s*\]\s*=\s*request\.security_lower_tf\s*\([^)]*\)/gs, (_, tv) => {
     const vars = tv.split(",").map((v: string) => v.trim()), map = ["high", "low", "volume", "close", "open"];
     return vars.map((v: string, i: number) => `${v} = ${map[i % map.length]}`).join(", ");

@@ -16,7 +16,6 @@ export interface WatchlistSymbolRowProps {
   accountId?: string | null;
   isFeedConnected?: boolean;
   activeTab: ActiveTab;
-  activeWatchlistName?: string;
   isDragAllowed: boolean;
   draggedSymbol: string | null;
   dragOverSymbol: string | null;

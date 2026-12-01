@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useTradingStore } from "../../services/store.tsx";
 import { wsClient } from "../../services/ws.ts";
 import type { AccountWsEvent } from "./types.ts";
@@ -7,7 +6,6 @@ import type { AccountWsEvent } from "./types.ts";
 export function useAccountWs() {
   const updateAccountInStore = useTradingStore((s) => s.updateAccountInStore);
   const loadAccounts = useTradingStore((s) => s.loadAccounts);
-  const queryClient = useQueryClient();
 
   // Account/equity events.
   useEffect(() => {
@@ -29,5 +27,5 @@ export function useAccountWs() {
       }
     });
     return unsub;
-  }, [loadAccounts, updateAccountInStore, queryClient]);
+  }, [loadAccounts, updateAccountInStore]);
 }

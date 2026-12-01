@@ -12,12 +12,13 @@ export function useReplayMarkers(
   candleSeriesRef: React.RefObject<ISeriesApi<"Candlestick"> | null>,
   replayTradeEvents: ReplayTradeEvent[] | undefined,
   timeframe: Timeframe,
+  chartEpoch?: number,
 ) {
   useEffect(() => {
     const series = candleSeriesRef.current;
     if (!series) return;
     if (!replayTradeEvents || replayTradeEvents.length === 0) {
-      series.setMarkers([]);
+      try { series.setMarkers([]); } catch {}
       return;
     }
     const markers: SeriesMarker<Time>[] = [];
@@ -26,9 +27,9 @@ export function useReplayMarkers(
       if (marker) markers.push(marker);
     }
     markers.sort((a, b) => (a.time as number) - (b.time as number));
-    series.setMarkers(markers);
+    try { series.setMarkers(markers); } catch {}
     return () => {
-      series.setMarkers([]);
+      try { series.setMarkers([]); } catch {}
     };
-  }, [replayTradeEvents, timeframe, candleSeriesRef]);
+  }, [replayTradeEvents, timeframe, chartEpoch, candleSeriesRef]);
 }

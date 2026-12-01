@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Play, Pause, Square } from "lucide-react";
 import { cn } from "../../lib/utils.ts";
 import { useTradingStore } from "../../services/store.tsx";
@@ -17,13 +17,32 @@ function formatReplayTime(epochMs: number): string {
 }
 
 export function ReplayHUD({ accountId }: { accountId: string }) {
-  const { isReplaying, replayPaused, replaySpeed, replayCursorTimestamp, setReplaySessionDate } =
-    useTradingStore();
+  const {
+    isReplaying,
+    replayPaused,
+    replaySpeed,
+    replayCursorTimestamp,
+    replaySessionDate,
+    setReplaySessionDate,
+  } = useTradingStore();
 
   const storageKey = `replay_session_date_${accountId}`;
   const [sessionDate, setSessionDate] = useState<string>(
     () => sessionStorage.getItem(storageKey) ?? new Date().toISOString().slice(0, 10),
   );
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem(storageKey);
+    if (saved) setSessionDate(saved);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (replaySessionDate && replaySessionDate !== sessionDate) {
+      setSessionDate(replaySessionDate);
+    }
+  }, [replaySessionDate, sessionDate]);
+
+  const activeDate = replaySessionDate || sessionDate;
 
   const handleDateChange = (date: string) => {
     setSessionDate(date);
@@ -36,20 +55,20 @@ export function ReplayHUD({ accountId }: { accountId: string }) {
   };
 
   const handlePause = () => {
-    accountsApi.replayPause(accountId, sessionDate).catch(() => null);
+    accountsApi.replayPause(accountId, activeDate).catch(() => null);
   };
 
   const handleResume = () => {
-    accountsApi.replayResume(accountId, sessionDate).catch(() => null);
+    accountsApi.replayResume(accountId, activeDate).catch(() => null);
   };
 
   const handleStop = () => {
-    accountsApi.replayStop(accountId, sessionDate).catch(() => null);
+    accountsApi.replayStop(accountId, activeDate).catch(() => null);
   };
 
   const handleSpeed = (speed: Speed) => {
     if (!isReplaying) return;
-    accountsApi.replaySetSpeed(accountId, sessionDate, speed).catch(() => null);
+    accountsApi.replaySetSpeed(accountId, activeDate, speed).catch(() => null);
   };
 
   return (
