@@ -167,6 +167,7 @@ export const SymbolSchema = z.object({
   tradingHoursStart: z.string().nullable(),
   tradingHoursEnd: z.string().nullable(),
   isActive: z.boolean(),
+  market: z.enum(["spot", "futures"]).optional(),
 });
 export type Symbol = z.infer<typeof SymbolSchema>;
 

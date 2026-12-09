@@ -1,5 +1,5 @@
 import type { Candle } from "../schemas.ts";
-import { symbolToBinancePair } from "../demo/binance/symbolMapping.ts";
+import { inferMarket, symbolToBinancePair, type Market } from "../demo/binance/symbolMapping.ts";
 
 export const TF_SECONDS: Record<string, number> = {
   "1m": 60,
@@ -35,12 +35,23 @@ async function loadFallbackSeries(symbol: string, timeframe: string): Promise<Ca
   }
 }
 
-const BINANCE_HOSTS = [
+const SPOT_HOSTS = [
   "https://api.binance.com",
   "https://api1.binance.com",
   "https://api2.binance.com",
   "https://api3.binance.com",
 ];
+
+// USDⓈ-M perpetuals live on a separate API with a different path.
+const FUTURES_HOSTS = ["https://fapi.binance.com"];
+
+function hostsFor(market: Market): string[] {
+  return market === "futures" ? FUTURES_HOSTS : SPOT_HOSTS;
+}
+
+function klinesPathFor(market: Market): string {
+  return market === "futures" ? "/fapi/v1/klines" : "/api/v3/klines";
+}
 
 // In-flight request deduplication map to prevent redundant concurrent fetches
 const inflightRequests = new Map<string, Promise<Candle[]>>();
@@ -53,6 +64,7 @@ export async function fetchBinanceKlinesRaw(
   timeframe: string,
   limit = 1000,
   options?: { startTime?: number; endTime?: number },
+  market: Market = "spot",
 ): Promise<Candle[]> {
   const safeLimit = Math.min(Math.max(limit, 10), 1000);
   const start = options?.startTime && options.startTime > 0 ? Math.floor(options.startTime) : 0;
@@ -68,7 +80,7 @@ export async function fetchBinanceKlinesRaw(
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 2500);
       try {
-        const res = await fetch(`${host}/api/v3/klines?${query}`, { signal: ctrl.signal });
+        const res = await fetch(`${host}${klinesPathFor(market)}?${query}`, { signal: ctrl.signal });
         if (!res.ok) throw new Error(`Binance klines HTTP ${res.status}`);
         return (await res.json()) as (number | string)[][];
       } finally {
@@ -76,7 +88,7 @@ export async function fetchBinanceKlinesRaw(
       }
     };
 
-    const rows = await Promise.any(BINANCE_HOSTS.map(fetchMirror));
+    const rows = await Promise.any(hostsFor(market).map(fetchMirror));
     return rows.map((row) => {
       const volume = Number(row[5]);
       const takerBuy = row[9] !== undefined ? Number(row[9]) : undefined;
@@ -110,6 +122,8 @@ export async function fetchBinanceKlinesBatch(
   beforeMs?: number,
 ): Promise<Candle[]> {
   const pair = symbolToBinancePair(symbol);
+  // Derive from the app symbol, not the pair: BTCUSD (spot) also maps to BTCUSDT.
+  const market = inferMarket(symbol);
   const results: Candle[] = [];
   let currentEndTime = beforeMs;
   const maxBatches = Math.min(Math.ceil(targetCount / 1000), 10);
@@ -124,6 +138,7 @@ export async function fetchBinanceKlinesBatch(
         timeframe,
         batchLimit,
         currentEndTime ? { endTime: currentEndTime } : undefined,
+        market,
       );
       if (batch.length === 0) break;
 
@@ -169,16 +184,23 @@ export async function fetchBinanceKlinesRangePaged(
   toMs: number,
 ): Promise<Candle[]> {
   const pair = symbolToBinancePair(symbol);
+  const market = inferMarket(symbol);
   const results: Candle[] = [];
   let currentEndTime = toMs;
   const maxPages = 10;
 
   for (let page = 0; page < maxPages; page++) {
     try {
-      const batch = await fetchBinanceKlinesRaw(pair, timeframe, 1000, {
-        startTime: fromMs > 0 ? fromMs : undefined,
-        endTime: currentEndTime > 0 ? currentEndTime : undefined,
-      });
+      const batch = await fetchBinanceKlinesRaw(
+        pair,
+        timeframe,
+        1000,
+        {
+          startTime: fromMs > 0 ? fromMs : undefined,
+          endTime: currentEndTime > 0 ? currentEndTime : undefined,
+        },
+        market,
+      );
       if (batch.length === 0) break;
 
       results.unshift(...batch);

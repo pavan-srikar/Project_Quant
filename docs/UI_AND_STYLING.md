@@ -117,6 +117,19 @@ The terminal utilizes a three-column CSS flex layout:
    - Resizable width ($260\text{px}$ up to `Math.min(750, window.innerWidth - 350)`), draggable divider with unmount cleanup.
    - Hosts `WatchlistPanel`, `OrderPanel`, `DOMPanel`, or `AiTraderPanel`.
 
+### Persisted Splitter & Sidebar Sizes
+- `bottomPanelHeight` is accepted only in `[100, 600]` (default 220) and `rightPanelWidth` only in `[250, 800]` (default 320); invalid stored values fall back to defaults.
+- Drag deltas clamp the bottom panel to `[100, 600]` and the right panel to `[260, min(750, innerWidth - 350)]`; values persist on mouse/touch release.
+
+### Global Type-to-Search Shortcut (`useTradingShortcuts.ts`)
+- Any alphanumeric key outside `INPUT`/`TEXTAREA`/`contentEditable` opens symbol search seeded with that character; `/` opens it blank.
+- Ctrl/Meta/Alt combinations are ignored.
+
+### Market Status Banner (`MarketClosedBanner.tsx`)
+- Crypto symbols never show the banner; forex uses configured `tradingHours`/`sessionTimezone` or the default Sun 22:00 → Fri 22:00 UTC week.
+- A recent tick (< 3 min) hides the banner; an empty tick store gets a 10 s startup holdoff before schedule logic kicks in.
+- The next-open scan (up to 7 days minute-by-minute) is memoised to once per minute and reuses a cached `Intl.DateTimeFormat` per timezone — it must not rerun on every 1 s countdown tick.
+
 ### Combined Symbol & Chart Visualization Capsule (`SymbolAndChartTypeCapsule.tsx`)
 Inspired by TradingView's compact header layout, the symbol search trigger and the chart type visualization selector are unified into a single rounded pill:
 - **Left Capsule Section**: Current symbol trigger (e.g. `BTCUSDT`), opens the symbol search modal (`onOpenSymbolSearch`) or fallback inline dropdown.

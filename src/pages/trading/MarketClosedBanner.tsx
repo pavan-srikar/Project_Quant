@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Clock } from "lucide-react";
 import type { Symbol } from "../../services/schemas";
 import { useTradingStore } from "../../services/store.tsx";
@@ -32,14 +32,25 @@ const DAY_MAP: Record<string, number> = {
   Sat: 6,
 };
 
+const formatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(timezone: string): Intl.DateTimeFormat {
+  let f = formatterCache.get(timezone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    formatterCache.set(timezone, f);
+  }
+  return f;
+}
+
 function getTimeInZone(date: Date, timezone: string): { day: number; time: string } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(date);
+  const parts = formatterFor(timezone).formatToParts(date);
   const day = DAY_MAP[parts.find((p) => p.type === "weekday")?.value ?? ""] ?? date.getUTCDay();
   const h = parts.find((p) => p.type === "hour")?.value?.padStart(2, "0") ?? "00";
   const m = parts.find((p) => p.type === "minute")?.value?.padStart(2, "0") ?? "00";
@@ -123,6 +134,21 @@ export function MarketClosedBanner({ symbolInfo }: Props) {
     return () => clearInterval(id);
   }, []);
 
+  // The next-open scan walks up to 10,080 minutes. Recompute at most once a
+  // minute instead of on every 1s countdown tick, and reuse the cached
+  // Intl.DateTimeFormat inside getTimeInZone (previously it was rebuilt ~10k
+  // times per second while a forex market was closed for the weekend).
+  // Must run before any early return so the hook order stays stable.
+  const minuteKey = Math.floor(now.getTime() / 60_000);
+  const msUntilOpen = useMemo(() => {
+    if (!symbolInfo) return null;
+    const category: string = symbolInfo.category ?? "";
+    if (category.toUpperCase() === "CRYPTO") return null;
+    const windows = ((symbolInfo as Record<string, unknown>).tradingHours ?? []) as TradingHours[];
+    const tz = ((symbolInfo as Record<string, unknown>).sessionTimezone as string | undefined) ?? "UTC";
+    return msUntilNextOpen(windows, tz, category, new Date(minuteKey * 60_000));
+  }, [minuteKey, symbolInfo]);
+
   if (!symbolInfo) return null;
 
   const category: string = symbolInfo.category ?? "";
@@ -147,8 +173,6 @@ export function MarketClosedBanner({ symbolInfo }: Props) {
 
   if (isOpen) return null;
 
-  const msUntilOpen = msUntilNextOpen(tradingHours, tz, category, now);
-
   return (
     <div
       role="status"
@@ -163,7 +187,7 @@ export function MarketClosedBanner({ symbolInfo }: Props) {
             {" "}
             · Opens in{" "}
             <span className="font-mono tabular-nums">
-              {formatCountdown(msUntilOpen - (new Date().getTime() - now.getTime()))}
+              {formatCountdown(msUntilOpen - (new Date().getTime() - minuteKey * 60_000))}
             </span>
           </>
         )}

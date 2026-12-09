@@ -52,7 +52,7 @@ The local demo engine executes client-side via `src/services/demo/engine.ts`:
    - Records a filled `Order` (`OrderPlaced` + `OrderFilled` events), opens a `Position`, and recomputes account equity.
 2. **Modify & Cancel (`modifyOrder` / `cancelOrder`)**:
    - Updates `price`, `stopPrice`, `quantity`, `takeProfit`, or `stopLoss` on stored orders and publishes `OrderUpdated`.
-   - Removes an order by ID and publishes `OrderCanceled`.
+   - Removes an order by ID and publishes `OrderCanceled`. Returns `{ success: false }` and emits nothing when the ID is unknown.
 3. **Tick Marking (`mark`)**:
    - Updates `lastPrice` for the symbol, evaluates `takeProfit` / `stopLoss` thresholds (`checkStops`) to auto-close hit positions, updates remaining positions' `unrealizedPnl`, and emits `PositionUpdated` + `EquityUpdated`.
 

@@ -90,8 +90,16 @@ export function WatchlistPanel({
   }, [activeTab, flaggedItems, allItems, currentWatchlistItems]);
 
   const filtered = useMemo(() => {
+    // Inactive catalog symbols stay visible inside a user watchlist/flag list so
+    // the trader can still see and remove them; only the "All" catalog hides them.
+    if (activeTab !== "all") return displayItems;
     return displayItems.filter((s) => s.isActive !== false);
-  }, [displayItems]);
+  }, [activeTab, displayItems]);
+
+  const allItemCount = useMemo(
+    () => allItems.filter((s) => s.isActive !== false).length,
+    [allItems],
+  );
 
   // Drag & drop handlers
   const isDragAllowed = activeTab === "watchlist";
@@ -187,7 +195,7 @@ export function WatchlistPanel({
           <WatchlistTabBar
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            allItemCount={allItems.length}
+            allItemCount={allItemCount}
           />
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import * as engine from "../services/demo/engine.ts";
+import { addDynamicSymbol, getDemoSymbol } from "../services/demo/instruments.ts";
 
 describe("Paper Trading Matching Engine", () => {
   beforeEach(() => {
@@ -140,5 +141,140 @@ describe("Paper Trading Matching Engine", () => {
 
     // Position should be auto-closed
     expect(engine.getPositions().some((p) => p.symbolName === "BTCUSD")).toBe(false);
+  });
+
+  it("computes short PnL with inverted sign and credits the balance on close", () => {
+    const startBalance = engine.getAccount().balance;
+    engine.placeOrder({
+      accountId: engine.getAccount().id,
+      symbol: "XRPUSD",
+      side: "SELL",
+      type: "MARKET",
+      quantity: 10,
+      price: 100,
+    });
+
+    const pos = engine.getPositions().find((p) => p.symbolName === "XRPUSD")!;
+    expect(pos.side).toBe("SHORT");
+
+    engine.mark("XRPUSD", 90);
+    const afterMark = engine.getPositions().find((p) => p.symbolName === "XRPUSD")!;
+    expect(afterMark.unrealizedPnl).toBeCloseTo(100, 6);
+
+    expect(engine.closePosition(pos.id).success).toBe(true);
+    expect(engine.getAccount().balance).toBeCloseTo(startBalance + 100, 6);
+  });
+
+  it("auto-closes a short when take profit is hit", () => {
+    engine.placeOrder({
+      accountId: engine.getAccount().id,
+      symbol: "BNBUSD",
+      side: "SELL",
+      type: "MARKET",
+      quantity: 2,
+      price: 500,
+      takeProfit: 480,
+    });
+
+    engine.mark("BNBUSD", 479);
+
+    expect(engine.getPositions().some((p) => p.symbolName === "BNBUSD")).toBe(false);
+    const closed = engine.getClosedPositions().find((c) => c.symbolName === "BNBUSD");
+    expect(closed?.side).toBe("SHORT");
+    expect(closed?.realizedPnl).toBeCloseTo(42, 6);
+  });
+
+  it("partial close keeps the remainder, scales margin, and records the partial fill", () => {
+    const startBalance = engine.getAccount().balance;
+    engine.placeOrder({
+      accountId: engine.getAccount().id,
+      symbol: "ADAUSD",
+      side: "BUY",
+      type: "MARKET",
+      quantity: 10,
+      price: 100,
+    });
+
+    const pos = engine.getPositions().find((p) => p.symbolName === "ADAUSD")!;
+    const initialMargin = pos.margin;
+    engine.mark("ADAUSD", 120);
+
+    expect(engine.closePosition(pos.id, 4).success).toBe(true);
+
+    const remaining = engine.getPositions().find((p) => p.symbolName === "ADAUSD")!;
+    expect(remaining.quantity).toBe(6);
+    expect(remaining.margin).toBeCloseTo(initialMargin * 0.6, 6);
+    expect(engine.getAccount().balance).toBeCloseTo(startBalance + 80, 6);
+
+    const partial = engine.getClosedPositions().find((c) => c.symbolName === "ADAUSD");
+    expect(partial?.isPartialClose).toBe(true);
+    expect(partial?.realizedPnl).toBeCloseTo(80, 6);
+  });
+
+  it("recomputes equity, used margin, and free margin after marking a position", () => {
+    engine.placeOrder({
+      accountId: engine.getAccount().id,
+      symbol: "ETHUSD",
+      side: "BUY",
+      type: "MARKET",
+      quantity: 1,
+      price: 2000,
+    });
+
+    engine.mark("ETHUSD", 2100);
+
+    const acc = engine.getAccount();
+    expect(acc.equity - acc.balance).toBeCloseTo(100, 6);
+    expect(acc.margin).toBeCloseTo(20, 6);
+    expect(acc.freeMargin).toBeCloseTo(acc.equity - acc.margin, 6);
+  });
+
+  it("rejects closing an unknown position id and cancelling an unknown order id", () => {
+    expect(engine.closePosition("does-not-exist").success).toBe(false);
+    expect(engine.cancelOrder("does-not-exist").success).toBe(false);
+  });
+
+  it("rejects non-positive and non-finite close quantities without touching the position", () => {
+    engine.placeOrder({
+      accountId: engine.getAccount().id,
+      symbol: "BTCUSD",
+      side: "BUY",
+      type: "MARKET",
+      quantity: 1,
+      price: 60000,
+    });
+    const pos = engine.getPositions().find((p) => p.symbolName === "BTCUSD")!;
+
+    expect(engine.closePosition(pos.id, -1).success).toBe(false);
+    expect(engine.closePosition(pos.id, Number.NaN).success).toBe(false);
+    expect(engine.getPositions().find((p) => p.symbolName === "BTCUSD")?.quantity).toBe(1);
+  });
+
+  it("applies contract size to margin, notional, and marked PnL", () => {
+    const base = getDemoSymbol("BTCUSD")!;
+    addDynamicSymbol({
+      ...base,
+      id: "CUSTOMUSD",
+      name: "CUSTOMUSD",
+      displayName: "Custom 100x",
+      contractSize: 100,
+    });
+
+    engine.placeOrder({
+      accountId: engine.getAccount().id,
+      symbol: "CUSTOMUSD",
+      side: "BUY",
+      type: "MARKET",
+      quantity: 2,
+      price: 100,
+    });
+    const pos = engine.getPositions().find((p) => p.symbolName === "CUSTOMUSD")!;
+    // notional 100 * 2 * 100 = 20,000 / leverage 100 = 200 margin.
+    expect(pos.margin).toBeCloseTo(200, 6);
+
+    engine.mark("CUSTOMUSD", 101);
+    const marked = engine.getPositions().find((p) => p.symbolName === "CUSTOMUSD")!;
+    // (101 - 100) * 2 * 100 = 200.
+    expect(marked.unrealizedPnl).toBeCloseTo(200, 6);
   });
 });

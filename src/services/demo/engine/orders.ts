@@ -75,7 +75,8 @@ export function modifyOrder(
 
 export function cancelOrder(orderId: string): { success: boolean } {
   const idx = orders.findIndex((o) => o.id === orderId);
-  if (idx >= 0) orders.splice(idx, 1);
+  if (idx < 0) return { success: false };
+  orders.splice(idx, 1);
   publish("orders", { eventType: "OrderCanceled", accountId: account.id, orderId });
   return { success: true };
 }

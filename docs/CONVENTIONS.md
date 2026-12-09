@@ -19,6 +19,7 @@ This document defines the official engineering standards, architecture boundarie
 | **Icons** | Lucide React | Latest | Consistent UI iconography |
 | **Validation** | Zod | 3.x | Runtime schema validation for API payloads and settings |
 | **Testing** | Vitest | 2.x | Fast unit and component test runner with jsdom support |
+| **E2E Smoke** | Playwright | 1.x | Headless app-boot and render check (`npm run test:e2e`) |
 
 ---
 
@@ -93,6 +94,18 @@ npm test
 # Run tests in watch mode during development
 npm run test:watch
 ```
+
+#### 2b. The post-change gate
+
+Every code change runs the full deterministic gate; UI changes also run the headless smoke:
+
+```bash
+npm run verify      # typecheck -> lint -> vitest -> build
+npm run test:e2e    # Playwright smoke (one-time setup: npx playwright install chromium)
+node scripts/scope_check.mjs
+```
+
+Scoped test choices, blast-radius rules, and the definition of done live in [`docs/testing/TESTING.md`](./testing/TESTING.md). The ownership map lives in [`docs/testing/FEATURE_MAP.md`](./testing/FEATURE_MAP.md).
 
 #### 3. TypeScript Type Checking
 Validates static types across all source files without emitting files:

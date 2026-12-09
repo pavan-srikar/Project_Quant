@@ -6,4 +6,3 @@
 export * from "./binance/symbolMapping.ts";
 export * from "./binance/priceStorage.ts";
 export * from "./binance/tickers.ts";
-export * from "./binance/klines.ts";

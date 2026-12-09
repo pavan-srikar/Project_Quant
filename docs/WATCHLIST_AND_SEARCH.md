@@ -12,7 +12,8 @@ src/
 │   ├── SymbolSearchModal.tsx       # Dialog coordinator with keyboard navigation
 │   ├── SymbolSearchResultRow.tsx   # Result row with BINANCE badge, price, 24h % & watchlist toggle
 │   ├── CategoryFilterBar.tsx       # Category tabs (All, Crypto, Watchlist)
-│   ├── useSymbolSearchResults.ts   # Synchronous search filtering & Binance 24h ticker fetch on open
+│   ├── searchResults.ts            # Pure build/dedupe/category/query filter (unit-tested)
+│   ├── useSymbolSearchResults.ts   # Hook wiring searchResults.ts + Binance 24h ticker fetch on open
 │   └── types.ts                    # Search item interfaces and query contracts
 ├── pages/trading/watchlist/
 │   ├── WatchlistPanel.tsx          # Master watchlist sidebar coordinator & Add Symbol trigger
@@ -41,8 +42,9 @@ src/
 ## 3. Custom Watchlist Persistence (`watchlistSlice.ts`)
 
 Users can create multiple named watchlists (e.g., "Main", "Favorites", "DeFi"):
-- Data is saved in `localStorage` under `project_quant_watchlists`.
+- Data is saved in `localStorage` under `oc_user_watchlists` (plus `oc_active_watchlist_id` and `oc_flagged_symbols`; legacy `oc_user_watchlist` / `watchlist_favorites` keys are migrated on load).
 - Symbols can be added, removed, flagged (`flaggedSymbols` red ribbon toggle viewed under the `Flagged` tab), and dragged to reorder within a watchlist (inserting above the top-highlighted target row).
+- **Inactive instruments stay visible** inside a user watchlist or the Flagged tab so they can still be inspected and removed; only the `All` catalog hides entries with `isActive === false`, and its badge counts visible rows.
 
 ---
 
@@ -53,3 +55,14 @@ Users can create multiple named watchlists (e.g., "Main", "Favorites", "DeFi"):
 - **Flush Alignment**: Positioned `left-0 right-0 top-full mt-2` so the popover aligns cleanly with both edges of the pill bar and pairs block at any sidebar width.
 - **Elevated Surface**: Uses a brighter `#222736` card surface with `#3a4256` border and subtle highlight ring so the open menu stands out over the `#131722` pairs list.
 - **Layout**: Header with watchlist count badge, interactive watchlist rows (with right-aligned symbol counts and hover rename/delete controls), `+ Create New Watchlist` button/input, and a clickable `Flagged items` footer shortcut.
+
+---
+
+## 5. Search Result Pipeline (`searchResults.ts`)
+
+`useSymbolSearchResults` delegates all list building to pure helpers so the behaviour is deterministic and unit-tested:
+
+- **Build & dedupe (`buildCombinedResults`)**: registered/local **crypto** symbols come first, then Binance tickers; a ticker is dropped when its symbol is already loaded. Non-crypto catalog symbols (forex/futures/equities) are excluded so no phantom `EURUSDT` pair is fabricated. Local rows borrow the matching ticker's price/change and derive `baseAsset` by stripping a trailing `USD`/`USDT`. Each row carries `market` (`spot` or `futures`); futures rows keep the raw pair name (`AGTUSDT`) and show a `PERP` badge, spot rows use the USD alias (`BTCUSD`).
+- **Filter (`filterSearchResults`)**: the `watchlist` category restricts results to the active list's symbols; `crypto` keeps rows whose `category` is `CRYPTO` (Binance rows default to it); the query is trimmed, uppercased and matched against `symbol`, `baseAsset`, and `displayName`; the output is capped at 80 rows.
+- Selecting a futures row registers a `Symbol` with `market: "futures"`; the chart/repository then routes its candles and prices to `fapi.binance.com`.
+- Adding an already-present symbol is a no-op in the store and no longer shows a misleading "Added" toast.

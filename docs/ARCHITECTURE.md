@@ -21,6 +21,8 @@ Use this index to jump straight to the dedicated documentation and exact source 
 | **Watchlist & Symbol Search** | [docs/WATCHLIST_AND_SEARCH.md](./WATCHLIST_AND_SEARCH.md) | `src/pages/trading/watchlist/`, `src/components/symbol-search/` | `WatchlistPanel.tsx`, `SymbolSearchModal.tsx`, `watchlistSlice.ts` |
 | **Critical Gotchas & Bug Solutions** | [docs/GOTCHAS_AND_LESSONS.md](./GOTCHAS_AND_LESSONS.md) | Cross-cutting traps, subtle bugs, and proven fixes | Canvas crashes, stale closures, layout race conditions |
 | **Engineering Conventions & Runbook** | [docs/CONVENTIONS.md](./CONVENTIONS.md) | Technology stack, coding style, 300-line limit | Test commands (`npm test`), build, and typecheck |
+| **Testing Rules (post-change)** | [docs/testing/TESTING.md](./testing/TESTING.md) | Two-layer gate, scoped test matrix, blast-radius lock, definition of done | `npm run verify`, `npm run test:e2e`, `scripts/scope_check.mjs` |
+| **Feature Map & Ownership** | [docs/testing/FEATURE_MAP.md](./testing/FEATURE_MAP.md) | Subsystem owner directories, covering tests, regression watchpoints | `scripts/scope_check.mjs`, feature docs |
 
 ---
 

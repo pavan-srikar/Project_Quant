@@ -141,6 +141,11 @@ export function WatchlistSymbolRow({
         <div className="text-left flex-1 min-w-0 pr-1">
           <div className="flex items-center gap-1.5">
             <span className="font-bold text-xs text-neutral-100 truncate">{s.name}</span>
+            {s.market === "futures" && (
+              <span className="text-[9px] font-semibold uppercase px-1 py-0.2 rounded bg-[#f0b90b]/15 text-[#f0b90b] shrink-0">
+                PERP
+              </span>
+            )}
             {s.category && !s.displayName && (
               <span className="text-[9px] font-semibold uppercase px-1 py-0.2 rounded bg-[#2a2e39] text-neutral-400 shrink-0">
                 {s.category}

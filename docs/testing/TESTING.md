@@ -1,0 +1,136 @@
+# 🧪 Testing Rules — What to Run After Every Code Change
+
+> **One rule above all: test the change, not the product.**
+> The cheap deterministic gate runs every time. A scoped extra check runs only for the subsystem you touched. A fresh-context reviewer runs only when the blast radius is shared or crosses subsystems.
+
+---
+
+## 1. The two layers
+
+| Layer | What | Cost | When |
+| :--- | :--- | :--- | :--- |
+| **A — Deterministic gate** | `typecheck` + `lint` + `test` + `build` (+ `test:e2e` for UI) | cheap, seconds | **Every** code change, no exceptions |
+| **B — Fresh-context review** | One `deep` subagent with no memory of your implementation, given the changed files and a fixed evidence checklist | tokens, bounded | Only when scope is shared or cross-subsystem |
+
+Exploratory browser testing is **not** a default step. It is a Layer B tool for new features and is always scoped to one checklist — never "click everything".
+
+---
+
+## 2. Layer A — the deterministic gate (always)
+
+From the repo root:
+
+```bash
+npm run typecheck   # tsc --noEmit, 0 errors
+npm run lint        # eslint src/
+npm test            # vitest run, jsdom, no network
+npm run build       # vite build — catches import/JSX/bundle breakage
+npm run test:e2e    # headless Playwright smoke — required for UI changes
+```
+
+- `npm test` must be **fully green**. A red suite is a blocker; fix it before continuing.
+- `typecheck` must be **0 errors**. Lint must be **0 errors** (warnings are visible, not fatal).
+- `test:e2e` starts its own Vite server on a fixed port and runs offline. It is deterministic and needs no backend.
+- One-time setup for e2e: `npx playwright install chromium`.
+
+If Layer A fails, stop and fix it. Never "eyeball it" past a red gate.
+
+---
+
+## 3. Scoped tests (only for the subsystem you touched)
+
+`npm test` is fast, so running all of it is fine. When you want just the relevant files:
+
+| Touched subsystem | Scoped test files |
+| :--- | :--- |
+| Chart Engine | `chartPerformanceAndHistory`, `chartDataPipeline`, `realtimeFeed` |
+| Drawings & Plugins | `drawingCrossTimeframe`, `drawingPlacement`, `rectangleAndMeasureStats`, `volumeProfileHitTest`, `positionHandles`, `heatmapGenerator`, `footprintGenerator`, `orderFlowDelta`, `favoriteDrawingTools` |
+| Indicators & Pine | `indicators`, `pinescript` |
+| Trading Engine | `engine`, `livePnl` |
+| Data Layer | `marketDataRepository`, `symbolMapping`, `binanceMarketRouting`, `changeIndex` |
+| Shared utils / UI primitives | `utils`, `colorUtils`, `button` |
+| Watchlist & Symbol Search | `watchlist`, `watchlistUi`, `searchResults` |
+| UI Shell & trading helpers | `uiShell`, `tradingUtils`, `button` |
+| Replay | none dedicated — rely on the e2e smoke and flag the gap |
+
+```bash
+npx vitest run src/__tests__/engine.test.ts
+```
+
+Tests that need a browser surface belong in the e2e smoke, not in jsdom.
+
+---
+
+## 4. Change scope & blast radius
+
+Before you finish:
+
+```bash
+node scripts/scope_check.mjs
+```
+
+- **Exit 0, one code subsystem** → leaf change. Layer A plus that subsystem's scoped check. Done.
+- **Exit 0, docs/tooling only** → no code tests required; keep docs in sync.
+- **Exit 1 (shared file or 2+ code subsystems)** → declare the blast radius, run the **full** `npm test` plus `test:e2e`, and do Layer B.
+
+Shared = anything under `src/lib/utils.ts`, `src/services/schemas.ts`, `src/services/stores/`, `src/pages/trading/constants.ts`, `src/components/ui/`, `src/styles/`, `src/hooks/`, `src/vendor/`. Touching these affects every subsystem that imports them — the only case where "test everything" is justified.
+
+---
+
+## 5. Layer B — fresh-context reviewer (wide scope only)
+
+Spawn **one** subagent with a clean context. Give it:
+
+- The exact files changed (`git diff --name-only`).
+- The affected subsystems from `docs/testing/FEATURE_MAP.md`.
+- The acceptance criteria.
+
+Require concrete evidence, not prose:
+
+1. Exact pages/states exercised (URL + action).
+2. Console error count: **0**, or each error listed.
+3. Screenshot paths for each exercised state (absolute paths).
+4. Exact terminal tail of `npm test` / `npm run build`.
+5. Pass / fail / blocker per acceptance criterion.
+
+The reviewer checks only the changed subsystem and its direct neighbours. A child's "done" is a claim; re-run the gate yourself before reporting green.
+
+---
+
+## 6. Anti-over-testing guardrails
+
+- Default is Layer A only.
+- One subsystem = one scoped check. Not the whole app.
+- Layer B is bounded: one subagent, one checklist, one subsystem.
+- Never re-test what you did not touch.
+- If Layer A is green and scope is leaf, stop. "Let me just open the browser to be sure" is the token-burning behaviour this policy kills.
+
+---
+
+## 7. Known quirks & regression watchlist
+
+| Area | Watchpoint |
+| :--- | :--- |
+| Chart | Auto-scale stays off by default; no candle jump or zoom reset on indicator hide/show or coin/timeframe switch. |
+| Chart | Integer-second, deduplicated, sorted timestamps before any `setData`/`update`. |
+| Chart | No `requestUpdate()` inside `dataUpdated()` — infinite RAF loop. |
+| Indicators | Cross-coin/parameter change = full `setData`; sub-chart price-scale width aligned. |
+| Trading | Margin checks, PnL rounding, order-status transitions, and public engine exports stay stable. |
+| Data | Unit tests never hit the real network. Mock the transport at the module boundary. |
+| UI | Atomic Zustand selectors for tick data; no whole-store subscriptions in hot components. |
+| Tests | Node 26 global `localStorage` shadows jsdom. Fix lives in `src/__tests__/setup.ts`; no per-test guards. |
+| E2E | Console allowlist only covers offline noise (`Failed to load resource`, `net::ERR_`, `ERR_CONNECTION_REFUSED`). Never allowlist a real config error. |
+
+---
+
+## 8. Definition of done
+
+A change is done only when all are true:
+
+1. `npm run typecheck && npm run lint && npm test && npm run build` are green (exit lines in the summary).
+2. `npm run test:e2e` passed if UI changed (or was explicitly skipped with a reason).
+3. `node scripts/scope_check.mjs` was run and its verdict is stated.
+4. The scoped tests for the touched subsystem passed.
+5. Layer B review completed **if** scope was shared/cross-subsystem.
+6. The matching feature doc and `docs/testing/FEATURE_MAP.md` are updated.
+7. The summary names: what changed, what was verified, what is left.

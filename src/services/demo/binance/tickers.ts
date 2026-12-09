@@ -1,6 +1,11 @@
 import {
   type BinanceSearchResult,
+  type RawTickerRow,
   CRYPTO_NAMES,
+  buildChangeIndex,
+  inferMarket,
+  mapFuturesTickers,
+  mapSpotTickers,
   symbolToBinancePair,
 } from "./symbolMapping.ts";
 import {
@@ -40,6 +45,7 @@ let _cachedTickers: BinanceSearchResult[] = Object.entries(CRYPTO_NAMES).map(([b
     change24h: savedChange,
     volume24h: 1000000,
     tickSize: base === "DOGE" ? 0.0001 : base === "SHIB" || base === "PEPE" ? 0.00000001 : 0.01,
+    market: "spot",
   };
 });
 let _lastFetchTime = 0;
@@ -52,8 +58,12 @@ export async function fetchSinglePrice(symbol: string): Promise<number> {
   const existing = _priceMap.get(symbol);
   if (existing && existing > 0) return existing;
   const pair = symbolToBinancePair(symbol);
+  const host =
+    inferMarket(symbol) === "futures"
+      ? `https://fapi.binance.com/fapi/v1/ticker/price?symbol=${pair}`
+      : `https://api.binance.com/api/v3/ticker/price?symbol=${pair}`;
   try {
-    const res = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${pair}`);
+    const res = await fetch(host);
     if (!res.ok) return 0;
     const data = (await res.json()) as { symbol: string; price: string };
     const price = parseFloat(data.price) || 0;
@@ -65,6 +75,12 @@ export async function fetchSinglePrice(symbol: string): Promise<number> {
     /* safe */
   }
   return 0;
+}
+
+async function fetchTickerRows(url: string): Promise<RawTickerRow[]> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Binance API error: ${res.status}`);
+  return (await res.json()) as RawTickerRow[];
 }
 
 export async function getBinanceTickers(): Promise<BinanceSearchResult[]> {
@@ -79,78 +95,64 @@ export async function getBinanceTickers(): Promise<BinanceSearchResult[]> {
     return _cachedTickers;
   }
 
-  try {
-    const res = await fetch("https://api.binance.com/api/v3/ticker/24hr");
-    if (!res.ok) throw new Error(`Binance API error: ${res.status}`);
-    const data = (await res.json()) as Array<{
-      symbol: string;
-      lastPrice: string;
-      priceChangePercent: string;
-      quoteVolume: string;
-    }>;
+  const [spot, futures] = await Promise.allSettled([
+    fetchTickerRows("https://api.binance.com/api/v3/ticker/24hr"),
+    fetchTickerRows("https://fapi.binance.com/fapi/v1/ticker/24hr"),
+  ]);
 
-    // Filter USDT spot trading pairs (exclude leveraged *UPUSDT/*DOWNUSDT tokens without dropping JUPUSDT/SUPERUSDT)
-    const usdtPairs = data
-      .filter((item) => item.symbol.endsWith("USDT") && !/(?:UP|DOWN)USDT$/.test(item.symbol))
-      .map((item) => {
-        const baseAsset = item.symbol.replace("USDT", "");
-        const price = parseFloat(item.lastPrice) || 0;
-        const change24h = parseFloat(item.priceChangePercent) || 0;
-        const volume24h = parseFloat(item.quoteVolume) || 0;
-
-        let tickSize = 0.01;
-        if (price < 0.001) tickSize = 0.00000001;
-        else if (price < 0.1) tickSize = 0.0001;
-        else if (price < 10) tickSize = 0.001;
-
-        return {
-          symbol: `${baseAsset}USD`,
-          binancePair: item.symbol,
-          baseAsset,
-          displayName: CRYPTO_NAMES[baseAsset] ?? baseAsset,
-          price,
-          change24h,
-          volume24h,
-          tickSize,
-        };
-      })
-      .sort((a, b) => b.volume24h - a.volume24h);
-
-    if (usdtPairs.length > 0) {
-      _cachedTickers = usdtPairs;
-      _lastFetchTime = now;
-      for (const item of usdtPairs) {
-        if (item.price > 0) {
-          _priceMap.set(item.symbol, item.price);
-        }
-        _changeMap.set(item.symbol, item.change24h);
-        _changeMap.set(item.binancePair, item.change24h);
-        _changeMap.set(item.baseAsset, item.change24h);
-      }
-      try {
-        const obj = Object.fromEntries(_priceMap);
-        localStorage.setItem(LAST_PRICES_KEY, JSON.stringify(obj));
-        const changeObj = Object.fromEntries(_changeMap);
-        localStorage.setItem(LAST_CHANGES_KEY, JSON.stringify(changeObj));
-      } catch {
-        /* ignore */
-      }
-
-      // Notify all feed listeners immediately
-      for (const listener of _tickerListeners) {
-        try {
-          listener(usdtPairs);
-        } catch {
-          /* safe */
-        }
-      }
-
-      return _cachedTickers;
-    }
-  } catch (err) {
-    console.warn("Could not fetch 24hr tickers from Binance, falling back:", err);
+  if (spot.status === "rejected" && futures.status === "rejected") {
+    console.warn("Could not fetch 24hr tickers from Binance (spot + futures), keeping cache");
+    return _cachedTickers;
   }
 
+  // A failed venue keeps its previously cached rows; the surviving venue replaces its own.
+  const previous = _cachedTickers;
+  const spotRows =
+    spot.status === "fulfilled"
+      ? mapSpotTickers(spot.value)
+      : previous.filter((t) => (t.market ?? "spot") === "spot");
+  const futuresRows =
+    futures.status === "fulfilled"
+      ? mapFuturesTickers(futures.value)
+      : previous.filter((t) => t.market === "futures");
+
+  const combined = [...spotRows, ...futuresRows];
+
+  if (combined.length > 0) {
+    const sorted = combined.sort((a, b) => b.volume24h - a.volume24h);
+    _cachedTickers = sorted;
+    _lastFetchTime = now;
+    for (const item of sorted) {
+      if (item.price > 0) {
+        _priceMap.set(item.symbol, item.price);
+      }
+    }
+    const changes = buildChangeIndex(sorted);
+    for (const [key, value] of Object.entries(changes)) {
+      _changeMap.set(key, value);
+    }
+    try {
+      const obj = Object.fromEntries(_priceMap);
+      localStorage.setItem(LAST_PRICES_KEY, JSON.stringify(obj));
+      const changeObj = Object.fromEntries(_changeMap);
+      localStorage.setItem(LAST_CHANGES_KEY, JSON.stringify(changeObj));
+    } catch {
+      /* ignore */
+    }
+
+    // Notify all feed listeners immediately
+    for (const listener of _tickerListeners) {
+      try {
+        listener(sorted);
+      } catch {
+        /* safe */
+      }
+    }
+
+    return _cachedTickers;
+  }
+
+  console.warn("Could not fetch 24hr tickers from Binance (spot + futures), falling back");
   return _cachedTickers;
 }
 

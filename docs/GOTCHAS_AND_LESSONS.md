@@ -177,5 +177,15 @@ This document catalogs non-obvious engineering gotchas, solved bugs, and archite
 - **Trap**: Pine Script indicators (such as multi-indicator divergence monitors) generate multi-line labels separated by `\n` (e.g. `"Hist\nRSI\nStoch\nOBV\n7"`). The standard HTML5 2D Canvas `fillText()` method does not process newline characters, resulting in broken or single-line rendering.
 - **Fix**: In `PineFgRenderer` (`pine-renderer-primitive.ts`), all label strings are split by `\n`. The renderer computes the maximum line width and total badge height (`lines.length * lineHeight + 4`), draws the background rounded rectangle, and renders each line centered vertically and horizontally.
 
+---
 
+## 5. Test Environment Gotchas
+
+### A. Node 26 Global `localStorage` Shadows jsdom
+- **Trap**: Node 26 defines `globalThis.localStorage` as a non-writable, configurable own property with value `undefined` unless `--localstorage-file` is passed. Vitest's jsdom environment does not override existing globals, so stores that read storage at module load throw `Cannot read properties of undefined (reading 'getItem')`, and a whole test file reports "Failed Suites (0 tests)".
+- **Fix**: One in-memory `Storage` shim in `src/__tests__/setup.ts`, installed only when `typeof globalThis.localStorage === "undefined"` (for both `localStorage` and `sessionStorage`). Never add per-test guards; the setup file is the single fix point.
+
+### B. `AbortSignal` Mismatch Between Node Fetch and jsdom
+- **Trap**: jsdom provides its own `AbortController`/`AbortSignal`, while `fetch` is Node's undici, which rejects a jsdom signal with `TypeError: RequestInit: Expected signal ... to be an instance of AbortSignal`.
+- **Rule**: Unit tests must not perform real network I/O. Mock the transport at the module boundary; keep live calls for a scoped integration check. If the messages come from a deliberately failing-path test, assert the retry/fallback behaviour instead of suppressing the log.
 

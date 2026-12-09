@@ -4,29 +4,18 @@ import {
   getCachedTickers,
   onTickersUpdated,
 } from "../../../services/demo/binance.ts";
-
-function buildChangeMap(
-  tickers: Array<{ symbol: string; binancePair: string; baseAsset: string; change24h: number }>,
-): Record<string, number> {
-  const map: Record<string, number> = {};
-  for (const t of tickers) {
-    map[t.symbol] = t.change24h;
-    map[t.binancePair] = t.change24h;
-    map[t.baseAsset] = t.change24h;
-  }
-  return map;
-}
+import { buildChangeIndex } from "../../../services/demo/binance/symbolMapping.ts";
 
 export function useTickerChanges() {
   const [tickerChanges, setTickerChanges] = useState<Record<string, number>>(() =>
-    buildChangeMap(getCachedTickers()),
+    buildChangeIndex(getCachedTickers()),
   );
 
   useEffect(() => {
     let cancelled = false;
     const applyTickers = (res: ReturnType<typeof getCachedTickers>) => {
       if (cancelled) return;
-      const map = buildChangeMap(res);
+      const map = buildChangeIndex(res);
       setTickerChanges((prev) => ({ ...prev, ...map }));
     };
 

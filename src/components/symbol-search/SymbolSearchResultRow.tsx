@@ -44,6 +44,11 @@ export function SymbolSearchResultRow({
             <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#2a2e39] text-neutral-400">
               BINANCE
             </span>
+            {item.market === "futures" && (
+              <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#f0b90b]/15 text-[#f0b90b] border border-[#f0b90b]/30">
+                PERP
+              </span>
+            )}
           </div>
           <span className="text-xs text-neutral-400">{item.displayName}</span>
         </div>

@@ -11,7 +11,7 @@ src/services/
 ├── market-data/                # Unified Market Data Subsystem (<280 lines each)
 │   ├── index.ts                # Central barrel export
 │   ├── types.ts                # Market data mode, query, and metadata interfaces
-│   ├── binanceClient.ts        # Direct Binance v3 REST multi-mirror client & JSON fallback
+│   ├── binanceClient.ts        # Binance REST client: spot v3 + USDⓈ-M futures routing, mirror racing, JSON fallback
 │   └── candleRepository.ts     # Single Source of Truth for candles with contiguity checks
 ├── queries/                    # TanStack React Query hooks (<240 lines each)
 │   ├── keys.ts                 # Deterministic query key factories
@@ -26,10 +26,9 @@ src/services/
 │   ├── supportAndFirm.ts       # Support tickets & useFeatureFlags hooks
 │   └── botAndNotifications.ts  # Bot activity logs, status & alert notifications
 ├── demo/binance/               # Binance REST facade & ticker storage
-│   ├── klines.ts               # Direct Binance historical OHLCV klines helper
-│   ├── tickers.ts              # Fetches 24h ticker price change and volumes
+│   ├── tickers.ts              # Fetches 24h ticker price change and volumes (spot + futures)
 │   ├── priceStorage.ts         # LocalStorage cache for last known prices & 24h changes
-│   └── symbolMapping.ts        # Maps standard pairs (BTCUSD -> BTCUSDT)
+│   └── symbolMapping.ts        # Market inference (spot/futures), pair aliases, search-result mapping
 └── stores/                     # Zustand stores & tick buffers
     ├── useAuthStore.ts         # Auth session, JWT refresh scheduling & logout cleanup
     ├── useTradingStore.ts      # High-frequency ticks, candle updates, replay & account state
@@ -65,6 +64,14 @@ useCandles (React Query) ──► Chart Data Pipeline
 
 ### Binance Multi-Cluster Mirror Racing
 To guarantee sub-second (<500ms) chart loading when switching or opening new coins, `binanceClient.ts` races requests across official Binance endpoints (`api.binance.com`, `api1.binance.com`, `api2.binance.com`, `api3.binance.com`) using `Promise.any` paired with `AbortController` signals (2.5s timeout), falling back to bundled demo JSON data when offline.
+
+### Spot vs USDⓈ-M Futures Routing
+- **Market inference**: `inferMarket(symbol)` treats a USDT-suffixed app symbol as `futures`; everything else is `spot`. Futures symbols keep the raw pair name (`AGTUSDT`), spot symbols keep the USD alias (`BTCUSD`).
+- **Klines**: spot uses `/api/v3/klines` raced across the four spot hosts; futures uses `/fapi/v1/klines` on `fapi.binance.com`. The repository derives the market from the **app symbol**, never from the Binance pair — `BTCUSD` (spot) also maps to `BTCUSDT`, so inferring from the pair would misroute it.
+- **Tickers**: `getBinanceTickers()` fetches spot and futures 24h lists with `Promise.allSettled`, maps spot pairs to USD aliases and futures pairs to their full names, tags each row with `market`, merges, and sorts by quote volume. One source failing still returns the other, keeping the failed venue's previous rows.
+- **24h change index**: exact symbols win; the exchange pair and base asset are spot-only aliases and never overwrite another row's exact symbol. Without this, spot `BTCUSD` (pair `BTCUSDT`) and the futures `BTCUSDT` symbol clobber each other's change.
+- **Prices**: `fetchSinglePrice` routes to `/api/v3/ticker/price` or `/fapi/v1/ticker/price` by inferred market.
+- **Search**: futures rows carry `market: "futures"`, a `PERP` badge, and register a futures `Symbol` on selection. Non-crypto catalog symbols are excluded from the Binance-backed search.
 
 ### Candle Normalization
 Binance kline arrays `[time, open, high, low, close, volume, ...]` are mapped into strictly typed `Candle` objects:
@@ -114,6 +121,8 @@ The `CandleRepository` is the terminal's Single Source of Truth for candlestick 
 3. **Monotonic Timestamps**: Any candle array loaded into memory is validated for strict monotonic order (`t[i] > t[i-1]`). Duplicate timestamps are merged or discarded.
 4. **Targeted Historical Windows (`loadHistoricalWindow`)**: Fetches a centered window dynamically sized around the requested anchor timestamp.
 5. **Bidirectional Range Fetching (`fetchOlder` & `fetchNewer`)**: Supports scrolling backward (`fetchOlder`) and forward (`fetchNewer`), with `loadLive` enforcing `nowSec - lastTime <= intervalSec * 3` before serving cached intraday live series.
+6. **No Import-Time Network I/O**: The watchlist prefetch in `src/services/demo/candles.ts` runs only when `import.meta.env.MODE !== "test"`. Unit tests must stay offline and deterministic; a prefetch at module load would fire real Binance requests on import.
+7. **Market-Safe Symbol Keys**: Repository keys are `${symbol}_${timeframe}`; futures symbols (`AGTUSDT`) and spot aliases (`BTCUSD`) never collide. Any new data path must derive spot/futures from the app symbol, not from `symbolToBinancePair()`.
 
 ---
 

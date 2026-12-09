@@ -35,3 +35,13 @@ Open `http://localhost:5173` in your browser (requires Node.js 18+).
 ## Docs
 
 Technical docs for each part of the codebase live in [`docs/`](./docs/).
+
+## Testing
+
+```bash
+npm run verify     # typecheck -> lint -> vitest -> build
+npm run test:e2e   # headless Playwright smoke (one-time: npx playwright install chromium)
+node scripts/scope_check.mjs
+```
+
+Rules, scoped test matrix, and the definition of done: [`docs/testing/TESTING.md`](./docs/testing/TESTING.md). Ownership map: [`docs/testing/FEATURE_MAP.md`](./docs/testing/FEATURE_MAP.md).

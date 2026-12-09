@@ -1,4 +1,5 @@
 import type { Symbol } from "../schemas.ts";
+import { inferMarket } from "./binance/symbolMapping.ts";
 
 /**
  * Demo instruments. These mirror the crypto pairs whose real historical OHLC
@@ -10,6 +11,7 @@ function crypto(name: string, displayName: string, tickSize: number): Symbol {
     name,
     displayName,
     category: "CRYPTO",
+    market: "spot",
     contractSize: 1,
     tickSize,
     tickValue: tickSize,
@@ -38,7 +40,10 @@ const CUSTOM_SYMBOLS_KEY = "oc_custom_symbols";
 function loadCustomSymbols(): Symbol[] {
   try {
     const raw = localStorage.getItem(CUSTOM_SYMBOLS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Symbol[];
+    // Migrate pre-futures-support entries: USDT names are USDⓈ-M perpetuals.
+    return parsed.map((s) => ({ ...s, market: s.market ?? inferMarket(s.name) }));
   } catch {
     return [];
   }

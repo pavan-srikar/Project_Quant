@@ -1,26 +1,72 @@
-# Instructions for AI Coding Agents
+# Instructions for AI Coding Agents — Project Quant
 
-Before any task, read ARCHITECTURE.md and the specific feature doc in `docs/` related to the task, then open ONLY the 1-2 source files relevant to the task. Never scan the whole repo. Whenever code or structure changes, update the corresponding docs.
+This file is the law. `GEMINI.md` and `.agents/rules/` are pointers to it. Read this file from disk at the start of every session; do not trust a stale copy in your context.
 
-## Critical Speed & Direct Execution Guidelines (Prevent Long Prompt Latency)
-1. **Zero Whole-Repo Scans**: NEVER run broad directory searches (`find`, `grep` across the whole codebase, or `list_dir` on parent folders).
-2. **Read the Feature Doc First**: Use `docs/ARCHITECTURE.md` to identify the subsystem, then immediately read the corresponding feature doc in `docs/` to find the exact target file and line ranges:
-   - Chart canvas, framing, scaling: `docs/CHART_ENGINE.md` -> `src/pages/trading/chart/`
-   - Drawing tools, plugins, footprint, heatmap: `docs/DRAWINGS_AND_PLUGINS.md` -> `src/lib/chart-plugins/`
-   - Indicators (RSI, MACD, etc.), Pine Script: `docs/INDICATORS.md` -> `src/lib/indicators/`, `src/lib/pinescript/`, `src/pages/trading/bottom-indicators/`
-   - Orders, matching engine, positions, PnL, trade dialogs: `docs/TRADING_ENGINE.md` -> `src/services/demo/engine/`, `src/pages/trading/order-panel/`, `src/components/trading-dialogs/`
-   - Market data, repository, WebSocket, Binance klines: `docs/DATA_LAYER.md` -> `src/services/market-data/`, `src/services/demo/binance/`, `src/components/market-data-bridge/`
-   - UI layout, panels, mobile drawer, themes: `docs/UI_AND_STYLING.md` -> `src/pages/trading-page/`, `src/styles/`
-   - Replay timeline: `docs/REPLAY_SYSTEM.md` -> `src/pages/trading/useReplay*.ts`
-   - Watchlists & search: `docs/WATCHLIST_AND_SEARCH.md` -> `src/pages/trading/watchlist/`, `src/components/symbol-search/`
-3. **Open ONLY the Target Files**: Open ONLY the 1-2 source files directly responsible for the bug or change.
-4. **Fast, Surgical Execution**: Make minimal, direct tool calls. Diagnose from the feature doc and code, make the surgical edit, run tests/typecheck on the affected area, and finish promptly.
-5. **300-Line Limit**: Every source file in `src/` must remain strictly under 300 lines.
-6. **Documentation Maintenance (Strict Invariant)**:
-   - **Feature Docs**: Whenever you make changes in code (logic, types, UI, parameters, or new features), ALWAYS update the corresponding feature doc in `docs/` (e.g. `docs/CHART_ENGINE.md`, `docs/TRADING_ENGINE.md`, etc.) to keep documentation strictly in sync with the codebase.
-   - **Architecture Doc**: If any file structure changes or new subsystems are added/moved, update `docs/ARCHITECTURE.md`.
-7. **Chart Preferences, Zoom Ratio & Viewport Invariants (Never Overwrite)**:
-   - **Auto-Scale Off by Default (`chartPrefs.autoScale = false`)**: Never leave `priceScale("right").applyOptions({ autoScale: true })` enabled on indicator add/hide/remove/prune, `isNewChart`, or symbol switches. Momentary new-symbol/reset framing in `useRealtimeEffects.ts` / `chartFraming.ts` must restore `autoScale: false` when `!chartPrefs.autoScale`.
-   - **No Candle Jump on Indicator Hide/Show**: Hiding or showing any indicator (`VOL`, built-in overlays, or Pine scripts including forecast polylines via `hadForecastRef`) must NEVER change `priceScale("right").autoScale`, `timeScale.rightOffset`, `setVisibleLogicalRange`, or recreate `ChartPanel` `colors`.
-   - **Preserve Zoom Ratio Across Coin & Timeframe Switches**: Keep `barSpacing`, `visibleBars`, and `rightOffset` intact across symbol switches (`captureTimeScaleOnUnmount` → `resolvePreservedTimeScale` → `frameLatestCandles`, without clamping `from` to `0` for `>=100`-bar datasets) and timeframe switches (with rightmost candle timestamp anchoring).
-   - **Cross-Coin Indicator Invalidation**: `SeriesState`, `timePriceMap`, and overlay `setOrAdd` must fingerprint `firstBarTime`, `firstBarClose`, and parameter keys so coin switches or parameter changes always run full `setData(...)` instead of live-tick `update(...)`.
+## 1. Read order (mandatory)
+
+1. `docs/ARCHITECTURE.md` → Section 1 routing index. Identify the subsystem.
+2. `docs/testing/FEATURE_MAP.md` → the owner directories and covering tests for that subsystem.
+3. The one feature doc in `docs/` for that subsystem.
+4. Open **only** the 1–2 source files the task needs.
+
+Never scan the repo: no `find`, no whole-tree `grep`, no listing parent folders. Stop reading as soon as you can act.
+
+## 2. Change isolation
+
+- Every subsystem has exactly one owner directory (see `docs/testing/FEATURE_MAP.md`).
+- Shared paths affect every subsystem: `src/lib/utils.ts`, `src/services/schemas.ts`, `src/services/stores/`, `src/pages/trading/constants.ts`, `src/components/ui/`, `src/styles/`, `src/hooks/`, `src/vendor/`.
+- Editing shared code or a second subsystem is a blast radius: say so in your reply, run the full suite, and use the Layer B review in `docs/testing/TESTING.md`.
+- Run `node scripts/scope_check.mjs` before you finish. It reads the git diff and tells you what you actually touched.
+
+## 3. Hard constraints
+
+- Every file in `src/` stays **under 300 lines**. Split into focused modules and leave a facade barrel at the old path.
+- TypeScript stays strict. No **new** `any`, `@ts-ignore`, or lint-disable without a one-line reason on the same line.
+- Public exports, localStorage keys, query keys, event-bus payloads, and schemas stay stable unless the task asks to change them.
+- No new dependency, package, or service without an explicit ask.
+- Presentation stays in components; math, state, and parsing stay in hooks/services/lib.
+
+## 4. Chart invariants (never overwrite)
+
+- **Auto-scale off by default** (`chartPrefs.autoScale = false`). Never leave `priceScale("right").applyOptions({ autoScale: true })` enabled on indicator add/hide/remove/prune, `isNewChart`, or symbol switches. Momentary framing must restore `autoScale: false` when `!chartPrefs.autoScale`.
+- **No candle jump on indicator hide/show**: never change `autoScale`, `timeScale.rightOffset`, `setVisibleLogicalRange`, or recreate `ChartPanel` `colors` for that.
+- **Preserve zoom ratio** across coin and timeframe switches (`barSpacing`, `visibleBars`, `rightOffset`; rightmost-candle anchoring on timeframe change).
+- **Cross-coin invalidation**: `SeriesState`, `timePriceMap`, and overlay `setOrAdd` must fingerprint `firstBarTime`, `firstBarClose`, and parameter keys so coin/parameter changes run a full `setData(...)`, not a live-tick `update(...)`.
+
+## 5. Verification gate
+
+Follow `docs/testing/TESTING.md`. The default gate after every code change:
+
+```bash
+npm run typecheck && npm run lint && npm test && npm run build
+node scripts/scope_check.mjs
+```
+
+UI-touching changes also run `npm run test:e2e`. Do not report "green" without the real exit lines. A failing suite is a blocker, not an opinion.
+
+## 6. Anti-slop rules
+
+- Delete before you add. No speculative abstraction, generic factory, wrapper, or config layer for a single caller.
+- Touch only what the task needs. No drive-by rename, reformat, or "while I was there" cleanup.
+- No silent behaviour changes. If you spot an adjacent bug, report it; do not widen scope to fix it.
+- Fix the root cause, not the symptom, and fix the sibling call path if it shares the flaw.
+- No dead code, placeholders, or TODO comments left behind.
+- Match the existing style. Reuse existing components, hooks, and utilities instead of writing twins.
+- Stop when the acceptance criteria pass. Extra polish is a separate task.
+
+## 7. Documentation sync
+
+- Code change → update the matching feature doc in `docs/` and, if structure moved, `docs/ARCHITECTURE.md`.
+- Button, workflow, or owner change → update `docs/testing/FEATURE_MAP.md`.
+- Test or gate change → update `docs/testing/TESTING.md`.
+- If a rule here changes, update this file first; pointers follow it.
+
+## 8. Definition of done
+
+1. The commands in §5 ran and their exit lines are in your summary.
+2. `scope_check.mjs` was run; its verdict is stated.
+3. The scoped tests for the touched subsystem passed.
+4. Docs and feature map are in sync.
+5. Your summary says what changed, what was verified, and what is left.
+
+Project Quant is a single-app terminal. There is no version-bump protocol and no CI pipeline — do not invent one.

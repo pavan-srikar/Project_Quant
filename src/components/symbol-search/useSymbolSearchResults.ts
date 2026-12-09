@@ -14,6 +14,7 @@ import { useTradingStore } from "../../services/store.tsx";
 import type { Symbol as TradingSymbol } from "../../services/schemas.ts";
 import { toast } from "../../services/toast.ts";
 import type { SearchCategory } from "./types.ts";
+import { buildCombinedResults, filterSearchResults } from "./searchResults.ts";
 
 export interface UseSymbolSearchResultsParams {
   isOpen: boolean;
@@ -68,68 +69,22 @@ export function useSymbolSearchResults({
   }, [isOpen]);
 
   // Filtered results list
-  const filteredResults = useMemo(() => {
-    const q = query.trim().toUpperCase();
-
-    // Map existing loaded symbols to result shape
-    const localResults: BinanceSearchResult[] = symbols.map((s) => {
-      const baseAsset = s.name.replace(/USD[T]?$/, "");
-      const matchedTicker = tickers.find(
-        (t) => t.symbol === s.name || t.baseAsset === baseAsset,
-      );
-      return {
-        symbol: s.name,
-        binancePair: `${baseAsset}USDT`,
-        baseAsset,
-        displayName: s.displayName || baseAsset,
-        price: matchedTicker?.price ?? 0,
-        change24h: matchedTicker?.change24h ?? 0,
-        volume24h: matchedTicker?.volume24h ?? 1000000,
-        tickSize: s.tickSize,
-      };
-    });
-
-    // Combine local results with all public Binance pairs
-    const seen = new Set<string>();
-    const combined: BinanceSearchResult[] = [];
-
-    for (const item of localResults) {
-      if (!seen.has(item.symbol)) {
-        seen.add(item.symbol);
-        combined.push(item);
-      }
-    }
-
-    for (const item of tickers) {
-      if (!seen.has(item.symbol)) {
-        seen.add(item.symbol);
-        combined.push(item);
-      }
-    }
-
-    let results = combined;
-
-    if (category === "watchlist") {
-      results = results.filter((r) => watchlistSymbols.includes(r.symbol));
-    }
-
-    if (!q) return results.slice(0, 80);
-
-    return results
-      .filter(
-        (r) =>
-          r.symbol.toUpperCase().includes(q) ||
-          r.baseAsset.toUpperCase().includes(q) ||
-          r.displayName.toUpperCase().includes(q),
-      )
-      .slice(0, 80);
-  }, [query, category, symbols, tickers, watchlistSymbols]);
+  const filteredResults = useMemo(
+    () =>
+      filterSearchResults(
+        buildCombinedResults(symbols, tickers),
+        query,
+        category,
+        watchlistSymbols,
+      ),
+    [query, category, symbols, tickers, watchlistSymbols],
+  );
 
   // Handle selection
   const handleSelect = useCallback(
     (item: BinanceSearchResult) => {
       // 1. Ensure symbol is registered in instruments
-      const def = createSymbolDefinition(item.symbol, item.displayName, item.tickSize);
+      const def = createSymbolDefinition(item.symbol, item.displayName, item.tickSize, item.market ?? "spot");
       addDynamicSymbol(def);
 
       // 2. Immediately seed live price into price cache and feed so watchlist and chart have it instantly
@@ -156,9 +111,12 @@ export function useSymbolSearchResults({
 
       // 6. Only add to user's watchlist if explicitly opened from "+ Add Symbol"
       if (mode === "add_to_watchlist") {
+        const alreadyListed = watchlistSymbols.includes(item.symbol);
         addToWatchlist(item.symbol, activeWatchlistId);
-        const targetName = activeWatchlist ? activeWatchlist.name : "watchlist";
-        toast.success("Watchlist", `Added ${item.symbol} to ${targetName}`);
+        if (!alreadyListed) {
+          const targetName = activeWatchlist ? activeWatchlist.name : "watchlist";
+          toast.success("Watchlist", `Added ${item.symbol} to ${targetName}`);
+        }
       }
 
       // 7. Select symbol & close modal
@@ -172,6 +130,7 @@ export function useSymbolSearchResults({
       addToWatchlist,
       activeWatchlistId,
       activeWatchlist,
+      watchlistSymbols,
       onSelectSymbol,
       onClose,
     ],

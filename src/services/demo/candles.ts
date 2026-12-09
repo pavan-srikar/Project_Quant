@@ -65,8 +65,11 @@ export function getSeedPrice(symbol: string): number {
   return getKnownPrice(symbol) ?? 0;
 }
 
-// Prefetch live candles for all watchlist symbols on boot
-for (const s of DEMO_SYMBOLS) {
-  void candleRepository.loadLive(s.name, "15m", 1000);
+// Prefetch live candles for all watchlist symbols on boot.
+// Skip under Vitest: unit tests must never perform real network I/O.
+if (import.meta.env.MODE !== "test") {
+  for (const s of DEMO_SYMBOLS) {
+    void candleRepository.loadLive(s.name, "15m", 1000);
+  }
+  void candleRepository.loadLive("BTCUSD", "1m", 1000);
 }
-void candleRepository.loadLive("BTCUSD", "1m", 1000);
