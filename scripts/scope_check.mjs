@@ -70,10 +70,25 @@ const SUBSYSTEMS = [
       /^src\/(pages\/(trading-page\/|TradingPage\.tsx|AiTraderPage\.tsx)|pages\/trading\/|components\/(mobile-trading\/|MobileTradingPanel\.tsx|color-picker\/|ErrorBoundary\.tsx))/,
   },
   {
+    name: "Backend Engine & SDK",
+    code: true,
+    match: /^backend\/src\/(quant_engine|quant_sdk)\//,
+  },
+  {
+    name: "Backend API, Worker & Brokers",
+    code: true,
+    match: /^backend\/src\/(api|worker|brokers)\//,
+  },
+  {
+    name: "Database",
+    code: true,
+    match: /^database\//,
+  },
+  {
     name: "Tests & tooling",
     code: false,
     match:
-      /^(src\/__tests__\/|tests\/|scripts\/|playwright\.config\.|vitest\.config\.|vite\.config\.|tsconfig\.json|eslint\.config\.|package(-lock)?\.json|index\.html|postcss\.config\.|tailwind\.config\.)/,
+      /^(src\/__tests__\/|tests\/|backend\/tests\/|backend\/(pyproject\.toml|uv\.lock)|scripts\/|playwright\.config\.|vitest\.config\.|vite\.config\.|tsconfig\.json|eslint\.config\.|package(-lock)?\.json|index\.html|postcss\.config\.|tailwind\.config\.)/,
   },
   {
     name: "Docs",

@@ -25,12 +25,21 @@ npm run typecheck   # tsc --noEmit, 0 errors
 npm run lint        # eslint src/
 npm test            # vitest run, jsdom, no network
 npm run build       # vite build — catches import/JSX/bundle breakage
-npm run test:e2e    # headless Playwright smoke — required for UI changes
+npm run test:e2e    # headless Playwright smoke (offline demo mode) — required for UI changes
 ```
 
-- `npm test` must be **fully green**. A red suite is a blocker; fix it before continuing.
-- `typecheck` must be **0 errors**. Lint must be **0 errors** (warnings are visible, not fatal).
-- `test:e2e` starts its own Vite server on a fixed port and runs offline. It is deterministic and needs no backend.
+Once `backend/pyproject.toml` exists (Phase 1+), `npm run verify:all` adds the Python Layer A gate (offline unit, `hypothesis` property, golden-fixture, and causality tests):
+
+```bash
+uv run --project backend ruff check backend
+uv run --project backend ruff format --check backend
+uv run --project backend mypy backend/src backend/tests
+uv run --project backend pytest backend/tests
+```
+
+- `npm test` and `pytest` must be **fully green** (live Binance/network checks live under `@pytest.mark.integration` and never run in the default offline gate). A red suite is a blocker; fix it before continuing.
+- `typecheck` and `mypy` must have **0 errors**. `lint` and `ruff` must have **0 errors** (warnings are visible, not fatal).
+- `test:e2e` starts its own Vite server on a fixed port and runs offline. In Phase 3+, `test:e2e:api` covers API-mode integration against FastAPI + Postgres.
 - One-time setup for e2e: `npx playwright install chromium`.
 
 If Layer A fails, stop and fix it. Never "eyeball it" past a red gate.
@@ -116,7 +125,7 @@ The reviewer checks only the changed subsystem and its direct neighbours. A chil
 | Chart | No `requestUpdate()` inside `dataUpdated()` — infinite RAF loop. |
 | Indicators | Cross-coin/parameter change = full `setData`; sub-chart price-scale width aligned. |
 | Trading | Margin checks, PnL rounding, order-status transitions, and public engine exports stay stable. |
-| Data | Unit tests never hit the real network. Mock the transport at the module boundary. |
+| Data | Unit tests (Vitest and pytest) never hit the real network. Mock/fixture transport at the boundary; keep live calls in `@pytest.mark.integration`. |
 | UI | Atomic Zustand selectors for tick data; no whole-store subscriptions in hot components. |
 | Tests | Node 26 global `localStorage` shadows jsdom. Fix lives in `src/__tests__/setup.ts`; no per-test guards. |
 | E2E | Console allowlist only covers offline noise (`Failed to load resource`, `net::ERR_`, `ERR_CONNECTION_REFUSED`). Never allowlist a real config error. |

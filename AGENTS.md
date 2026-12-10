@@ -6,7 +6,7 @@ This file is the law. `GEMINI.md` and `.agents/rules/` are pointers to it. Read 
 
 1. `docs/ARCHITECTURE.md` → Section 1 routing index. Identify the subsystem.
 2. `docs/testing/FEATURE_MAP.md` → the owner directories and covering tests for that subsystem.
-3. The one feature doc in `docs/` for that subsystem.
+3. The one feature doc in `docs/` for that subsystem (for architecture upgrade work: `docs/architecture-upgrade/upgrade-plan.md` and the latest `phase-*.md`).
 4. Open **only** the 1–2 source files the task needs.
 
 Never scan the repo: no `find`, no whole-tree `grep`, no listing parent folders. Stop reading as soon as you can act.
@@ -20,8 +20,8 @@ Never scan the repo: no `find`, no whole-tree `grep`, no listing parent folders.
 
 ## 3. Hard constraints
 
-- Every file in `src/` stays **under 300 lines**. Split into focused modules and leave a facade barrel at the old path.
-- TypeScript stays strict. No **new** `any`, `@ts-ignore`, or lint-disable without a one-line reason on the same line.
+- Every file in `src/` stays **under 300 lines**. Split into focused modules and leave a facade barrel at the old path. Keep Python modules in `backend/src/` small and single-purpose as well.
+- TypeScript stays strict (`npm run typecheck`); Python stays strict (`ruff`, `mypy`). No **new** `any`, `@ts-ignore`, `# type: ignore`, or lint-disable without a one-line reason on the same line.
 - Public exports, localStorage keys, query keys, event-bus payloads, and schemas stay stable unless the task asks to change them.
 - No new dependency, package, or service without an explicit ask.
 - Presentation stays in components; math, state, and parsing stay in hooks/services/lib.
@@ -42,7 +42,16 @@ npm run typecheck && npm run lint && npm test && npm run build
 node scripts/scope_check.mjs
 ```
 
-UI-touching changes also run `npm run test:e2e`. Do not report "green" without the real exit lines. A failing suite is a blocker, not an opinion.
+Once `backend/pyproject.toml` exists (Phase 1+), run the unified TS + Python gate (`npm run verify:all`):
+
+```bash
+uv run --project backend ruff check backend
+uv run --project backend ruff format --check backend
+uv run --project backend mypy backend/src backend/tests
+uv run --project backend pytest backend/tests
+```
+
+UI-touching changes also run `npm run test:e2e` (and `npm run test:e2e:api` once Phase 3+ API mode exists). Do not report "green" without the real exit lines. A failing suite is a blocker, not an opinion.
 
 ## 6. Anti-slop rules
 
@@ -57,6 +66,7 @@ UI-touching changes also run `npm run test:e2e`. Do not report "green" without t
 ## 7. Documentation sync
 
 - Code change → update the matching feature doc in `docs/` and, if structure moved, `docs/ARCHITECTURE.md`.
+- Architecture upgrade phase completed → write a new phase summary in `docs/architecture-upgrade/phase-<N>-<topic>.md` alongside updating the matching feature docs.
 - Button, workflow, or owner change → update `docs/testing/FEATURE_MAP.md`.
 - Test or gate change → update `docs/testing/TESTING.md`.
 - If a rule here changes, update this file first; pointers follow it.
