@@ -22,7 +22,7 @@ export interface ChartPanelDialogsProps {
   accountId?: string | null;
   onUpdateDrawing?: (d: DrawingLine) => void;
   onRemoveDrawing?: (id: string) => void;
-  onQuickOrder?: (side: "BUY" | "SELL", type: "LIMIT" | "STOP", price: number) => void;
+  onQuickOrder?: (side: "BUY" | "SELL", type: "MARKET" | "LIMIT" | "STOP", price: number) => void;
   onClearDrawings?: () => void;
   onClearIndicators?: () => void;
   onTogglePlugin?: (id: string) => void;

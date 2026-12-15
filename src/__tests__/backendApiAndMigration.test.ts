@@ -11,8 +11,13 @@ import {
 } from "../services/api/migrateLocalState";
 import { SymbolSchema } from "../services/schemas";
 
-describe("Phase 3 backend client, SymbolSchema extensions & 6-key migration", () => {
-  it("validates SymbolSchema with optional Phase 3 exchange metadata", () => {
+describe("Phase 4 backend client, SymbolSchema extensions & 6-key migration", () => {
+  it("confirms legacy offline demo directory has been completely removed", () => {
+    const legacyFiles = import.meta.glob("../services/demo/**");
+    expect(Object.keys(legacyFiles)).toHaveLength(0);
+  });
+
+  it("validates SymbolSchema with optional exchange metadata", () => {
     const dto: BackendInstrumentDto = {
       id: "binance_spot:BTCUSDT",
       display_symbol: "BTCUSD",
@@ -46,14 +51,18 @@ describe("Phase 3 backend client, SymbolSchema extensions & 6-key migration", ()
     );
     localStorage.setItem("oc_active_watchlist_id", "main");
     localStorage.setItem("oc_flagged_symbols", JSON.stringify(["BTCUSD"]));
-    localStorage.setItem("oc_custom_symbols", JSON.stringify([{ name: "DOGEUSD", tickSize: 0.0001 }]));
+    localStorage.setItem(
+      "oc_custom_symbols",
+      JSON.stringify([{ name: "DOGEUSD", tickSize: 0.0001 }]),
+    );
     localStorage.setItem("oc_drawings_BTCUSD", JSON.stringify([{ id: "d1", type: "trendline" }]));
     localStorage.setItem(
       "oc_chart_templates",
-      JSON.stringify([{ id: "t1", name: "Default", layoutType: "SINGLE", isDefault: true, panels: [] }]),
+      JSON.stringify([
+        { id: "t1", name: "Default", layoutType: "SINGLE", isDefault: true, panels: [] },
+      ]),
     );
 
-    // Must remain local/untouched
     localStorage.setItem("project_quant_custom_pine_scripts", JSON.stringify([{ id: "pine_1" }]));
     localStorage.setItem("trading_timeframe", "15m");
 
@@ -77,8 +86,29 @@ describe("Phase 3 backend client, SymbolSchema extensions & 6-key migration", ()
     expect(localStorage.getItem("trading_timeframe")).toBe("15m");
   });
 
-  it("rejects trading mutations in Phase 3 API mode with no demo fallback", async () => {
-    await expect(backendApi.placeOrder()).rejects.toThrow(/Phase 4/i);
-    await expect(backendApi.closePosition()).rejects.toThrow(/Phase 4/i);
+  it("routes PaperBroker order placement to /api/paper/orders", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        orderId: "ord-1",
+        status: "FILLED",
+        fillPrice: 50005,
+        quantity: 0.1,
+        fee: 5.0005,
+        realizedPnl: 0,
+      }),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const res = await backendApi.placeOrder({
+      accountId: "00000000-0000-0000-0000-000000000001",
+      symbol: "BTCUSD",
+      side: "BUY",
+      type: "MARKET",
+      quantity: 0.1,
+    });
+    expect(res).toMatchObject({ status: "FILLED" });
+    expect(String(mockFetch.mock.calls[0]?.[0])).toContain("/api/paper/orders");
+    vi.unstubAllGlobals();
   });
 });

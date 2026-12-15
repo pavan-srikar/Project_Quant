@@ -3,8 +3,8 @@ import {
   getBinanceTickers,
   getCachedTickers,
   onTickersUpdated,
-} from "../../../services/demo/binance.ts";
-import { buildChangeIndex } from "../../../services/demo/binance/symbolMapping.ts";
+} from "../../../services/market-data/binance.ts";
+import { buildChangeIndex } from "../../../services/market-data/binance/symbolMapping.ts";
 
 export function useTickerChanges() {
   const [tickerChanges, setTickerChanges] = useState<Record<string, number>>(() =>

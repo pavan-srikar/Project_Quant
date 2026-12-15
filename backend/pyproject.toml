@@ -31,7 +31,7 @@ dev = [
 quant = "quant_engine.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/quant_engine", "src/quant_sdk", "src/api", "src/worker"]
+packages = ["src/quant_engine", "src/quant_sdk", "src/api", "src/worker", "src/brokers"]
 
 [tool.ruff]
 target-version = "py312"
@@ -45,7 +45,7 @@ select = ["E", "F", "I", "UP", "B"]
 python_version = "3.12"
 strict = true
 mypy_path = "src"
-packages = ["quant_engine", "quant_sdk", "api", "worker"]
+packages = ["quant_engine", "quant_sdk", "api", "worker", "brokers"]
 warn_unused_configs = true
 
 [[tool.mypy.overrides]]

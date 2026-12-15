@@ -1,35 +1,41 @@
 # Paper Trading, Orders & Execution Engine
 
-This document details the in-browser paper trading engine, order entry panel, risk management calculations, and trading dialogs in Project Quant.
+This document details the Postgres-persisted Spot v1 `PaperBroker` (wrapping Python `FillCore`), order entry panel, risk management calculations, trading dialogs, and Backtester UI in Project Quant. There is no offline in-browser demo matching engine (`src/services/demo/` was retired in Phase 4).
 
 ---
 
 ## 1. Directory Structure
 
 ```
+backend/src/brokers/               # Phase 4 Postgres-backed PaperBroker (<300 lines each)
+├── paper.py                       # PaperBroker.apply_event_and_persist, place_market_order, close_position, modify_position
+├── paper_state.py                 # LedgerState reconstruction from DB & WS entity synchronization
+├── paper_queries.py               # Account, order, position, fill, closed-position & ledger DTOs
+└── paper_brackets.py              # Live-tick SL/TP bracket evaluation through FillCore
+backend/src/api/
+├── routes_paper.py                # FastAPI /api/paper/* endpoints + /ws/market event publishing
+└── routes_paper_helpers.py        # Request schemas, live price resolution & WS broadcast helpers
 src/
-├── services/demo/engine.ts          # Barrel re-export for in-memory matching engine
-├── services/demo/engine/            # In-memory paper trading matching engine (<200 lines each)
-│   ├── state.ts                     # In-memory storage for accounts, orders, positions, trades
-│   ├── orders.ts                    # Immediate-fill order creation, modify, cancel & stop marking
-│   ├── positions.ts                 # Position mark-to-market PnL, partial closes & margin scaling
-│   └── accounting.ts                # Notional value, PnL, margin used, and equity recalculation
-├── pages/trading/order-panel/       # Right sidebar order entry panel (<300 lines each)
-│   ├── OrderPanel.tsx               # Primary order entry coordinator
+├── pages/trading/order-panel/       # Right sidebar Spot v1 order entry panel (<300 lines each)
+│   ├── OrderPanel.tsx               # Primary order entry coordinator (MARKET Spot v1)
 │   ├── OrderPanelHeader.tsx         # Order header, symbol label, sound mute & 1-Click toggle
-│   ├── OrderSideSelector.tsx        # Buy (Long) / Sell (Short) & Market/Limit/Stop tabs
+│   ├── OrderSideSelector.tsx        # Buy Spot LONG / Close Sell & Market v1 badge
 │   ├── OrderQuantityInput.tsx       # Size input with ±0.01 steppers and quick lot presets
-│   ├── OrderRiskAnalysis.tsx        # Real-time required margin, commission estimate & TP/SL summary
+│   ├── OrderRiskAnalysis.tsx        # Spot v1 notional value, 10 bps taker fee & TP/SL summary
 │   └── types.ts                     # Order form state models and validation types
+├── pages/trading/backtester/        # Phase 4 Backtester UI (<240 lines each)
+│   ├── BacktesterPanel.tsx          # Script/symbol/timeframe/date/parameter launcher, cancel & polling
+│   ├── BacktestResultsView.tsx      # Metrics cards, equity & drawdown SVG charts & fills table
+│   └── types.ts                     # Panel callback & marker props
 ├── components/trading-dialogs/      # Confirmation, modification & journal dialogs
 │   ├── OrderConfirmDialog.tsx       # Safety confirmation modal before non-1-Click order submission
-│   ├── OrderModifyDialog.tsx        # Edits price/stopPrice, quantity & TP/SL on working orders
+│   ├── OrderModifyDialog.tsx        # Legacy working-order dialog (Spot v1 MARKET executes immediately)
 │   ├── PositionModifyDialog.tsx     # Re-export barrel for position-modify/PositionModifyDialog
 │   ├── TradeJournalPanel.tsx        # Re-export barrel for journal/TradeJournalPanel
 │   ├── position-modify/             # Position TP/SL and partial close tabs
 │   │   ├── PositionModifyDialog.tsx # Modal coordinator
 │   │   ├── ModifyTpSlTab.tsx        # Price input & breakeven shortcut for TP and SL
-│   │   ├── PartialCloseTab.tsx      # Partial quantity close (25/50/75/100%) with PnL preview
+│   │   ├── PartialCloseTab.tsx      # Partial quantity close (25/50/75/100%) via PaperBroker
 │   │   └── types.ts                 # Form data contracts
 │   └── journal/                     # Trade journal log subsystem
 │       ├── TradeJournalPanel.tsx    # Journal entries container
@@ -37,84 +43,52 @@ src/
 │       ├── JournalEntryForm.tsx     # Add/edit entry form
 │       └── types.ts                 # Journal data contracts
 ├── pages/trading-page/
-│   └── useTradingActions.ts         # Hook bridging UI actions to engine API & dialogs
-└── services/demo/bus.ts             # Pub/Sub event bus decoupling engine from UI
+│   └── useTradingActions.ts         # Hook bridging UI actions to FastAPI /api/paper/* & dialogs
+└── services/market-data/bus.ts      # Client-side Pub/Sub toast/audio UI event bus
 ```
 
 ---
 
-## 2. Order Execution & Tick Marking (`orders.ts`)
+## 2. Spot v1 `PaperBroker` & `FillCore` Execution
 
-The local demo engine executes client-side via `src/services/demo/engine.ts`:
+All paper trades execute server-side in FastAPI (`/api/paper/orders`, `/api/paper/positions/{id}/close`, `/api/paper/positions/close-all`, `/api/paper/positions/{id}`), delegating strictly to Phase 2's pure `FillCore` (`apply_execution_event(state, event, instrument)`):
 
-1. **Order Placement (`placeOrder`)**:
-   - Uses `input.price ?? input.stopPrice ?? getLastPrice(input.symbol)`.
-   - Records a filled `Order` (`OrderPlaced` + `OrderFilled` events), opens a `Position`, and recomputes account equity.
-2. **Modify & Cancel (`modifyOrder` / `cancelOrder`)**:
-   - Updates `price`, `stopPrice`, `quantity`, `takeProfit`, or `stopLoss` on stored orders and publishes `OrderUpdated`.
-   - Removes an order by ID and publishes `OrderCanceled`. Returns `{ success: false }` and emits nothing when the ID is unknown.
-3. **Tick Marking (`mark`)**:
-   - Updates `lastPrice` for the symbol, evaluates `takeProfit` / `stopLoss` thresholds (`checkStops`) to auto-close hit positions, updates remaining positions' `unrealizedPnl`, and emits `PositionUpdated` + `EquityUpdated`.
-
----
-
-## 3. Position Lifecycle & Margin Accounting (`positions.ts` & `accounting.ts`)
-
-### A. Position State
-Each open position tracks:
-- `id`: Unique identifier.
-- `symbolName`: Trading pair (e.g., `"BTCUSD"`).
-- `side`: `"LONG"` or `"SHORT"`.
-- `quantity`: Position size.
-- `entryPrice` / `currentPrice`: Execution and marked prices.
-- `contractSize`: Instrument contract multiplier (defaults to `1`).
-- `margin`: Initial margin (`notional(symbol, qty, price) / DEFAULT_LEVERAGE`, scaled proportionally when partially closed).
-- `takeProfit` & `stopLoss`: Optional bracket prices.
-- `unrealizedPnl`: Current mark-to-market return.
-
-### B. Accounting Formulas (`accounting.ts`)
-- **Initial Margin**:
-  $$\text{Initial Margin} = \frac{\text{Price} \times \text{Quantity} \times \text{Contract Size}}{\text{DEFAULT\_LEVERAGE (100)}}$$
-- **Unrealized PnL**:
-  $$\text{Long PnL} = (\text{Mark Price} - \text{Entry Price}) \times \text{Quantity} \times \text{Contract Size}$$
-  $$\text{Short PnL} = (\text{Entry Price} - \text{Mark Price}) \times \text{Quantity} \times \text{Contract Size}$$
-- **Equity & Free Margin**:
-  $$\text{Equity} = \text{Balance} + \sum \text{Unrealized PnL}, \quad \text{Free Margin} = \text{Equity} - \sum \text{Position Margin}$$
+1. **Order Placement (`POST /api/paper/orders`)**:
+   - Spot v1 accepts `MARKET` orders only (`BUY` to open/add to a Spot long position; `SELL` to partially/fully close an existing long position). Shorting and unbacked `LIMIT`/`STOP` order types are rejected by both UI and `FillCore`.
+   - Live price resolves from `/ws/market` active quote (`ask` for `BUY`, `bid` for `SELL`), active candle close, or latest 1m Parquet bar.
+   - `PaperBroker` persists `OrderRow`, `FillRow`, updated `AccountRow.cash`, `LedgerEntryRow` movements (`fill_buy`/`fill_sell` + `fee`), and creates/updates/deletes `PositionRow` in Postgres, then broadcasts `OrderFilled`, `PositionOpened`/`PositionUpdated`/`PositionClosed`, and `EquityUpdated` on `/ws/market`.
+2. **Partial Close & Brackets (`close_position`, `modify_position`, `evaluate_tick_brackets`)**:
+   - `POST /api/paper/positions/{id}/close` supports partial closes (defaulting to full `pos.qty`), preserving `avg_entry` and `SL`/`TP` brackets on remaining shares.
+   - `PATCH /api/paper/positions/{id}` updates open `sl_price`/`tp_price`.
+   - Live bid ticks from `MarketWsHub` invoke `evaluate_tick_brackets`, triggering `FillCore` with `source="sl_hit"` or `"tp_hit"` on Postgres positions.
 
 ---
 
-## 4. Order Entry & Risk Analysis (`src/pages/trading/order-panel/`)
+## 3. Spot v1 Position & Risk Accounting
 
-1. **Lot Controls (`OrderQuantityInput.tsx`)**:
-   - Provides `-`/`+` `0.01` steppers (safe against empty/non-numeric inputs) and fixed lot presets (`0.01`, `0.05`, `0.1`, `0.5`, `1.0`).
-2. **Risk Analysis (`OrderRiskAnalysis.tsx`)**:
-   - Displays required margin estimate and flat commission (`symbolInfo.commission * qty`).
-
----
-
-## 5. Trading Dialogs & Position Management (`src/components/trading-dialogs/`)
-
-- **Order Confirmation (`OrderConfirmDialog.tsx`)**: Shown before submission unless One-Click Market mode is active (`!(oneClick && orderType === "MARKET")`).
-- **Order Modification (`OrderModifyDialog.tsx`)**: Updates limit `price` (or `stopPrice` on `"STOP"` orders), quantity, and TP/SL brackets (validating positive numeric values) while keyed on `order?.id` so incoming ticks don't reset edits.
-- **Position Modification (`PositionModifyDialog.tsx`)**:
-  - `ModifyTpSlTab`: Updates or clears TP/SL prices with breakeven shortcut, preserving edits across live price ticks (`[position?.id]`).
-  - `PartialCloseTab`: 25%, 50%, 75%, and 100% partial-close quick buttons with live PnL preview.
-- **Trade Journal (`journal/TradeJournalPanel.tsx`)**: Attaches notes, ratings, and lessons to closed trades.
+- **Spot Long Notional (1x)**: $\text{Notional} = \text{Price} \times \text{Quantity}$ (no synthetic 100x FX leverage).
+- **Estimated Taker Fee**: $\text{Fee} = \text{Notional} \times \frac{10}{10000}$ (`taker_fee_bps = 10` per Binance Spot spec, plus `1 bps` adverse slippage).
+- **Unrealized PnL (Spot Long)**: $(\text{Mark Price} - \text{Entry Price}) \times \text{Quantity}$.
+- **Equity & Available Cash**: $\text{Equity} = \text{Cash} + \sum (\text{Qty} \times \text{Mark Price})$, displayed against Spot available USDT cash.
 
 ---
 
-## 6. Event Bus Integration (`src/services/demo/bus.ts`)
+## 4. Order Entry, Trading Dialogs & Backtester UI
 
-Decoupled topic publication consumed by `MarketDataBridge` (`orders`, `positions`, `account`):
-- `OrderPlaced`, `OrderFilled`, `OrderUpdated`, `OrderCanceled`
-- `PositionOpened`, `PositionUpdated`, `PositionClosed`
-- `EquityUpdated`, `AccountFailed`, `AccountPassed`, `AccountFrozen`
+1. **Spot v1 Order Entry (`src/pages/trading/order-panel/`)**:
+   - `OrderSideSelector.tsx`: `BUY` / `SELL` Spot toggle paired with a single `MARKET` button (`Order Type (Spot 1× Long-Only)`).
+   - `OrderRiskAnalysis.tsx`: Displays `Spot Notional (1×)` and `Est. Taker Fee` (10 bps) alongside SL/TP projection.
+2. **Trading Dialogs (`src/components/trading-dialogs/`)**:
+   - `PositionModifyDialog.tsx` (`ModifyTpSlTab`, `PartialCloseTab`) and `OrderConfirmDialog.tsx` operate directly against `/api/paper/*` through `backendClient.ts` using Spot `1×` notional/fee math.
+3. **Backtester UI (`src/pages/trading/backtester/`, Bottom Panel -> `Backtester` tab)**:
+   - Fetches vetted scripts from `GET /api/scripts` (`sma_crossover` seeded by default), renders Fast/Slow & date/timeframe controls, submits runs via `POST /api/backtests` (with `POST /api/backtests/{id}/cancel`), polls `GET /api/backtests/{id}`, and renders metrics + equity/drawdown SVGs + fills table from `GET /api/backtests/{id}/artifacts`.
+   - Clicking `Markers On` / `Markers Off` toggles B/S fill markers on the candle chart via `src/pages/trading/chart/useBacktestMarkers.ts` without modifying `priceScale("right").autoScale`, `timeScale.rightOffset`, visible logical range, or chart `colors`.
 
 ---
 
-## 7. Python `FillCore`, Backtest Engine & Causal `quant_sdk` (Phase 2)
+## 5. Python `FillCore`, Backtest Engine & Causal `quant_sdk`
 
-Added in Architecture Upgrade **Phase 2** (`backend/src/quant_engine/execution/`, `backend/src/quant_engine/backtest/`, `backend/src/quant_sdk/`; frontend continues using `demoApi` until Phase 3/4):
+(`backend/src/quant_engine/execution/`, `backend/src/quant_engine/backtest/`, `backend/src/quant_sdk/`):
 - **Pure Event-Driven `FillCore` (`execution/fill_core.py`, `execution/filters.py`)**: `apply_execution_event(state, event, instrument) -> FillOutcome` (`spot_long_only` v1) using `Decimal` exclusively (`ROUND_DOWN` `qty` to `step_size`, adverse tick rounding to `tick_size`, `MIN_NOTIONAL` guard, `taker_fee_bps=10`, `slippage_bps=1` charged in quote `USDT`). Partial closes preserve `avg_entry` and remaining `SL`/`TP`.
 - **Backtest Adapter (`backtest/engine.py`)**: Strategies evaluate on closed bar `t` and execute at `t+1` open (`bar_open`), followed by open-gap and intra-bar path-walk (`O→L→H→C` rising / `O→H→L→C` falling) with **SL-first** resolution on same-bar `SL+TP` ambiguity.
 - **Metrics (`metrics.py`)**: $\sqrt{365}$ annualized Sharpe on daily UTC returns (`risk_free=0`), max drawdown, win rate, and profit factor.

@@ -6,9 +6,8 @@ import {
   createSymbolDefinition,
   saveKnownPrice,
   type BinanceSearchResult,
-} from "../../services/demo/binance.ts";
-import { updateFeedPrice } from "../../services/demo/feed.ts";
-import { addDynamicSymbol } from "../../services/demo/instruments.ts";
+} from "../../services/market-data/binance.ts";
+import { api } from "../../services/api.ts";
 import { queryKeys } from "../../services/queries.ts";
 import { useTradingStore } from "../../services/store.tsx";
 import type { Symbol as TradingSymbol } from "../../services/schemas.ts";
@@ -83,14 +82,20 @@ export function useSymbolSearchResults({
   // Handle selection
   const handleSelect = useCallback(
     (item: BinanceSearchResult) => {
-      // 1. Ensure symbol is registered in instruments
+      // 1. Register symbol in backend instrument registry
       const def = createSymbolDefinition(item.symbol, item.displayName, item.tickSize, item.market ?? "spot");
-      addDynamicSymbol(def);
+      void api
+        .registerInstrument({
+          symbol: item.symbol,
+          displayName: item.displayName,
+          tickSize: item.tickSize,
+          market: item.market ?? "spot",
+        })
+        .catch(() => {});
 
-      // 2. Immediately seed live price into price cache and feed so watchlist and chart have it instantly
+      // 2. Seed known price cache for watchlist display
       if (item.price > 0) {
         saveKnownPrice(item.symbol, item.price);
-        updateFeedPrice(item.symbol, item.price, item.tickSize);
       }
 
       // 3. Synchronously update React Query's symbols cache so all components immediately see the new symbol

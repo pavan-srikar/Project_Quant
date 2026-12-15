@@ -1,16 +1,11 @@
 /**
- * API facade defaulting to the Phase 3+ FastAPI backend (`api`), with explicit
- * `VITE_BACKEND_MODE=demo` opt-in for legacy offline smoke until Phase 4 retires demo.
+ * API facade routed strictly to the FastAPI backend (`backendApi`).
+ * There is no offline demo engine or fake fallback.
  */
 import { backendApi } from "./api/backendClient.ts";
-import { demoApi } from "./demo/api.ts";
 
-export type BackendMode = "demo" | "api";
-
-export const BACKEND_MODE: BackendMode =
-  import.meta.env.VITE_BACKEND_MODE === "demo" ? "demo" : "api";
-
-export const API_BASE = BACKEND_MODE === "api" ? "/api" : "";
+export const BACKEND_MODE = "api" as const;
+export const API_BASE = "/api";
 
 export class ApiError extends Error {
   status: number;
@@ -21,14 +16,12 @@ export class ApiError extends Error {
   }
 }
 
-// react-query rejects `undefined` query results, so resolve to null instead.
+// react-query rejects `undefined` query results, so resolve benign read stubs to null.
 const benign = () => Promise.resolve(null);
 
-const activeTarget: Record<string, unknown> = BACKEND_MODE === "api" ? backendApi : demoApi;
-
-export const api = new Proxy(activeTarget, {
+export const api = new Proxy(backendApi as Record<string, unknown>, {
   get(target, prop: string) {
     if (prop in target) return target[prop];
     return benign;
   },
-}) as typeof demoApi & Record<string, any>;
+}) as typeof backendApi & Record<string, any>;

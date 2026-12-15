@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "../../../services/toast.ts";
 import { useTradingStore } from "../../../services/store.tsx";
-import { getKnownChange24h } from "../../../services/demo/binance.ts";
+import { getKnownChange24h } from "../../../services/market-data/binance.ts";
 import type { WatchlistPanelProps, ActiveTab } from "./types";
 import { RibbonFlagIcon } from "./RibbonFlagIcon";
 import { useTickerChanges } from "./useTickerChanges";

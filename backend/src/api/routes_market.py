@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -211,6 +212,53 @@ def post_market_data_candles(
         start_ms=body.from_ms,
         end_ms=effective_end_ms,
     )
+
+
+class RegisterInstrumentBody(BaseModel):
+    symbol: str = Field(..., min_length=1, max_length=32)
+    displayName: str | None = None
+    tickSize: float = 0.01
+    market: str = "spot"
+
+
+@router.post("/instruments/register")
+def register_instrument(body: RegisterInstrumentBody, request: Request) -> dict[str, Any]:
+    display_sym = body.symbol.strip().upper()
+    venue = "binance_spot" if body.market == "spot" else "binance_futures"
+    venue_sym = (
+        f"{display_sym}T"
+        if display_sym.endswith("USD") and not display_sym.endswith("USDT")
+        else display_sym
+    )
+    inst_id = f"{venue}:{venue_sym}"
+    factory = _session_factory(request)
+    with factory() as session:
+        existing = session.get(Instrument, inst_id)
+        if existing is None:
+            base = venue_sym[:-4] if venue_sym.endswith("USDT") else venue_sym
+            existing = Instrument(
+                id=inst_id,
+                display_symbol=display_sym,
+                venue=venue,
+                venue_symbol=venue_sym,
+                asset_class="crypto",
+                base_asset=base,
+                quote_asset="USDT",
+                tick_size=Decimal(str(body.tickSize)),
+                step_size=Decimal("0.0001"),
+                min_notional=Decimal("10.0"),
+                taker_fee_bps=Decimal("10"),
+                is_active=True,
+                is_custom=True,
+                extra_json={
+                    "displayName": body.displayName or display_sym,
+                    "market": body.market,
+                },
+            )
+            session.add(existing)
+            session.commit()
+            session.refresh(existing)
+        return _instrument_to_dict(existing)
 
 
 @router.get("/market-data/ticks/{symbol}")

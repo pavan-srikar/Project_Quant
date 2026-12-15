@@ -6,6 +6,7 @@ import type {
   UpdateJournalEntryInput,
 } from "../../../services/api/journal.ts";
 import type { Account, Order, Position } from "../../../services/schemas.ts";
+import type { ChartBacktestOverlay } from "../backtester/types.ts";
 
 export type TradingActionError = {
   error?: { message?: string };
@@ -20,6 +21,7 @@ export type BottomPanelTab =
   | "positions"
   | "orders"
   | "history"
+  | "backtest"
   | "journal"
   | "ai-trader"
   | "indicators";
@@ -52,4 +54,7 @@ export interface BottomPanelProps {
   // Collapsible support
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  // Backtester support
+  selectedSymbol?: string;
+  onBacktestOverlayChange?: (overlay: ChartBacktestOverlay | null) => void;
 }

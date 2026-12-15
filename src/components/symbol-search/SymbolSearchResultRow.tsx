@@ -1,7 +1,7 @@
 import React from "react";
 import { TrendingUp, TrendingDown, Plus, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { BinanceSearchResult } from "../../services/demo/binance.ts";
+import type { BinanceSearchResult } from "../../services/market-data/binance.ts";
 
 export interface SymbolSearchResultRowProps {
   item: BinanceSearchResult;

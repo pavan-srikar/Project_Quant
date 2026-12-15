@@ -1,6 +1,6 @@
-# Market Data & Query Layer (`src/services/queries/` & `src/services/demo/binance/`)
+# Market Data & Query Layer (`src/services/queries/` & `src/services/market-data/`)
 
-This document details the market data pipeline, caching mechanisms, WebSocket bridge, and data normalization implemented in Project Quant.
+This document details the market data pipeline, caching mechanisms, WebSocket bridge, and data normalization implemented in Project Quant. Zero offline fake charts or simulated JSON fallbacks exist (removed permanently in Phase 4).
 
 ---
 
@@ -11,8 +11,14 @@ src/services/
 ├── market-data/                # Unified Market Data Subsystem (<280 lines each)
 │   ├── index.ts                # Central barrel export
 │   ├── types.ts                # Market data mode, query, and metadata interfaces
-│   ├── binanceClient.ts        # Binance REST client: spot v3 + USDⓈ-M futures routing, mirror racing, JSON fallback
-│   └── candleRepository.ts     # Single Source of Truth for candles with contiguity checks
+│   ├── binanceClient.ts        # Binance REST client: spot v3 + USDⓈ-M futures routing, mirror racing (errors explicitly on failure; zero fake fallback)
+│   ├── candleRepository.ts     # Single Source of Truth for candles with contiguity checks
+│   ├── binance.ts              # Barrel re-export for binance/* helpers
+│   ├── bus.ts                  # Client UI toast/audio pub-sub bus
+│   └── binance/                # Binance REST facade & ticker storage
+│       ├── tickers.ts          # Fetches 24h ticker price change and volumes (spot + futures)
+│       ├── priceStorage.ts     # LocalStorage cache for last known prices & 24h changes
+│       └── symbolMapping.ts    # Market inference (spot/futures), pair aliases, search-result mapping
 ├── queries/                    # TanStack React Query hooks (<240 lines each)
 │   ├── keys.ts                 # Deterministic query key factories
 │   ├── market.ts               # useSymbols, useEconomicCalendar, useCandles, prefetchCandles
@@ -25,10 +31,6 @@ src/services/
 │   ├── competitions.ts         # Trading competition queries & mutations
 │   ├── supportAndFirm.ts       # Support tickets & useFeatureFlags hooks
 │   └── botAndNotifications.ts  # Bot activity logs, status & alert notifications
-├── demo/binance/               # Binance REST facade & ticker storage
-│   ├── tickers.ts              # Fetches 24h ticker price change and volumes (spot + futures)
-│   ├── priceStorage.ts         # LocalStorage cache for last known prices & 24h changes
-│   └── symbolMapping.ts        # Market inference (spot/futures), pair aliases, search-result mapping
 └── stores/                     # Zustand stores & tick buffers
     ├── useAuthStore.ts         # Auth session, JWT refresh scheduling & logout cleanup
     ├── useTradingStore.ts      # High-frequency ticks, candle updates, replay & account state
@@ -51,10 +53,7 @@ components/market-data-bridge/  # Headless WebSocket -> Store / Query cache brid
 
 ```
 Binance Cluster Endpoints (api.binance.com, api1, api2, api3) ──► Promise.any Race (2.5s timeout)
-            │ (on failure / offline)
-            ▼
-Bundled JSON Fallback (../demo/data/*.json via binanceClient.ts)
-            │
+            │ (no offline JSON fallback — explicit error on failure)
             ▼
 candleRepository.ts ──► priceStorage.ts (spot prices/24h cache) & seriesMap
             │
@@ -63,7 +62,7 @@ useCandles (React Query) ──► Chart Data Pipeline
 ```
 
 ### Binance Multi-Cluster Mirror Racing
-To guarantee sub-second (<500ms) chart loading when switching or opening new coins, `binanceClient.ts` races requests across official Binance endpoints (`api.binance.com`, `api1.binance.com`, `api2.binance.com`, `api3.binance.com`) using `Promise.any` paired with `AbortController` signals (2.5s timeout), falling back to bundled demo JSON data when offline.
+To guarantee sub-second (<500ms) chart loading when switching or opening new coins, `binanceClient.ts` races requests across official Binance endpoints (`api.binance.com`, `api1.binance.com`, `api2.binance.com`, `api3.binance.com`) using `Promise.any` paired with `AbortController` signals (2.5s timeout). Offline/unavailable hosts surface errors cleanly without fake simulated fallback data.
 
 ### Spot vs USDⓈ-M Futures Routing
 - **Market inference**: `inferMarket(symbol)` treats a USDT-suffixed app symbol as `futures`; everything else is `spot`. Futures symbols keep the raw pair name (`AGTUSDT`), spot symbols keep the USD alias (`BTCUSD`).
@@ -121,7 +120,7 @@ The `CandleRepository` is the terminal's Single Source of Truth for candlestick 
 3. **Monotonic Timestamps**: Any candle array loaded into memory is validated for strict monotonic order (`t[i] > t[i-1]`). Duplicate timestamps are merged or discarded.
 4. **Targeted Historical Windows (`loadHistoricalWindow`)**: Fetches a centered window dynamically sized around the requested anchor timestamp.
 5. **Bidirectional Range Fetching (`fetchOlder` & `fetchNewer`)**: Supports scrolling backward (`fetchOlder`) and forward (`fetchNewer`), with `loadLive` enforcing `nowSec - lastTime <= intervalSec * 3` before serving cached intraday live series.
-6. **No Import-Time Network I/O**: The watchlist prefetch in `src/services/demo/candles.ts` runs only when `import.meta.env.MODE !== "test"`. Unit tests must stay offline and deterministic; a prefetch at module load would fire real Binance requests on import.
+6. **No Import-Time Network I/O**: Tests (`import.meta.env.MODE === "test"`) mock transport at the module boundary and never fire background prefetches at import time.
 7. **Market-Safe Symbol Keys**: Repository keys are `${symbol}_${timeframe}`; futures symbols (`AGTUSDT`) and spot aliases (`BTCUSD`) never collide. Any new data path must derive spot/futures from the app symbol, not from `symbolToBinancePair()`.
 
 ---
@@ -167,4 +166,4 @@ Added in Architecture Upgrade **Phase 3**:
 - **Postgres 16 & Alembic (`database/`, `backend/src/quant_engine/db/`)**: `database/docker-compose.yml` runs `postgres:16-alpine` on `127.0.0.1:5433` (configurable via `POSTGRES_PORT` / `QUANT_DATABASE_URL`); Alembic `0001_phase3_core_schema` creates `instruments`, `data_manifest`, `universe_snapshots`, `accounts`, `broker_credentials`, `orders`, `fills`, `positions`, `ledger_entries`, `watchlists`, `workspace_state`, `chart_drawings`, `chart_templates`, `python_scripts`, and `backtest_runs`.
 - **FastAPI Gateway (`backend/src/api/`)**: Binds strictly to `127.0.0.1:8000` (CORS default `http://localhost:5173`), serving `/api/health`, `/api/instruments`, `/api/market/candles`, `/api/market/search`, `/api/backtests` (`POST`, `GET`, `POST /cancel`), `/api/persistence/{state,migrate,drawings,chart-templates}`, and `/ws/market` (single upstream Binance WS + active bar state + slow-consumer coalescing).
 - **Fenced Worker Supervisor (`backend/src/worker/`)**: Claims `backtest_runs` atomically via `FOR UPDATE SKIP LOCKED` with a UUID `lease_token`, runs strategies in sanitized child subprocesses without DB/broker secrets, renews heartbeats conditionally on `lease_token`, and kills child processes on `cancel_requested` or `run_timeout`.
-- **Frontend API Mode (`src/services/api.ts`, `ws.ts`, `api/backendClient.ts`, `api/migrateLocalState.ts`, `api/apiWsClient.ts`)**: Defaults to `api` mode (`VITE_BACKEND_MODE=demo` opt-in only for legacy offline smoke until Phase 4 retires `src/services/demo/{engine,feed,data/*.json}`), routing `api` and `wsClient` to FastAPI, mapping `/api/instruments` into `SymbolSchema` (`stepSize`, `minNotional`, `venue`, `instrumentId`) while preserving `BTCUSD` display names, idempotently migrating the 6 DB-bound `localStorage` keys (`oc_user_watchlists`, `oc_active_watchlist_id`, `oc_flagged_symbols`, `oc_custom_symbols`, `oc_drawings_*`, `oc_chart_templates`) leaving Pine scripts/journal/device prefs local, and rejecting Phase 3 trading mutations (`placeOrder`, etc.) with no demo trading fallback.
+- **Frontend API Mode (`src/services/api.ts`, `ws.ts`, `api/backendClient.ts`, `api/backtestClient.ts`, `api/migrateLocalState.ts`, `api/apiWsClient.ts`)**: Phase 4 removes all offline demo/fake data permanently (`api.ts` and `ws.ts` route strictly to FastAPI/Postgres `PaperBroker`). Maps `/api/instruments` into `SymbolSchema` (`stepSize`, `minNotional`, `venue`, `instrumentId`) while preserving `BTCUSD` display names, idempotently migrates the 6 DB-bound `localStorage` keys (`oc_user_watchlists`, `oc_active_watchlist_id`, `oc_flagged_symbols`, `oc_custom_symbols`, `oc_drawings_*`, `oc_chart_templates`) leaving Pine scripts/journal/device prefs local, executes Spot v1 `MARKET` orders through `/api/paper/*`, and submits/polls/cancels vetted Python backtests via `/api/scripts` and `/api/backtests`.

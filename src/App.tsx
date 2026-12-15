@@ -5,9 +5,7 @@ import { useAuthStore, useTradingStore } from "./services/store.tsx";
 /**
  * Project_Quant entry point.
  *
- * No auth / routing: the app boots straight into the trading terminal backed by
- * the in-browser demo session (real bundled OHLC + paper-trading engine). A
- * demo "login" seeds the local user/account and starts the market-data feed.
+ * Single-user local terminal backed by FastAPI + Postgres + PaperBroker (`FillCore`).
  */
 export function App() {
   const [ready, setReady] = useState(false);
@@ -19,8 +17,6 @@ export function App() {
     let cancelled = false;
     async function boot() {
       await demoLogin();
-      // Project_Quant paper trades genuinely execute against the in-browser engine,
-      // so this is a real (non-demo) session — clears the "trading disabled" gate.
       localStorage.setItem("is_demo", "false");
       useAuthStore.setState({ isDemo: false });
       await Promise.all([loadSymbols(), loadAccounts()]);

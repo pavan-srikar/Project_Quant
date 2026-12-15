@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -15,7 +16,10 @@ from api.config import AppConfig
 from api.market_hub import MarketWsHub
 from api.routes_backtests import router as backtests_router
 from api.routes_market import router as market_router
+from api.routes_paper import router as paper_router
 from api.routes_persistence import router as persistence_router
+from brokers.paper import PaperBroker
+from brokers.paper_brackets import evaluate_tick_brackets
 from quant_engine.db import (
     create_db_engine,
     create_session_factory,
@@ -32,6 +36,26 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     engine = create_db_engine(cfg.database_url)
     session_factory = create_session_factory(engine)
     ws_hub = MarketWsHub()
+    paper_broker = PaperBroker()
+
+    def _on_live_tick(display_symbol: str, bid: float, _ask: float, occurred_ms: int) -> None:
+        venue_sym = (
+            f"{display_symbol}T"
+            if display_symbol.endswith("USD") and not display_symbol.endswith("USDT")
+            else display_symbol
+        )
+        with session_scope(session_factory) as session:
+            events = evaluate_tick_brackets(
+                session,
+                paper_broker,
+                venue_sym,
+                bid,
+                ts=datetime.fromtimestamp(occurred_ms / 1000.0, tz=UTC),
+            )
+        for ev in events:
+            ws_hub.publish_channel_event(str(ev.get("channel", "account")), ev)
+
+    ws_hub.set_tick_listener(_on_live_tick)
 
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI) -> AsyncGenerator[None, None]:
@@ -70,6 +94,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app_instance.include_router(market_router)
     app_instance.include_router(backtests_router)
     app_instance.include_router(persistence_router)
+    app_instance.include_router(paper_router)
 
     @app_instance.websocket("/ws/market")
     async def ws_market(websocket: WebSocket) -> None:

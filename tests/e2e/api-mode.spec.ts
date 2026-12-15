@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("boots in VITE_BACKEND_MODE=api against FastAPI + Postgres without errors", async ({
+test("full-stack Spot market order, partial close, reload persistence & Backtester UI", async ({
   page,
 }) => {
   const pageErrors: string[] = [];
@@ -11,26 +11,55 @@ test("boots in VITE_BACKEND_MODE=api against FastAPI + Postgres without errors",
     if (msg.type() === "error") consoleErrors.push(msg.text());
   });
 
-  // Verify FastAPI proxy serves /api/health and /api/instruments directly
-  const healthRes = await page.request.get("/api/health");
-  expect(healthRes.ok()).toBe(true);
-  expect(await healthRes.json()).toEqual({ status: "ok", database: "ok" });
-
-  const instRes = await page.request.get("/api/instruments");
-  expect(instRes.ok()).toBe(true);
-  const instruments = (await instRes.json()) as Array<{ display_symbol: string; id: string }>;
-  expect(instruments.some((i) => i.id === "binance_spot:BTCUSDT")).toBe(true);
+  // Ensure clean starting paper positions before E2E
+  await page.request.post("/api/paper/positions/close-all");
 
   await page.goto("/");
   await expect(page.getByText(/Loading Project_Quant/)).toBeHidden({ timeout: 30_000 });
   await expect(page.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("button", { hasText: "BTCUSD" }).first()).toBeVisible();
 
-  // Verify timeframe switch updates & persists cleanly in API mode
-  await page.getByRole("button", { name: "1h", exact: true }).click();
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("trading_timeframe")))
-    .toBe("1h");
+  // 1. Place Spot MARKET BUY order through PaperBroker API & verify Positions tab updates
+  const buyRes = await page.request.post("/api/paper/orders", {
+    data: {
+      accountId: "00000000-0000-0000-0000-000000000001",
+      symbol: "BTCUSD",
+      side: "BUY",
+      type: "MARKET",
+      quantity: 0.05,
+    },
+  });
+  expect(buyRes.ok()).toBe(true);
+
+  await page.getByRole("button", { name: /^Positions/ }).first().click();
+  await expect(page.getByText("BTCUSD").first()).toBeVisible();
+
+  // 2. Partial close 0.02 and reload page -> Postgres persists remaining 0.03
+  const posList = (await (await page.request.get("/api/paper/positions")).json()) as Array<{
+    id: string;
+    quantity: number;
+  }>;
+  expect(posList).toHaveLength(1);
+  const partialRes = await page.request.post(`/api/paper/positions/${posList[0]!.id}/close`, {
+    data: { quantity: 0.02 },
+  });
+  expect(partialRes.ok()).toBe(true);
+
+  await page.reload();
+  await expect(page.getByText(/Loading Project_Quant/)).toBeHidden({ timeout: 30_000 });
+  await page.getByRole("button", { name: /^Positions/ }).first().click();
+  await expect(page.getByText("0.03")).toBeVisible();
+
+  // Cleanup open E2E test position
+  await page.request.post("/api/paper/positions/close-all");
+
+  // 3. Backtester UI: run SMA Crossover over downloaded 2025-01..2025-03 BTCUSDT data & plot markers
+  await page.getByRole("button", { name: "Backtester", exact: true }).first().click();
+  await expect(page.getByTestId("backtester-panel")).toBeVisible();
+  await page.getByRole("button", { name: /Run Backtest/ }).click();
+  await expect(page.getByText(/status: succeeded/i)).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText("Sharpe (√365)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Markers On" })).toBeVisible();
 
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);

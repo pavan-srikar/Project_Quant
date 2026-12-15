@@ -1,5 +1,5 @@
-import type { BinanceSearchResult } from "../../services/demo/binance.ts";
-import { inferMarket } from "../../services/demo/binance/symbolMapping.ts";
+import type { BinanceSearchResult } from "../../services/market-data/binance.ts";
+import { inferMarket } from "../../services/market-data/binance/symbolMapping.ts";
 import type { Symbol as TradingSymbol } from "../../services/schemas.ts";
 
 /** Local loaded crypto symbols first, then all fetched Binance tickers, deduped by symbol. */

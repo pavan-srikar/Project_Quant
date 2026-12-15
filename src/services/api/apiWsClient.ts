@@ -1,4 +1,4 @@
-import type { ChannelHandler } from "../demo/bus.ts";
+import type { ChannelHandler } from "../market-data/bus.ts";
 import type { ConnectionState } from "../ws.ts";
 
 export class ApiWsClient {
@@ -24,7 +24,7 @@ export class ApiWsClient {
     }
   }
 
-  connect(): void {
+  connect(_token?: string): void {
     if (this.socket && this.socket.readyState === WebSocket.OPEN) return;
     this.manualDisconnect = false;
     this.setState("connecting");

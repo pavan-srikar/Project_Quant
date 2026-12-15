@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -42,6 +44,13 @@ class MarketWsHub:
         self._upstream_symbols = upstream_symbols or ["btcusdt", "ethusdt", "solusdt"]
         self._upstream_task: asyncio.Task[None] | None = None
         self._stop_event = asyncio.Event()
+        self._tick_listener: Callable[[str, float, float, int], None] | None = None
+
+    def set_tick_listener(self, cb: Callable[[str, float, float, int], None] | None) -> None:
+        self._tick_listener = cb
+
+    def all_ticks(self) -> dict[str, dict[str, Any]]:
+        return dict(self._ticks)
 
     def latest_tick(self, symbol: str) -> dict[str, Any] | None:
         return self._ticks.get(symbol.upper())
@@ -57,6 +66,14 @@ class MarketWsHub:
     def unregister(self, ws: WebSocket) -> None:
         self._clients.pop(ws, None)
 
+    def publish_channel_event(self, channel: str, payload: dict[str, Any]) -> None:
+        """Broadcast an order/position/account lifecycle event without overwriting prior events."""
+        msg = dict(payload)
+        msg.setdefault("channel", channel)
+        key = f"{channel}:{uuid.uuid4().hex}"
+        for slot in self._clients.values():
+            slot.push(key, msg)
+
     def publish_tick(self, display_symbol: str, bid: float, ask: float, occurred_ms: int) -> None:
         payload = {
             "channel": "market-data",
@@ -70,6 +87,8 @@ class MarketWsHub:
         key = f"tick:{display_symbol.upper()}"
         for slot in self._clients.values():
             slot.push(key, payload)
+        if self._tick_listener is not None:
+            self._tick_listener(display_symbol, bid, ask, occurred_ms)
 
     def publish_kline(
         self,

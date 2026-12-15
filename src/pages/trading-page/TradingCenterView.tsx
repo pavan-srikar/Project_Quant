@@ -9,6 +9,7 @@ import type { useTradingJournal } from "./useTradingJournal.ts";
 import type { useTradingLayoutResize } from "./useTradingLayoutResize.ts";
 import type { useTradingPageData } from "./useTradingPageData.ts";
 import type { MagnetMode, Timeframe } from "../trading/constants.ts";
+import type { ChartBacktestOverlay } from "../trading/backtester/types.ts";
 
 export interface TradingCenterViewProps {
   layout: ReturnType<typeof useTradingLayoutResize>;
@@ -36,6 +37,8 @@ export interface TradingCenterViewProps {
   ticks: Record<string, { bid: number; ask: number; timestamp: number }>;
   magnetMode: MagnetMode;
   stayInDrawingMode: boolean;
+  backtestOverlay?: ChartBacktestOverlay | null;
+  onBacktestOverlayChange?: (overlay: ChartBacktestOverlay | null) => void;
 }
 
 export function TradingCenterView({
@@ -64,6 +67,8 @@ export function TradingCenterView({
   ticks,
   magnetMode,
   stayInDrawingMode,
+  backtestOverlay,
+  onBacktestOverlayChange,
 }: TradingCenterViewProps) {
   return (
     <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
@@ -125,6 +130,8 @@ export function TradingCenterView({
         onCreateJournal={journal.handleCreateJournal}
         onUpdateJournal={journal.handleUpdateJournal}
         onDeleteJournal={journal.handleDeleteJournal}
+        backtestOverlay={backtestOverlay}
+        onBacktestOverlayChange={onBacktestOverlayChange}
       />
 
       {/* ── Vertical Resize Handle (Chart/Bottom vs Right Panel) ── */}

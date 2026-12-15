@@ -48,26 +48,24 @@ export function OrderSideSelector({
         </button>
       </div>
 
-      {/* Order Type */}
+      {/* Order Type (Spot v1 supports MARKET only) */}
       <div>
         <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-semibold">
-          Order Type
+          Order Type (Spot 1× Long-Only)
         </label>
-        <div className="grid grid-cols-3 gap-1.5 mt-1">
-          {(["MARKET", "LIMIT", "STOP"] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => onSelectOrderType(t)}
-              className={cn(
-                "py-1.5 text-xs font-semibold rounded-lg border transition-colors",
-                t === orderType
-                  ? "bg-[#2962ff] text-white border-[#2962ff] shadow-sm"
-                  : "bg-[#1e222d] border-[#2a2e39] text-neutral-400 hover:text-neutral-200 hover:bg-[#2a2e39]",
-              )}
-            >
-              {t}
-            </button>
-          ))}
+        <div className="mt-1">
+          <button
+            type="button"
+            onClick={() => onSelectOrderType("MARKET")}
+            className={cn(
+              "w-full py-1.5 text-xs font-semibold rounded-lg border transition-colors",
+              orderType === "MARKET"
+                ? "bg-[#2962ff] text-white border-[#2962ff] shadow-sm"
+                : "bg-[#1e222d] border-[#2a2e39] text-neutral-400",
+            )}
+          >
+            MARKET
+          </button>
         </div>
       </div>
     </>

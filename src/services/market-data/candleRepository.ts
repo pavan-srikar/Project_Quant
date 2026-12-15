@@ -1,5 +1,5 @@
 import type { Candle } from "../schemas.ts";
-import { saveKnownPrice } from "../demo/binance/priceStorage.ts";
+import { saveKnownPrice } from "./binance/priceStorage.ts";
 import {
   TF_SECONDS,
   fetchBinanceKlinesBatch,

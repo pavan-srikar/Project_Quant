@@ -43,6 +43,7 @@ src/pages/trading/chart/
 ├── useLineCrossAlerts.ts        # Checks candle price crossings against alert lines
 ├── useRealtimeEffects.ts        # Binds live tick subscribers to update series
 ├── useReplayMarkers.ts          # Places execution markers during historical replay
+├── useBacktestMarkers.ts        # Renders backtest B/S fill markers on the candle series without touching zoom/autoScale
 └── useStalenessWatchdog.ts      # Detects frozen feeds and triggers refresh
 ```
 

@@ -18,6 +18,7 @@ import { useChartPluginAttachment } from "./useChartPluginAttachment.ts";
 import { useChartStateRefs } from "./useChartStateRefs.ts";
 import { useFootprintAttachment } from "./useFootprintAttachment.ts";
 import { useHeatmapAttachment } from "./useHeatmapAttachment.ts";
+import { useBacktestMarkers } from "./useBacktestMarkers.ts";
 import { useDrawingManagerRefs } from "./useDrawingManagerRefs.ts";
 import { useDrawingSelectionState } from "./useDrawingSelectionState.ts";
 import { useRealtimeEffects } from "./useRealtimeEffects.ts";
@@ -59,6 +60,7 @@ export function ChartPanel({
   onChartReady,
   onAllCandlesChange,
   hideTimeScale = false,
+  backtestOverlay,
 }: ChartPanelProps) {
   const queryClient = useQueryClient();
   const refs = useChartStateRefs(selectedSymbol, timeframe);
@@ -163,6 +165,8 @@ export function ChartPanel({
     activeIndicators,
     isDark,
   });
+
+  useBacktestMarkers(refs.candleSeriesRef, selectedSymbol, chartEpoch, backtestOverlay);
 
   const makeRtCtx = useCallback(
     (series: ISeriesApi<"Candlestick">): RtCtx => ({

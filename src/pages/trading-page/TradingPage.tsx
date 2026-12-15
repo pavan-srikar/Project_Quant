@@ -19,6 +19,7 @@ import { useTradingJournal } from "./useTradingJournal.ts";
 import { useTradingLayoutResize } from "./useTradingLayoutResize.ts";
 import { useTradingPageData } from "./useTradingPageData.ts";
 import { useTradingShortcuts } from "./useTradingShortcuts.ts";
+import type { ChartBacktestOverlay } from "../trading/backtester/types.ts";
 
 export function TradingPage() {
   const {
@@ -94,6 +95,7 @@ export function TradingPage() {
     "watchlist" | "order" | "dom" | "ai-trader"
   >("watchlist");
   const [showRightPanel, setShowRightPanel] = useState(true);
+  const [backtestOverlay, setBacktestOverlay] = useState<ChartBacktestOverlay | null>(null);
 
   // Data pipeline
   const pageData = useTradingPageData({
@@ -196,6 +198,8 @@ export function TradingPage() {
         ticks={ticks}
         magnetMode={chartPrefs.magnetMode}
         stayInDrawingMode={chartPrefs.stayInDrawingMode}
+        backtestOverlay={backtestOverlay}
+        onBacktestOverlayChange={setBacktestOverlay}
       />
 
       {/* Dialogs */}

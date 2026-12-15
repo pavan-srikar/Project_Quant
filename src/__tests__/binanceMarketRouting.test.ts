@@ -77,9 +77,11 @@ describe("Binance klines market routing", () => {
     vi.resetModules();
 
     const { fetchSinglePrice, getBinanceTickers } = await import(
-      "../services/demo/binance/tickers.ts"
+      "../services/market-data/binance/tickers.ts"
     );
-    const { getKnownChange24h } = await import("../services/demo/binance/priceStorage.ts");
+    const { getKnownChange24h } = await import(
+      "../services/market-data/binance/priceStorage.ts"
+    );
     const tickers = await getBinanceTickers();
 
     expect(tickers.find((t) => t.symbol === "BTCUSD")?.market).toBe("spot");

@@ -119,9 +119,9 @@ export function useTradingActions({
     [activeAccountId, queryClient, isFeedConnected],
   );
 
-  // Chart context-menu quick orders (Buy/Sell limit/stop at the clicked price).
+  // Chart context-menu quick orders (Spot v1 Market or legacy Limit/Stop).
   const handleQuickOrder = useCallback(
-    (side: "BUY" | "SELL", type: "LIMIT" | "STOP", price: number) => {
+    (side: "BUY" | "SELL", type: "MARKET" | "LIMIT" | "STOP", price: number) => {
       if (!activeAccountId) {
         toast.warning("No Account", "Select an account before placing orders");
         return;
@@ -132,14 +132,14 @@ export function useTradingActions({
         side,
         type,
         quantity: 1,
-        ...(type === "LIMIT" ? { price } : { stopPrice: price }),
+        ...(type === "STOP" ? { stopPrice: price } : { price }),
       };
       setConfirmOrder({
         symbol: selectedSymbol,
         side,
         type,
         quantity: 1,
-        price: type === "LIMIT" ? price : undefined,
+        price: type === "STOP" ? undefined : price,
         stopPrice: type === "STOP" ? price : undefined,
         _submit: () => api.placeOrder(input),
       });

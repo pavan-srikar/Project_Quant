@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,7 +24,7 @@ from quant_engine.data import (
 )
 from quant_engine.db.models import BacktestRunRow, PythonScriptRow, UniverseSnapshotRow
 
-router = APIRouter(prefix="/api/backtests", tags=["backtests"])
+router = APIRouter(prefix="/api", tags=["backtests"])
 
 
 class CreateBacktestRequest(BaseModel):
@@ -78,7 +79,43 @@ def _run_to_dict(row: BacktestRunRow) -> dict[str, Any]:
     }
 
 
-@router.post("", status_code=status.HTTP_202_ACCEPTED)
+@router.get("/scripts")
+def list_scripts(request: Request) -> list[dict[str, Any]]:
+    factory = _session_factory(request)
+    with factory() as session:
+        rows = (
+            session.execute(select(PythonScriptRow).order_by(PythonScriptRow.name.asc()))
+            .scalars()
+            .all()
+        )
+        return [
+            {
+                "id": s.id,
+                "name": s.name,
+                "description": s.description,
+                "mode": s.mode,
+                "is_builtin": s.is_builtin,
+                "source_hash": s.source_hash,
+            }
+            for s in rows
+        ]
+
+
+@router.get("/backtests")
+def list_backtests(request: Request) -> list[dict[str, Any]]:
+    factory = _session_factory(request)
+    with factory() as session:
+        rows = (
+            session.execute(
+                select(BacktestRunRow).order_by(BacktestRunRow.created_at.desc()).limit(50)
+            )
+            .scalars()
+            .all()
+        )
+        return [_run_to_dict(r) for r in rows]
+
+
+@router.post("/backtests", status_code=status.HTTP_202_ACCEPTED)
 def submit_backtest(body: CreateBacktestRequest, request: Request) -> dict[str, Any]:
     try:
         tf = validate_timeframe(body.interval)
@@ -153,7 +190,7 @@ def submit_backtest(body: CreateBacktestRequest, request: Request) -> dict[str, 
         return {"run_id": run_id, "status": "queued"}
 
 
-@router.get("/{run_id}")
+@router.get("/backtests/{run_id}")
 def get_backtest(run_id: str, request: Request) -> dict[str, Any]:
     factory = _session_factory(request)
     with factory() as session:
@@ -163,7 +200,34 @@ def get_backtest(run_id: str, request: Request) -> dict[str, Any]:
         return _run_to_dict(row)
 
 
-@router.post("/{run_id}/cancel")
+@router.get("/backtests/{run_id}/artifacts")
+def get_backtest_artifacts(run_id: str, request: Request) -> dict[str, Any]:
+    factory = _session_factory(request)
+    with factory() as session:
+        row = session.get(BacktestRunRow, run_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail=f"Backtest '{run_id}' not found")
+        artifact_dir = Path(row.artifact_dir)
+
+    if not artifact_dir.exists():
+        raise HTTPException(status_code=404, detail="Backtest artifacts not yet written")
+
+    def _read_json(name: str, default: Any) -> Any:
+        p = artifact_dir / name
+        if not p.exists():
+            return default
+        return json.loads(p.read_text(encoding="utf-8"))
+
+    return {
+        "run_id": run_id,
+        "metrics": _read_json("metrics.json", {}),
+        "equity_curve": _read_json("equity_curve.json", []),
+        "drawdown_curve": _read_json("drawdown_curve.json", []),
+        "trades": _read_json("trades.json", []),
+    }
+
+
+@router.post("/backtests/{run_id}/cancel")
 def cancel_backtest(run_id: str, request: Request) -> dict[str, Any]:
     factory = _session_factory(request)
     with factory() as session:

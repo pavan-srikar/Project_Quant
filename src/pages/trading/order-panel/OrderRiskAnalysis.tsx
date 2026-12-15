@@ -24,8 +24,11 @@ export function OrderRiskAnalysis({
   const slVal = parseFloat(stopLoss);
   const tpVal = parseFloat(takeProfit);
   const qtyVal = parseFloat(quantity) || 0;
-  const contractSize = symbolInfo?.contractSize || 100000;
+  const contractSize = symbolInfo?.contractSize || 1;
   const currentPrice = tick ? (side === "BUY" ? tick.ask : tick.bid) : null;
+  const notional = currentPrice ? qtyVal * contractSize * currentPrice : 0;
+  const feeRate = symbolInfo?.commission && symbolInfo.commission > 0 ? symbolInfo.commission : 0.001;
+  const estFee = notional * feeRate;
 
   const showRisk = Boolean(currentPrice && slVal && qtyVal > 0);
 
@@ -91,29 +94,16 @@ export function OrderRiskAnalysis({
         </div>
       )}
 
-      {/* Margin info */}
+      {/* Spot 1x Notional & Fee info */}
       {symbolInfo && tick && (
         <div className="bg-[#1e222d] rounded-xl p-3 text-xs space-y-1.5 border border-[#2a2e39]">
           <div className="flex justify-between">
-            <span className="text-neutral-400">Contract Size</span>
-            <span className="font-mono text-neutral-200">{symbolInfo.contractSize?.toLocaleString()}</span>
+            <span className="text-neutral-400">Spot Notional (1×)</span>
+            <span className="font-mono text-neutral-200">{formatCurrency(notional)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-neutral-400">Margin Required</span>
-            <span className="font-mono text-neutral-200">
-              {formatCurrency(
-                (parseFloat(quantity) || 0) *
-                  (symbolInfo.contractSize ?? 0) *
-                  (side === "BUY" ? tick.ask : tick.bid) *
-                  ((symbolInfo.marginPercent ?? 0) / 100),
-              )}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-neutral-400">Commission</span>
-            <span className="font-mono text-neutral-200">
-              {formatCurrency((symbolInfo.commission ?? 0) * (parseFloat(quantity) || 0))}
-            </span>
+            <span className="text-neutral-400">Est. Taker Fee ({(feeRate * 100).toFixed(2)}%)</span>
+            <span className="font-mono text-neutral-200">{formatCurrency(estFee)}</span>
           </div>
         </div>
       )}

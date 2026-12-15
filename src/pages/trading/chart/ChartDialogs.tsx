@@ -41,7 +41,7 @@ export interface ChartDialogsProps {
   onToggleAutoScale?: () => void;
   onCopyPrice: (price: number) => void;
   onAddAlert: (price: number) => void;
-  onQuickOrder?: (side: "BUY" | "SELL", type: "LIMIT" | "STOP", price: number) => void;
+  onQuickOrder?: (side: "BUY" | "SELL", type: "MARKET" | "LIMIT" | "STOP", price: number) => void;
   onClearDrawings?: () => void;
   onClearIndicators?: () => void;
   showChartSettings: boolean;

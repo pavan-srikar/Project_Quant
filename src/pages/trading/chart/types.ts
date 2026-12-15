@@ -12,6 +12,7 @@ import type { useChartPreferences } from "../../../hooks/useChartPreferences.ts"
 import type { DrawingToolsManager } from "../../../lib/chart-plugins/drawing-tools/manager.ts";
 import type { IndicatorType } from "../../../lib/indicators.ts";
 import type { Candle, Order, Position, Symbol } from "../../../services/schemas.ts";
+import type { ChartBacktestOverlay } from "../backtester/types.ts";
 import type {
   CHART_COLORS,
   DrawingLine,
@@ -161,7 +162,7 @@ export interface ChartPanelProps {
   /** Context-menu quick order at the clicked price (opens the confirm dialog). */
   onQuickOrder?: (
     side: "BUY" | "SELL",
-    type: "LIMIT" | "STOP",
+    type: "MARKET" | "LIMIT" | "STOP",
     price: number,
   ) => void;
   /** Context-menu "Remove N drawings". */
@@ -177,6 +178,8 @@ export interface ChartPanelProps {
   onChartReady?: (chart: IChartApi | null) => void;
   /** Callback when the merged candles (historicalExtra + live) changes */
   onAllCandlesChange?: (candles: Candle[]) => void;
+  /** Optional Phase 4 backtest trade markers overlay (preserves viewport & autoScale) */
+  backtestOverlay?: ChartBacktestOverlay | null;
 }
 
 export interface ChartLifecycleParams {

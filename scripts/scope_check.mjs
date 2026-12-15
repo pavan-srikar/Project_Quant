@@ -43,7 +43,7 @@ const SUBSYSTEMS = [
     name: "Trading Engine",
     code: true,
     match:
-      /^src\/(lib\/livePnl\.ts|services\/demo\/|pages\/trading\/(order-panel\/|OrderPanel\.tsx|OrdersTable\.tsx|PositionsTable\.tsx|bottom-panel\/|BottomPanel\.tsx|useSlTpDrag\.ts)|components\/(trading-dialogs\/|TradingDialogs\.tsx))/,
+      /^src\/(lib\/livePnl\.ts|pages\/trading\/(order-panel\/|backtester\/|OrderPanel\.tsx|OrdersTable\.tsx|PositionsTable\.tsx|bottom-panel\/|BottomPanel\.tsx|useSlTpDrag\.ts)|components\/(trading-dialogs\/|TradingDialogs\.tsx))/,
   },
   {
     name: "Data Layer",

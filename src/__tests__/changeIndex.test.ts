@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildChangeIndex,
   type BinanceSearchResult,
-} from "../services/demo/binance/symbolMapping.ts";
+} from "../services/market-data/binance/symbolMapping.ts";
 
 function row(
   symbol: string,

@@ -6,6 +6,7 @@ import type {
 } from "../../services/api/journal.ts";
 import type { Candle, Order, Position, Symbol } from "../../services/schemas.ts";
 import { BottomPanel, type BottomPanelTab } from "../trading/BottomPanel.tsx";
+import type { ChartBacktestOverlay } from "../trading/backtester/types.ts";
 import { ChartPanel } from "../trading/ChartPanel.tsx";
 import {
   type DrawingLine,
@@ -48,7 +49,7 @@ export interface TradingMainAreaProps {
   onTogglePlugin: (id: string) => void;
   accountEquity: number;
   accountId: string | null;
-  onQuickOrder: (side: "BUY" | "SELL", type: "LIMIT" | "STOP", price: number) => void;
+  onQuickOrder: (side: "BUY" | "SELL", type: "MARKET" | "LIMIT" | "STOP", price: number) => void;
   onClearDrawings: () => void;
   onClearIndicators: () => void;
   onChartReady?: (chart: IChartApi | null) => void;
@@ -75,6 +76,8 @@ export interface TradingMainAreaProps {
   onCreateJournal: (data: CreateJournalEntryInput) => void;
   onUpdateJournal: (id: string, data: UpdateJournalEntryInput) => void;
   onDeleteJournal: (id: string) => void;
+  backtestOverlay?: ChartBacktestOverlay | null;
+  onBacktestOverlayChange?: (overlay: ChartBacktestOverlay | null) => void;
 }
 
 export function TradingMainArea({
@@ -134,6 +137,8 @@ export function TradingMainArea({
   onCreateJournal,
   onUpdateJournal,
   onDeleteJournal,
+  backtestOverlay,
+  onBacktestOverlayChange,
 }: TradingMainAreaProps) {
   const hasActiveBelowIndicators = activeIndicators.some((t) => {
     const cfg = INDICATOR_REGISTRY.find(
@@ -185,6 +190,7 @@ export function TradingMainArea({
           onClearIndicators={onClearIndicators}
           onChartReady={onChartReady}
           onAllCandlesChange={onAllCandlesChange}
+          backtestOverlay={backtestOverlay}
         />
       </div>
 
@@ -231,6 +237,8 @@ export function TradingMainArea({
         onCreateJournal={onCreateJournal}
         onUpdateJournal={onUpdateJournal}
         onDeleteJournal={onDeleteJournal}
+        selectedSymbol={selectedSymbol}
+        onBacktestOverlayChange={onBacktestOverlayChange}
       />
     </div>
   );

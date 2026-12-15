@@ -1,7 +1,18 @@
-import type { Symbol } from "../schemas.ts";
-import { request } from "./request.ts";
-import { migrateLocalStorageToBackend, type LocalMigrationPayload } from "./migrateLocalState.ts";
+import type { DrawingLine } from "../../pages/trading/constants.ts";
+import type {
+  Account,
+  ClosedPosition,
+  EquityPoint,
+  Fill,
+  LedgerEntry,
+  Order,
+  PlaceOrderInput,
+  Position,
+  Symbol,
+} from "../schemas.ts";
 import type { MarketDataCandlesPayload, MarketDataTick } from "./market-data.ts";
+import { migrateLocalStorageToBackend, type LocalMigrationPayload } from "./migrateLocalState.ts";
+import { request } from "./request.ts";
 
 export interface BackendInstrumentDto {
   id: string;
@@ -19,6 +30,8 @@ export interface BackendInstrumentDto {
   is_active: boolean;
   extra_json?: Record<string, unknown>;
 }
+
+const DEFAULT_PAPER_ACCOUNT_ID = "00000000-0000-0000-0000-000000000001";
 
 /** Map snake_case /api/instruments DTO to frontend Symbol preserving display name (e.g. BTCUSD). */
 export function mapInstrumentToSymbol(dto: BackendInstrumentDto): Symbol {
@@ -61,56 +74,38 @@ const API_USER = {
   createdAt: new Date(0).toISOString(),
 };
 
-const API_ACCOUNT = {
-  id: "00000000-0000-0000-0000-000000000001",
-  userId: API_USER.id,
-  templateId: "spot-v1",
-  label: "Spot Paper (API Mode)",
-  status: "ACTIVE",
-  balance: 10000,
-  equity: 10000,
-  margin: 0,
-  freeMargin: 10000,
-  phase: "SPOT",
-  startDate: new Date(0).toISOString(),
-  createdAt: new Date(0).toISOString(),
-  updatedAt: new Date(0).toISOString(),
-  isHftMode: false,
-  template: { name: "Spot USDT", startingBalance: 10000, instrumentType: "CRYPTO" as const },
-};
-
-function tradingNotEnabledError(action: string): Promise<never> {
-  return Promise.reject(
-    new Error(
-      `${action} is disabled in Phase 3 API mode until PaperBroker (Phase 4) is wired; demo trading fallback is disabled.`,
-    ),
-  );
-}
-
 function triggerLocalMigration(): void {
   if (typeof localStorage === "undefined") return;
   void migrateLocalStorageToBackend((payload: LocalMigrationPayload) =>
     request("/persistence/migrate", { method: "POST", body: JSON.stringify(payload) }),
-  ).catch(() => {
-    // Migration retries cleanly on next mount if backend is starting up.
-  });
+  ).catch(() => {});
 }
 
 export const backendApi = {
-  login: () =>
+  login: (_email?: string, _password?: string) =>
     Promise.resolve({ accessToken: "local-api", refreshToken: "local-api", user: API_USER }),
   demoLogin: () =>
     Promise.resolve({ accessToken: "local-api", refreshToken: "local-api", user: API_USER }),
-  register: () =>
+  register: (_data?: unknown) =>
     Promise.resolve({ accessToken: "local-api", refreshToken: "local-api", user: API_USER }),
+  completeMfaLogin: (_mfaToken?: string, _code?: string) =>
+    Promise.resolve({ accessToken: "local-api", refreshToken: "local-api", user: API_USER }),
+  logout: (_rt?: string) => Promise.resolve({ success: true }),
+  refreshToken: (_rt?: string) =>
+    Promise.resolve({ accessToken: "local-api", refreshToken: "local-api" }),
   getMyProfile: () => Promise.resolve(API_USER),
   getMe: () => Promise.resolve(API_USER),
 
-  getMyAccounts: () => Promise.resolve([API_ACCOUNT]),
-  getAccount: () => Promise.resolve(API_ACCOUNT),
-  getEquityHistory: () => Promise.resolve([]),
-  getLedger: () => Promise.resolve({ data: [], total: 0, page: 1, pageSize: 50, totalPages: 0 }),
-  getAccountStats: () =>
+  // ── PaperBroker accounts & ledger ──
+  getMyAccounts: () => request<Account[]>("/paper/accounts"),
+  getAccount: (id = DEFAULT_PAPER_ACCOUNT_ID) =>
+    request<Account>(`/paper/account?account_id=${encodeURIComponent(id)}`),
+  getEquityHistory: (_id?: string) => Promise.resolve<EquityPoint[]>([]),
+  getLedger: (id = DEFAULT_PAPER_ACCOUNT_ID, page = 1) =>
+    request<{ data: LedgerEntry[]; total: number; page: number; pageSize: number; totalPages: number }>(
+      `/paper/ledger?account_id=${encodeURIComponent(id)}&page=${page}`,
+    ),
+  getAccountStats: (_id?: string) =>
     Promise.resolve({
       totalTrades: 0,
       winRate: 0,
@@ -120,24 +115,47 @@ export const backendApi = {
       bestTrade: 0,
       worstTrade: 0,
     }),
-  getAccountMetrics: () =>
-    Promise.resolve({
-      accountId: API_ACCOUNT.id,
-      equity: API_ACCOUNT.equity,
-      balance: API_ACCOUNT.balance,
-      freeMargin: API_ACCOUNT.freeMargin,
+  getAccountMetrics: async (id = DEFAULT_PAPER_ACCOUNT_ID) => {
+    const acct = await request<Account>(`/paper/account?account_id=${encodeURIComponent(id)}`);
+    return {
+      accountId: acct.id,
+      equity: acct.equity,
+      balance: acct.balance,
+      freeMargin: acct.freeMargin,
       marginUsed: 0,
-      floatingPnl: 0,
+      floatingPnl: acct.equity - acct.balance,
       dailyPnl: 0,
-      status: "ACTIVE",
+      startingBalance: acct.template?.startingBalance ?? acct.balance,
+      ddDailyMax: null as number | null,
+      ddTotalMax: null as number | null,
+      ddTrailingMax: null as number | null,
+      trailingDrawdownFloor: null as number | null,
+      profitTargetPercent: null as number | null,
+      minTradingDays: null as number | null,
+      status: acct.status,
       phase: "SPOT",
       currency: "USDT",
-    }),
+    };
+  },
 
+  // ── Instruments & market data ──
   getSymbols: async (): Promise<Symbol[]> => {
     triggerLocalMigration();
     const rows = await request<BackendInstrumentDto[]>("/instruments");
     return rows.map(mapInstrumentToSymbol);
+  },
+
+  registerInstrument: async (input: {
+    symbol: string;
+    displayName?: string;
+    tickSize?: number;
+    market?: "spot" | "futures";
+  }): Promise<Symbol> => {
+    const dto = await request<BackendInstrumentDto>("/instruments/register", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    return mapInstrumentToSymbol(dto);
   },
 
   getCandles: async (
@@ -176,28 +194,74 @@ export const backendApi = {
 
   getTick: (symbol: string) => request<MarketDataTick | null>(`/market-data/ticks/${symbol}`),
   getMarketDataHealth: () => request<{ status: string }>("/health"),
-  getEconomicCalendar: () => Promise.resolve([]),
+  getEconomicCalendar: (_currencies?: unknown, _from?: unknown, _to?: unknown) =>
+    Promise.resolve([]),
 
-  // Phase 3 read-gateway enforces no silent fallback to demo trading engine.
-  placeOrder: () => tradingNotEnabledError("placeOrder"),
-  cancelOrder: () => tradingNotEnabledError("cancelOrder"),
-  modifyOrder: () => tradingNotEnabledError("modifyOrder"),
-  cancelAllOrders: () => tradingNotEnabledError("cancelAllOrders"),
-  closePosition: () => tradingNotEnabledError("closePosition"),
-  closeAllPositions: () => tradingNotEnabledError("closeAllPositions"),
-  modifyPosition: () => tradingNotEnabledError("modifyPosition"),
-
-  getOrders: () => Promise.resolve([]),
-  getPositions: () => Promise.resolve([]),
-  getOpenPositionCount: () => Promise.resolve(0),
-  getFills: () => Promise.resolve({ data: [], total: 0, page: 1, pageSize: 50, totalPages: 1 }),
-  getClosedPositions: () =>
-    Promise.resolve({ data: [], total: 0, page: 1, pageSize: 50, totalPages: 1 }),
+  // ── PaperBroker Spot v1 trading (FillCore-backed) ──
+  placeOrder: (input: PlaceOrderInput) =>
+    request("/paper/orders", { method: "POST", body: JSON.stringify(input) }),
+  cancelOrder: (_orderId: string) =>
+    Promise.reject(new Error("Spot v1 only executes MARKET orders immediately")),
+  modifyOrder: (_orderId: string, _mods?: Record<string, unknown>) =>
+    Promise.reject(new Error("Spot v1 only executes MARKET orders immediately")),
+  cancelAllOrders: () => Promise.resolve({ success: true }),
+  getOrders: (accountId = DEFAULT_PAPER_ACCOUNT_ID, _status?: string) =>
+    request<Order[]>(`/paper/orders?account_id=${encodeURIComponent(accountId)}`),
+  getPositions: (accountId = DEFAULT_PAPER_ACCOUNT_ID) =>
+    request<Position[]>(`/paper/positions?account_id=${encodeURIComponent(accountId)}`),
+  getOpenPositionCount: async (accountId = DEFAULT_PAPER_ACCOUNT_ID) => {
+    const rows = await request<Position[]>(
+      `/paper/positions?account_id=${encodeURIComponent(accountId)}`,
+    );
+    return rows.length;
+  },
+  closePosition: (positionId: string, quantity?: number) =>
+    request(`/paper/positions/${encodeURIComponent(positionId)}/close`, {
+      method: "POST",
+      body: JSON.stringify(quantity != null ? { quantity } : {}),
+    }),
+  closeAllPositions: (accountId = DEFAULT_PAPER_ACCOUNT_ID) =>
+    request(`/paper/positions/close-all?account_id=${encodeURIComponent(accountId)}`, {
+      method: "POST",
+    }),
+  modifyPosition: (
+    positionId: string,
+    mods: { takeProfit?: number | null; stopLoss?: number | null },
+  ) =>
+    request(`/paper/positions/${encodeURIComponent(positionId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(mods),
+    }),
+  getFills: (accountId = DEFAULT_PAPER_ACCOUNT_ID, page = 1) =>
+    request<{ data: Fill[]; total: number; page: number; pageSize: number; totalPages: number }>(
+      `/paper/fills?account_id=${encodeURIComponent(accountId)}&page=${page}`,
+    ),
+  getClosedPositions: (accountId = DEFAULT_PAPER_ACCOUNT_ID, page = 1) =>
+    request<{
+      data: ClosedPosition[];
+      total: number;
+      page: number;
+      pageSize: number;
+      totalPages: number;
+    }>(`/paper/closed-positions?account_id=${encodeURIComponent(accountId)}&page=${page}`),
+  getClosedPositionsSummary: (_accountId?: string, _from?: string, _to?: string) =>
+    Promise.resolve({
+      realizedPnl: 0,
+      trades: 0,
+      wins: 0,
+      losses: 0,
+      pnl: 0,
+      commission: 0,
+      swap: 0,
+      tradeCount: 0,
+    }),
+  getFillQuality: (_accountId?: string) =>
+    Promise.resolve({ avgScore: null as number | null, count: 0, entries: [] }),
 
   chartDrawings: {
     list: (symbol: string) =>
-      request<Array<Record<string, unknown>>>(`/persistence/drawings/${encodeURIComponent(symbol)}`),
-    save: (symbol: string, _tf: string, drawing: Record<string, unknown>) =>
+      request<DrawingLine[]>(`/persistence/drawings/${encodeURIComponent(symbol)}`),
+    save: (symbol: string, _tf: string, drawing: DrawingLine) =>
       request<{ saved: boolean }>(`/persistence/drawings/${encodeURIComponent(symbol)}`, {
         method: "POST",
         body: JSON.stringify(drawing),
@@ -214,8 +278,10 @@ export const backendApi = {
       ),
   },
 
+  getPreferences: () => Promise.resolve<Record<string, string>>({}),
+  savePreferences: (_prefs?: unknown) => Promise.resolve({ success: true }),
   getFeatureFlags: () => Promise.resolve({}),
   isAiTraderEnabled: () => Promise.resolve(false),
-  getAnnouncements: () => Promise.resolve([]),
+  getAnnouncements: (_page?: number) => Promise.resolve([]),
   getAnnouncementsUnreadCount: () => Promise.resolve(0),
 };

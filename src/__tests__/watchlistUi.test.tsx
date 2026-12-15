@@ -8,7 +8,7 @@ import { WatchlistBurgerMenu } from "../pages/trading/watchlist/WatchlistBurgerM
 import { WatchlistNameEditor } from "../pages/trading/watchlist/WatchlistNameEditor.tsx";
 import { useTradingStore } from "../services/store.tsx";
 
-vi.mock("../services/demo/binance.ts", () => ({
+vi.mock("../services/market-data/binance.ts", () => ({
   getKnownChange24h: () => undefined,
   getBinanceTickers: async () => [],
   getCachedTickers: () => [],

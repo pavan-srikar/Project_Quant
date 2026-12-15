@@ -1,5 +1,5 @@
 import type { Candle } from "../schemas.ts";
-import { inferMarket, symbolToBinancePair, type Market } from "../demo/binance/symbolMapping.ts";
+import { inferMarket, symbolToBinancePair, type Market } from "./binance/symbolMapping.ts";
 
 export const TF_SECONDS: Record<string, number> = {
   "1m": 60,
@@ -11,29 +11,6 @@ export const TF_SECONDS: Record<string, number> = {
   "1d": 86400,
   "1w": 604800,
 };
-
-// Bundled offline fallback files loaded lazily on demand
-const fallbackLoaders = import.meta.glob<{ default: Candle[] }>("../demo/data/*.json");
-const fallbackSeries = new Map<string, Candle[]>();
-
-async function loadFallbackSeries(symbol: string, timeframe: string): Promise<Candle[]> {
-  const key = `${symbol}_${timeframe}`;
-  const existing = fallbackSeries.get(key);
-  if (existing) return existing;
-
-  const path = `../demo/data/${key}.json`;
-  const loader = fallbackLoaders[path];
-  if (!loader) return [];
-
-  try {
-    const mod = await loader();
-    const data = mod.default || [];
-    fallbackSeries.set(key, data);
-    return data;
-  } catch {
-    return [];
-  }
-}
 
 const SPOT_HOSTS = [
   "https://api.binance.com",
@@ -151,16 +128,6 @@ export async function fetchBinanceKlinesBatch(
     }
   }
 
-  // Fallback to bundled data if offline or network error on first batch
-  if (results.length === 0) {
-    const fallback = await loadFallbackSeries(symbol, timeframe);
-    if (fallback.length > 0) {
-      return beforeMs
-        ? fallback.filter((c) => c.time * 1000 <= beforeMs).slice(-targetCount)
-        : fallback.slice(-targetCount);
-    }
-  }
-
   // Deduplicate and ensure monotonic ascending sort
   const seen = new Set<number>();
   const deduped: Candle[] = [];
@@ -210,15 +177,6 @@ export async function fetchBinanceKlinesRangePaged(
     } catch (err) {
       console.warn(`Range paged fetch failed for ${symbol} (${timeframe}):`, err);
       break;
-    }
-  }
-
-  if (results.length === 0) {
-    const fallback = await loadFallbackSeries(symbol, timeframe);
-    if (fallback.length > 0) {
-      return fallback.filter(
-        (c) => c.time * 1000 >= fromMs && c.time * 1000 <= toMs,
-      );
     }
   }
 

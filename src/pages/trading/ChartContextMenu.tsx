@@ -32,7 +32,7 @@ export interface ChartContextMenuProps {
   onToggleAutoScale?: () => void;
   onCopyPrice: (price: number) => void;
   onAddAlert?: (price: number) => void;
-  onQuickOrder?: (side: "BUY" | "SELL", type: "LIMIT" | "STOP", price: number) => void;
+  onQuickOrder?: (side: "BUY" | "SELL", type: "MARKET" | "LIMIT" | "STOP", price: number) => void;
   onOpenObjectTree: () => void;
   onRemoveAllDrawings?: () => void;
   onClearIndicators?: () => void;
@@ -72,16 +72,6 @@ function Separator() {
   return <div className="my-1 border-t border-[#2a2e39]" />;
 }
 
-/** A resting order below the ask buys cheaper (limit); above it is a breakout stop. */
-function buyOrderType(price: number, ask: number): "LIMIT" | "STOP" {
-  return price <= ask ? "LIMIT" : "STOP";
-}
-
-/** A resting order above the bid sells dearer (limit); below it is a breakdown stop. */
-function sellOrderType(price: number, bid: number): "LIMIT" | "STOP" {
-  return price >= bid ? "LIMIT" : "STOP";
-}
-
 function TradeSection({
   price,
   pipDigits,
@@ -111,17 +101,17 @@ function TradeSection({
         <>
           <MenuItem
             icon={<ArrowUpFromLine className="h-3.5 w-3.5" />}
-            label={`Buy 1 ${symbol} @ ${p} ${buyOrderType(price, tick.ask).toLowerCase()}`}
+            label={`Buy ${symbol} Market @ ${tick.ask.toFixed(pipDigits)}`}
             onClick={() => {
-              onQuickOrder("BUY", buyOrderType(price, tick.ask), price);
+              onQuickOrder("BUY", "MARKET", tick.ask);
               onClose();
             }}
           />
           <MenuItem
             icon={<ArrowDownToLine className="h-3.5 w-3.5" />}
-            label={`Sell 1 ${symbol} @ ${p} ${sellOrderType(price, tick.bid).toLowerCase()}`}
+            label={`Sell ${symbol} Market @ ${tick.bid.toFixed(pipDigits)}`}
             onClick={() => {
-              onQuickOrder("SELL", sellOrderType(price, tick.bid), price);
+              onQuickOrder("SELL", "MARKET", tick.bid);
               onClose();
             }}
           />

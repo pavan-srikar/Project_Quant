@@ -25,7 +25,7 @@ npm run typecheck   # tsc --noEmit, 0 errors
 npm run lint        # eslint src/
 npm test            # vitest run, jsdom, no network
 npm run build       # vite build — catches import/JSX/bundle breakage
-npm run test:e2e    # headless Playwright smoke (offline demo mode) — required for UI changes
+npm run test:e2e    # headless Playwright smoke (stubbed /api boundary) — required for UI changes
 ```
 
 Once `backend/pyproject.toml` exists (Phase 1+), `npm run verify:all` adds the Python Layer A gate (offline unit, `hypothesis` property, golden-fixture, and causality tests):
@@ -55,7 +55,7 @@ If Layer A fails, stop and fix it. Never "eyeball it" past a red gate.
 | Chart Engine | `chartPerformanceAndHistory`, `chartDataPipeline`, `realtimeFeed` |
 | Drawings & Plugins | `drawingCrossTimeframe`, `drawingPlacement`, `rectangleAndMeasureStats`, `volumeProfileHitTest`, `positionHandles`, `heatmapGenerator`, `footprintGenerator`, `orderFlowDelta`, `favoriteDrawingTools` |
 | Indicators & Pine | `indicators`, `pinescript` |
-| Trading Engine | `engine`, `livePnl` |
+| Trading Engine | `livePnl`, `tradingUtils` (`backend/tests/test_phase4_paper_broker.py` for PaperBroker) |
 | Data Layer | `marketDataRepository`, `symbolMapping`, `binanceMarketRouting`, `changeIndex`, `backendApiAndMigration` |
 | Shared utils / UI primitives | `utils`, `colorUtils`, `button` |
 | Watchlist & Symbol Search | `watchlist`, `watchlistUi`, `searchResults` |
@@ -63,7 +63,7 @@ If Layer A fails, stop and fix it. Never "eyeball it" past a red gate.
 | Replay | none dedicated — rely on the e2e smoke and flag the gap |
 
 ```bash
-npx vitest run src/__tests__/engine.test.ts
+npx vitest run src/__tests__/livePnl.test.ts
 ```
 
 Tests that need a browser surface belong in the e2e smoke, not in jsdom.

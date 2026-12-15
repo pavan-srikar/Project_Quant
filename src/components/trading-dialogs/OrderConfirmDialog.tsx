@@ -48,15 +48,17 @@ export function OrderConfirmDialog({
         : tick?.bid
       : order.price || order.stopPrice;
 
+  const contractSize = symbolInfo?.contractSize || 1;
+  const notional =
+    executionPrice && symbolInfo ? order.quantity * contractSize * executionPrice : null;
+
   const marginRequired =
-    executionPrice && symbolInfo
-      ? order.quantity *
-        (symbolInfo.contractSize || 100000) *
-        executionPrice *
-        ((symbolInfo.marginPercent || 1) / 100)
+    notional != null && symbolInfo
+      ? notional * ((symbolInfo.marginPercent ?? 100) / 100)
       : null;
 
-  const commission = symbolInfo ? (symbolInfo.commission || 0) * order.quantity : null;
+  const commission =
+    notional != null && symbolInfo ? notional * (symbolInfo.commission ?? 0.001) : null;
 
   const tpPnl =
     order.takeProfit && executionPrice
@@ -64,14 +66,14 @@ export function OrderConfirmDialog({
           ? order.takeProfit - executionPrice
           : executionPrice - order.takeProfit) *
         order.quantity *
-        (symbolInfo?.contractSize || 100000)
+        contractSize
       : null;
 
   const slPnl =
     order.stopLoss && executionPrice
       ? (order.side === "BUY" ? order.stopLoss - executionPrice : executionPrice - order.stopLoss) *
         order.quantity *
-        (symbolInfo?.contractSize || 100000)
+        contractSize
       : null;
 
   return (

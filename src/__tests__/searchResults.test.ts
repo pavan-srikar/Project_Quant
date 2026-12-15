@@ -3,7 +3,7 @@ import {
   buildCombinedResults,
   filterSearchResults,
 } from "../components/symbol-search/searchResults.ts";
-import type { BinanceSearchResult } from "../services/demo/binance.ts";
+import type { BinanceSearchResult } from "../services/market-data/binance.ts";
 import type { Symbol as TradingSymbol } from "../services/schemas.ts";
 
 function ticker(

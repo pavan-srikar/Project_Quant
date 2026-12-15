@@ -6,7 +6,7 @@ import {
   mapSpotTickers,
   symbolToBinancePair,
   type RawTickerRow,
-} from "../services/demo/binance/symbolMapping.ts";
+} from "../services/market-data/binance/symbolMapping.ts";
 
 function raw(symbol: string, price = "1.5", change = "2.5", volume = "100000"): RawTickerRow {
   return { symbol, lastPrice: price, priceChangePercent: change, quoteVolume: volume };
