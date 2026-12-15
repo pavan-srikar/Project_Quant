@@ -147,3 +147,14 @@ Incoming live WebSocket ticks and 1s polling updates are isolated from historica
 - If the chart series ends at a historical date (e.g. several months or weeks ago), incoming live ticks **do not** append or mutate historical bars.
 - Bid/ask price lines and badges continue updating in real-time, but the historical candle series remains pure with zero artificial "jump" candles.
 - Once the user scrolls forward to the present day, live candle formation automatically resumes seamlessly.
+
+---
+
+## 8. Python Parquet Lake & Resampler (`backend/src/quant_engine/data/`)
+
+Added in Architecture Upgrade **Phase 1** (offline historical storage & resampling; frontend remains on `demoApi` until Phase 3 `VITE_BACKEND_MODE=api`):
+- **Immutable Raw Partitions**: `data/candles/{venue}/{venue_symbol}/1m/YYYY-MM.parquet` written atomically via temp-file + `fsync` + `os.replace` from Binance Vision Spot monthly ZIPs (`GET` + `.CHECKSUM` SHA-256 verification; never `HEAD`; normalizes ms and 2025+ µs timestamps).
+- **JSON Manifests & Survivorship Snapshots**: `data/manifests/data_manifest.json` (`venue`, `venue_symbol`, `interval`, `month`, `sha256`, `first_bar_ts`, `last_bar_ts`, `bar_count`, `gap_count`, `status`) and `data/manifests/universe_snapshots.json`.
+- **Causal Spike Cleaner & Cache**: `clean_spikes()` in `cleaner.py` uses a strictly trailing rolling median (`shift(1)`) and caches cleaned `1m` files under `data/cleaned/{cleaner_version}/{venue}/{venue_symbol}/1m/YYYY-MM.parquet` invalidated by source `.sha256` sidecars.
+- **Polars Reader & Resampler**: `scan_monthly_parquets()` + `merge_archive_and_tail()` (archive wins on exact month-boundary overlap) + `resample_candles()` via `group_by_dynamic` across `1m..1w` (`1w` aligned strictly to Monday `00:00 UTC` via `start_by="monday"`).
+- **CLI**: `uv run --project backend quant download` and `uv run --project backend quant query`.

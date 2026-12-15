@@ -109,3 +109,13 @@ Decoupled topic publication consumed by `MarketDataBridge` (`orders`, `positions
 - `OrderPlaced`, `OrderFilled`, `OrderUpdated`, `OrderCanceled`
 - `PositionOpened`, `PositionUpdated`, `PositionClosed`
 - `EquityUpdated`, `AccountFailed`, `AccountPassed`, `AccountFrozen`
+
+---
+
+## 7. Python `FillCore`, Backtest Engine & Causal `quant_sdk` (Phase 2)
+
+Added in Architecture Upgrade **Phase 2** (`backend/src/quant_engine/execution/`, `backend/src/quant_engine/backtest/`, `backend/src/quant_sdk/`; frontend continues using `demoApi` until Phase 3/4):
+- **Pure Event-Driven `FillCore` (`execution/fill_core.py`, `execution/filters.py`)**: `apply_execution_event(state, event, instrument) -> FillOutcome` (`spot_long_only` v1) using `Decimal` exclusively (`ROUND_DOWN` `qty` to `step_size`, adverse tick rounding to `tick_size`, `MIN_NOTIONAL` guard, `taker_fee_bps=10`, `slippage_bps=1` charged in quote `USDT`). Partial closes preserve `avg_entry` and remaining `SL`/`TP`.
+- **Backtest Adapter (`backtest/engine.py`)**: Strategies evaluate on closed bar `t` and execute at `t+1` open (`bar_open`), followed by open-gap and intra-bar path-walk (`O→L→H→C` rising / `O→H→L→C` falling) with **SL-first** resolution on same-bar `SL+TP` ambiguity.
+- **Metrics (`metrics.py`)**: $\sqrt{365}$ annualized Sharpe on daily UTC returns (`risk_free=0`), max drawdown, win rate, and profit factor.
+- **Causal Strategy SDK (`quant_sdk/`)**: `Strategy.on_bar(ctx)` with immutable `BarContext` & bounded `History(lookback_window=2048)` (`window(n)` fresh copies), vectorized `generate_signals(df, params)`, AST tripwire (`safety.py`), causality proofs (`backtest/causality.py`), survivorship checks (`backtest/universe.py`), and `quant backtest` CLI saving artifacts under `data/backtests/{run_id}/`.
