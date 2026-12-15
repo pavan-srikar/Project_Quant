@@ -1,12 +1,8 @@
 /**
- * Demo WebSocket client.
- *
- * Project_Quant ships without a backend, so this replaces the real reconnecting
- * WebSocket with an in-process client backed by the demo event bus + feed
- * (services/demo). It exposes the same public surface the app already uses
- * (connect / subscribe / subscribeAccounts / onStateChange / state), so no
- * consumer (MarketDataBridge, ConnectionIndicator, store, …) had to change.
+ * WebSocket client facade defaulting to ApiWsClient (`/ws/market`), with explicit
+ * `VITE_BACKEND_MODE=demo` opt-in for legacy offline smoke until Phase 4 retires demo.
  */
+import { ApiWsClient } from "./api/apiWsClient.ts";
 import { publish, subscribeChannel, type ChannelHandler } from "./demo/bus.ts";
 import { startDemoFeed } from "./demo/feed.ts";
 
@@ -78,4 +74,5 @@ class DemoWsClient {
   }
 }
 
-export const wsClient = new DemoWsClient();
+export const wsClient: DemoWsClient | ApiWsClient =
+  import.meta.env.VITE_BACKEND_MODE === "demo" ? new DemoWsClient() : new ApiWsClient();

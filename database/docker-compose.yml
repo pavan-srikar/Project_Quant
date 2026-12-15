@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: project_quant_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-quant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quant_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-project_quant}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - project_quant_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-quant} -d $${POSTGRES_DB:-project_quant}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  project_quant_pgdata:

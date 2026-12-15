@@ -88,7 +88,7 @@ const SUBSYSTEMS = [
     name: "Tests & tooling",
     code: false,
     match:
-      /^(src\/__tests__\/|tests\/|backend\/tests\/|backend\/(pyproject\.toml|uv\.lock)|scripts\/|playwright\.config\.|vitest\.config\.|vite\.config\.|tsconfig\.json|eslint\.config\.|package(-lock)?\.json|index\.html|postcss\.config\.|tailwind\.config\.)/,
+      /^(src\/__tests__\/|tests\/|backend\/tests\/|backend\/(pyproject\.toml|uv\.lock)|scripts\/|playwright(\.[a-z0-9_-]+)?\.config\.|vitest\.config\.|vite\.config\.|tsconfig\.json|eslint\.config\.|package(-lock)?\.json|index\.html|postcss\.config\.|tailwind\.config\.)/,
   },
   {
     name: "Docs",

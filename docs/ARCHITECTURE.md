@@ -23,7 +23,7 @@ Use this index to jump straight to the dedicated documentation and exact source 
 | **Engineering Conventions & Runbook** | [docs/CONVENTIONS.md](./CONVENTIONS.md) | Technology stack, coding style, 300-line limit | Test commands (`npm test`), build, and typecheck |
 | **Testing Rules (post-change)** | [docs/testing/TESTING.md](./testing/TESTING.md) | Two-layer gate, scoped test matrix, blast-radius lock, definition of done | `npm run verify`, `npm run test:e2e`, `scripts/scope_check.mjs` |
 | **Feature Map & Ownership** | [docs/testing/FEATURE_MAP.md](./testing/FEATURE_MAP.md) | Subsystem owner directories, covering tests, regression watchpoints | `scripts/scope_check.mjs`, feature docs |
-| **Architecture Upgrade Plan** | [docs/architecture-upgrade/upgrade-plan.md](./architecture-upgrade/upgrade-plan.md) | Python backend, Parquet lake, `FillCore`, Backtester, `quant_sdk`, phase logs (`phase-1-parquet-lake.md`, `phase-2-fillcore-and-sdk.md`) | `backend/src/quant_engine/`, `backend/src/quant_sdk/`, `upgrade-plan.md` |
+| **Architecture Upgrade Plan** | [docs/architecture-upgrade/upgrade-plan.md](./architecture-upgrade/upgrade-plan.md) | Python backend, Parquet lake, `FillCore`, Backtester, `quant_sdk`, Postgres + Fenced Worker + FastAPI (`phase-1..3`) | `backend/src/{quant_engine,quant_sdk,api,worker}/`, `database/`, `upgrade-plan.md` |
 
 ---
 

@@ -1,15 +1,16 @@
 /**
- * Demo API facade.
- *
- * Project_Quant runs without a backend: all real data the terminal needs is served
- * by the in-browser demo layer (services/demo). `api` is the demo implementation
- * wrapped in a Proxy whose fallback returns a benign async no-op for any method
- * not implemented in demo mode — so leftover calls from non-terminal code resolve
- * harmlessly instead of throwing network errors.
+ * API facade defaulting to the Phase 3+ FastAPI backend (`api`), with explicit
+ * `VITE_BACKEND_MODE=demo` opt-in for legacy offline smoke until Phase 4 retires demo.
  */
+import { backendApi } from "./api/backendClient.ts";
 import { demoApi } from "./demo/api.ts";
 
-export const API_BASE = "";
+export type BackendMode = "demo" | "api";
+
+export const BACKEND_MODE: BackendMode =
+  import.meta.env.VITE_BACKEND_MODE === "demo" ? "demo" : "api";
+
+export const API_BASE = BACKEND_MODE === "api" ? "/api" : "";
 
 export class ApiError extends Error {
   status: number;
@@ -23,7 +24,9 @@ export class ApiError extends Error {
 // react-query rejects `undefined` query results, so resolve to null instead.
 const benign = () => Promise.resolve(null);
 
-export const api = new Proxy(demoApi as Record<string, unknown>, {
+const activeTarget: Record<string, unknown> = BACKEND_MODE === "api" ? backendApi : demoApi;
+
+export const api = new Proxy(activeTarget, {
   get(target, prop: string) {
     if (prop in target) return target[prop];
     return benign;

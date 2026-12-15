@@ -168,6 +168,10 @@ export const SymbolSchema = z.object({
   tradingHoursEnd: z.string().nullable(),
   isActive: z.boolean(),
   market: z.enum(["spot", "futures"]).optional(),
+  stepSize: z.number().optional(),
+  minNotional: z.number().optional(),
+  venue: z.string().optional(),
+  instrumentId: z.string().optional(),
 });
 export type Symbol = z.infer<typeof SymbolSchema>;
 

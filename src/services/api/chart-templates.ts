@@ -1,4 +1,6 @@
-// Chart templates persist to localStorage in demo mode (no backend).
+import { request } from "./request";
+
+const IS_API_MODE = import.meta.env.VITE_BACKEND_MODE !== "demo";
 
 export interface ChartTemplateContent {
   version: 1;
@@ -31,11 +33,11 @@ function writeAll(list: ChartTemplate[]): void {
 }
 
 export const chartTemplatesApi = {
-  list: () => Promise.resolve(readAll()),
+  list: () =>
+    IS_API_MODE ? request<ChartTemplate[]>("/persistence/chart-templates") : Promise.resolve(readAll()),
 
   /** Upserts by name (unique per user). */
   save: (name: string, content: ChartTemplateContent, isDefault = false) => {
-    const list = readAll().filter((t) => t.name !== name);
     const template: ChartTemplate = {
       id: crypto.randomUUID(),
       name,
@@ -44,12 +46,24 @@ export const chartTemplatesApi = {
       panels: [content],
       updatedAt: new Date().toISOString(),
     };
+    if (IS_API_MODE) {
+      return request<ChartTemplate>("/persistence/chart-templates", {
+        method: "POST",
+        body: JSON.stringify(template),
+      });
+    }
+    const list = readAll().filter((t) => t.name !== name);
     list.push(template);
     writeAll(list);
     return Promise.resolve(template);
   },
 
   remove: (id: string) => {
+    if (IS_API_MODE) {
+      return request<{ deleted: boolean }>(`/persistence/chart-templates/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+    }
     writeAll(readAll().filter((t) => t.id !== id));
     return Promise.resolve({ deleted: true });
   },

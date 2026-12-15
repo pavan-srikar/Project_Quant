@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:api": "playwright test -c playwright.api.config.ts",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build",
     "verify:all": "npm run verify && uv run --project backend ruff check backend && uv run --project backend ruff format --check backend && uv run --project backend mypy backend/src backend/tests && uv run --project backend pytest backend/tests"
   },

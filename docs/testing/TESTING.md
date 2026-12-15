@@ -56,7 +56,7 @@ If Layer A fails, stop and fix it. Never "eyeball it" past a red gate.
 | Drawings & Plugins | `drawingCrossTimeframe`, `drawingPlacement`, `rectangleAndMeasureStats`, `volumeProfileHitTest`, `positionHandles`, `heatmapGenerator`, `footprintGenerator`, `orderFlowDelta`, `favoriteDrawingTools` |
 | Indicators & Pine | `indicators`, `pinescript` |
 | Trading Engine | `engine`, `livePnl` |
-| Data Layer | `marketDataRepository`, `symbolMapping`, `binanceMarketRouting`, `changeIndex` |
+| Data Layer | `marketDataRepository`, `symbolMapping`, `binanceMarketRouting`, `changeIndex`, `backendApiAndMigration` |
 | Shared utils / UI primitives | `utils`, `colorUtils`, `button` |
 | Watchlist & Symbol Search | `watchlist`, `watchlistUi`, `searchResults` |
 | UI Shell & trading helpers | `uiShell`, `tradingUtils`, `button` |

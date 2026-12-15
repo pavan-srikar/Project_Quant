@@ -1,0 +1,220 @@
+"""Health, instruments, market candle reads, and search routes."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import or_, select, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from quant_engine.data import load_candles, validate_timeframe
+from quant_engine.db.models import Instrument
+
+router = APIRouter(prefix="/api", tags=["market"])
+
+
+class CandleQueryBody(BaseModel):
+    """POST body compatible with frontend marketdataApi.getCandlesWithMeta."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    timeframe: str = "1m"
+    limit: int | None = None
+    from_ms: int | None = Field(default=None, alias="from")
+    to_ms: int | None = Field(default=None, alias="to")
+    targetTime: int | None = None
+
+
+def _session_factory(request: Request) -> sessionmaker[Session]:
+    factory: sessionmaker[Session] = request.app.state.session_factory
+    return factory
+
+
+def _data_dir(request: Request) -> Path:
+    data_dir: Path = request.app.state.config.data_dir
+    return data_dir
+
+
+def resolve_instrument(session: Session, symbol_or_id: str) -> Instrument | None:
+    """Resolve app display symbol (BTCUSD), venue symbol (BTCUSDT), or id."""
+    cleaned = symbol_or_id.strip()
+    upper = cleaned.upper()
+    stmt = select(Instrument).where(
+        or_(
+            Instrument.id == cleaned,
+            Instrument.display_symbol == upper,
+            Instrument.venue_symbol == upper,
+        )
+    )
+    return session.execute(stmt).scalars().first()
+
+
+def _instrument_to_dict(row: Instrument) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "display_symbol": row.display_symbol,
+        "venue": row.venue,
+        "venue_symbol": row.venue_symbol,
+        "asset_class": row.asset_class,
+        "base_asset": row.base_asset,
+        "quote_asset": row.quote_asset,
+        "tick_size": float(row.tick_size),
+        "step_size": float(row.step_size),
+        "min_notional": float(row.min_notional),
+        "taker_fee_bps": float(row.taker_fee_bps),
+        "timezone": row.timezone,
+        "is_active": row.is_active,
+        "is_custom": row.is_custom,
+        "extra_json": row.extra_json,
+    }
+
+
+@router.get("/health")
+def health(request: Request) -> dict[str, str]:
+    factory = _session_factory(request)
+    with factory() as session:
+        session.execute(text("SELECT 1"))
+    return {"status": "ok", "database": "ok"}
+
+
+@router.get("/instruments")
+def list_instruments(request: Request) -> list[dict[str, Any]]:
+    factory = _session_factory(request)
+    with factory() as session:
+        rows = (
+            session.execute(
+                select(Instrument)
+                .where(Instrument.is_active.is_(True))
+                .order_by(Instrument.is_custom.asc(), Instrument.display_symbol.asc())
+            )
+            .scalars()
+            .all()
+        )
+        return [_instrument_to_dict(r) for r in rows]
+
+
+@router.get("/market/search")
+def search_instruments(
+    request: Request, q: str = Query(default="", max_length=32)
+) -> list[dict[str, Any]]:
+    factory = _session_factory(request)
+    needle = f"%{q.strip().upper()}%"
+    with factory() as session:
+        stmt = select(Instrument).where(Instrument.is_active.is_(True))
+        if q.strip():
+            stmt = stmt.where(
+                or_(
+                    Instrument.display_symbol.ilike(needle),
+                    Instrument.venue_symbol.ilike(needle),
+                    Instrument.base_asset.ilike(needle),
+                )
+            )
+        rows = session.execute(stmt.order_by(Instrument.display_symbol.asc())).scalars().all()
+        return [_instrument_to_dict(r) for r in rows]
+
+
+def _query_candles_payload(
+    request: Request,
+    symbol: str,
+    interval: str,
+    *,
+    limit: int | None = None,
+    start_ms: int | None = None,
+    end_ms: int | None = None,
+) -> dict[str, Any]:
+    try:
+        tf = validate_timeframe(interval)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    factory = _session_factory(request)
+    with factory() as session:
+        inst = resolve_instrument(session, symbol)
+        venue = inst.venue if inst is not None else "binance_spot"
+        venue_symbol = (
+            inst.venue_symbol
+            if inst is not None
+            else (f"{symbol.upper()}T" if symbol.upper().endswith("USD") else symbol.upper())
+        )
+
+    start_ts = datetime.fromtimestamp(start_ms / 1000.0, tz=UTC) if start_ms is not None else None
+    end_ts = datetime.fromtimestamp(end_ms / 1000.0, tz=UTC) if end_ms is not None else None
+
+    df = load_candles(
+        _data_dir(request),
+        venue_symbol,
+        interval=tf,
+        venue=venue,
+        start_ts=start_ts,
+        end_ts=end_ts,
+    )
+    if limit is not None and limit > 0 and df.height > limit:
+        df = df.tail(limit)
+
+    candles = [
+        {
+            "time": int(row["ts"].timestamp()),
+            "timestamp": int(row["ts"].timestamp() * 1000),
+            "open": float(row["open"]),
+            "high": float(row["high"]),
+            "low": float(row["low"]),
+            "close": float(row["close"]),
+            "volume": float(row["volume"]),
+        }
+        for row in df.iter_rows(named=True)
+    ]
+    coverage_start = candles[0]["time"] if candles else None
+    return {
+        "candles": candles,
+        "metadata": {
+            "isPartial": False,
+            "backfillQueued": False,
+            "historicalCoverageStart": coverage_start,
+        },
+    }
+
+
+@router.get("/market/candles")
+def get_market_candles(
+    request: Request,
+    symbol: str = Query(..., min_length=1, max_length=32),
+    interval: str = Query(default="1m"),
+    limit: int | None = Query(default=None, ge=1, le=50000),
+    start_ms: int | None = Query(default=None),
+    end_ms: int | None = Query(default=None),
+    target_time_sec: int | None = Query(default=None),
+) -> dict[str, Any]:
+    effective_end_ms = end_ms
+    if effective_end_ms is None and target_time_sec is not None:
+        effective_end_ms = target_time_sec * 1000
+    return _query_candles_payload(
+        request, symbol, interval, limit=limit, start_ms=start_ms, end_ms=effective_end_ms
+    )
+
+
+@router.post("/market-data/candles/{symbol}")
+def post_market_data_candles(
+    symbol: str, body: CandleQueryBody, request: Request
+) -> dict[str, Any]:
+    effective_end_ms = body.to_ms
+    if effective_end_ms is None and body.targetTime is not None:
+        effective_end_ms = body.targetTime * 1000
+    return _query_candles_payload(
+        request,
+        symbol,
+        body.timeframe,
+        limit=body.limit,
+        start_ms=body.from_ms,
+        end_ms=effective_end_ms,
+    )
+
+
+@router.get("/market-data/ticks/{symbol}")
+def get_market_tick(symbol: str, request: Request) -> dict[str, Any] | None:
+    hub = request.app.state.ws_hub
+    tick: dict[str, Any] | None = hub.latest_tick(symbol)
+    return tick

@@ -44,7 +44,7 @@
 ## 3. Core Architecture, Contracts & Security Model
 
 ### A. Single Pure Event-Driven `FillCore` (`spot_long_only` v1)
-- **Kill the Second Engine:** `src/services/demo/engine/orders.ts` fills every order type instantly at `0` commission and `100×` leverage. In `VITE_BACKEND_MODE=api`, `api` is the **only** trading path: demo `placeOrder` is explicitly disabled and tested to fail/throw rather than quietly executing. (`demo` remains default only for offline E2E smoke/chart preview unless `VITE_BACKEND_MODE=api` is set, with no fallback from `api` back to demo trading.)
+- **Kill the Second Engine:** `src/services/demo/engine/orders.ts` fills every order type instantly at `0` commission and `100×` leverage. `api` (`VITE_BACKEND_MODE=api`, default from Phase 3+) is the **only** live trading/data path: demo `placeOrder` is explicitly disabled and tested to fail/throw rather than quietly executing, and Phase 4 removes `src/services/demo/{engine,feed,data/*.json}` completely once `PaperBroker` replaces them.
 - **Pure Event-Driven `FillCore`:**
   - `FillCore` is a pure function: **`(state, ExecutionEvent) -> state`** — it never branches on "backtest vs paper."
   - Strategies evaluate on **closed bar `t`** and emit orders/signals for bar `t`.
@@ -146,7 +146,7 @@
 
 ### Phase 4 — `PaperBroker` (Same Pure `FillCore`), Persistence & Vetted Backtester UI *(Smallest Shippable v1 Complete)*
 - Wrap Phase 2's **exact `(state, ExecutionEvent) -> state` `FillCore`** in `PaperBroker` persisted to Postgres (`accounts`, `orders`, `fills`, `positions`, `ledger_entries`), supporting **partial close** and emitting `OrderFilled`/`PositionUpdated`/`EquityUpdated` over `/ws` for `MarketDataBridge.tsx`.
-- Disable demo `placeOrder` when `VITE_BACKEND_MODE=api` and hide unsupported `LIMIT`/`STOP`/`STOP_LIMIT`/leverage/short UI controls in Spot v1 mode.
+- Disable demo `placeOrder` and delete `src/services/demo/engine/`, `src/services/demo/feed.ts`, and `src/services/demo/data/*.json` completely (no offline fake charts or fake simulations); hide unsupported `LIMIT`/`STOP`/`STOP_LIMIT`/leverage/short UI controls in Spot v1 mode.
 - Build **Backtester UI** for built-in/vetted Python strategies (async job trigger, cancel, equity/drawdown curve, trade table, trade markers/lines on chart preserving `autoScale`, `rightOffset`, zoom, and colors) — deferring the in-browser Python authoring editor UI to post-v1.
 - Update `docs/TRADING_ENGINE.md`, `docs/DATA_LAYER.md`, `docs/INDICATORS.md`, `docs/ARCHITECTURE.md`, and `docs/testing/FEATURE_MAP.md`.
 - **Proof It Worked:**
