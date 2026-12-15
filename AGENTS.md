@@ -7,7 +7,8 @@ This file is the law. `GEMINI.md` and `.agents/rules/` are pointers to it. Read 
 1. `docs/ARCHITECTURE.md` → Section 1 routing index. Identify the subsystem.
 2. `docs/testing/FEATURE_MAP.md` → the owner directories and covering tests for that subsystem.
 3. The one feature doc in `docs/` for that subsystem (for architecture upgrade work: `docs/architecture-upgrade/upgrade-plan.md` and the latest `phase-*.md`).
-4. Open **only** the 1–2 source files the task needs.
+4. For **any UI/component work**, read `docs/DESIGN_SYSTEM.md` before writing JSX: reuse `src/components/ui/` primitives (Button, Card, Tooltip), use theme tokens, and never rebuild a card/button/tooltip.
+5. Open **only** the 1–2 source files the task needs.
 
 Never scan the repo: no `find`, no whole-tree `grep`, no listing parent folders. Stop reading as soon as you can act.
 
@@ -60,12 +61,13 @@ UI-touching changes also run `npm run test:e2e` (and `npm run test:e2e:api` once
 - No silent behaviour changes. If you spot an adjacent bug, report it; do not widen scope to fix it.
 - Fix the root cause, not the symptom, and fix the sibling call path if it shares the flaw.
 - No dead code, placeholders, or TODO comments left behind.
-- Match the existing style. Reuse existing components, hooks, and utilities instead of writing twins.
+- Match the existing style. Reuse existing components, hooks, and utilities instead of writing twins. See `docs/DESIGN_SYSTEM.md` for the UI reuse rules and primitive inventory.
 - Stop when the acceptance criteria pass. Extra polish is a separate task.
 
 ## 7. Documentation sync
 
 - Code change → update the matching feature doc in `docs/` and, if structure moved, `docs/ARCHITECTURE.md`.
+- Add, rename, or remove a primitive in `src/components/ui/` → update `docs/DESIGN_SYSTEM.md` §2 and the directory listing in `docs/UI_AND_STYLING.md`.
 - Architecture upgrade phase completed → write a new phase summary in `docs/architecture-upgrade/phase-<N>-<topic>.md` alongside updating the matching feature docs.
 - Button, workflow, or owner change → update `docs/testing/FEATURE_MAP.md`.
 - Test or gate change → update `docs/testing/TESTING.md`.

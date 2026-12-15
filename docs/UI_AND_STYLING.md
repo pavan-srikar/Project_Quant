@@ -74,6 +74,10 @@ src/
 │           ├── PositionsTab.tsx      # Open positions table with live PnL & TP/SL inputs
 │           └── TradeHistoryTable.tsx # Historical ledger of closed trades and fees
 ├── components/
+│   ├── ui/                           # Shared primitives — reuse these first (see docs/DESIGN_SYSTEM.md)
+│   │   ├── button.tsx                # Button with variants (default, destructive, outline, secondary, ghost, link, buy, sell, success, warning) & loading
+│   │   ├── card.tsx                  # Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter
+│   │   └── tooltip.tsx               # Tooltip, TooltipTrigger, TooltipContent, TooltipProvider
 │   ├── color-picker/                 # TradingView-style color picker system
 │   │   ├── ColorPicker.tsx           # Palette swatch button with inline & flyout popovers
 │   │   ├── ColorPickerContext.tsx    # Context managing flyout positioning & active target
@@ -144,6 +148,12 @@ The toolbar uses professional TradingView/CoinGlass-aligned vector iconography:
 - **Footprint**: `FootprintIcon` custom SVG depicting split Bid × Ask order flow volume cluster ladders with wicks.
 - **Liquidation Heatmap**: `Flame` from `lucide-react` representing high-leverage liquidation pools.
 - **Controls & Modals**: `Settings` and `X` from `lucide-react` for modal triggers and actions.
+
+---
+
+## 2b. Shared UI Primitives & Reuse Policy
+
+See [`docs/DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) for the canonical primitive inventory (Button, Card, Tooltip), the design-token table, the reuse decision flow, and the rules for adding new primitives. Any UI change must reuse existing primitives rather than hand-rolling a button, card, tooltip, modal shell, or icon set. Known gaps (no primitive yet): Input, Select, Modal/Dialog, Badge, Table.
 
 ---
 
