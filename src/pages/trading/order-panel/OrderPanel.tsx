@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { useAuthStore } from "../../../services/store.tsx";
 import { usePlaceOrder } from "../../../services/queries.ts";
 import { readTraderPrefs } from "../../../hooks/useTraderPreferences.ts";
 import { DisconnectedTradingBanner } from "../../../components/ConnectionIndicator.tsx";
 import type { PlaceOrderInput } from "../../../services/schemas.ts";
 import { toast } from "../../../services/toast.ts";
-import { formatNumber, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { OrderPanelProps } from "./types";
 import { OrderPanelHeader } from "./OrderPanelHeader";
 import { OrderSideSelector } from "./OrderSideSelector";
 import { OrderQuantityInput } from "./OrderQuantityInput";
 import { OrderRiskAnalysis } from "./OrderRiskAnalysis";
+
+const SPOT_ORDER_TYPE = "MARKET" as const;
 
 export function OrderPanel({
   symbol,
@@ -26,9 +27,7 @@ export function OrderPanel({
   onToggleMute,
   onOrderSuccess,
 }: OrderPanelProps) {
-  const isDemo = useAuthStore((s) => s.isDemo);
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
-  const [orderType, setOrderType] = useState<"MARKET" | "LIMIT" | "STOP">("MARKET");
   const [quantity, setQuantity] = useState(() => {
     const prefs = readTraderPrefs();
     const raw = prefs.defaultQty;
@@ -38,8 +37,6 @@ export function OrderPanel({
     }
     return "0.1";
   });
-  const [price, setPrice] = useState("");
-  const [stopPrice, setStopPrice] = useState("");
   const [takeProfit, setTakeProfit] = useState("");
   const [stopLoss, setStopLoss] = useState("");
 
@@ -63,34 +60,22 @@ export function OrderPanel({
       toast.warning("Invalid Quantity", "Maximum quantity is 1000 lots");
       return;
     }
-    if (orderType === "LIMIT" && (!price || isNaN(parseFloat(price)) || parseFloat(price) <= 0)) {
-      toast.warning("Missing Price", "Limit orders require a valid price");
-      return;
-    }
-    if (
-      orderType === "STOP" &&
-      (!stopPrice || isNaN(parseFloat(stopPrice)) || parseFloat(stopPrice) <= 0)
-    ) {
-      toast.warning("Missing Stop Price", "Stop orders require a valid stop price");
-      return;
-    }
+
     const input: PlaceOrderInput = {
       accountId,
       symbol,
       side,
-      type: orderType as PlaceOrderInput["type"],
+      type: SPOT_ORDER_TYPE,
       quantity: qty,
     };
 
-    if (orderType === "LIMIT" && price) input.price = parseFloat(price);
-    if (orderType === "STOP" && stopPrice) input.stopPrice = parseFloat(stopPrice);
     if (takeProfit) input.takeProfit = parseFloat(takeProfit) || undefined;
     if (stopLoss) input.stopLoss = parseFloat(stopLoss) || undefined;
 
     const doSubmit = () =>
       placeOrder.mutateAsync(input, {
         onSuccess: () => {
-          toast.success("Order Sent", `${side} ${qty} ${symbol} (${orderType})`);
+          toast.success("Order Sent", `${side} ${qty} ${symbol} (${SPOT_ORDER_TYPE})`);
           onOrderSuccess?.();
         },
         onError: (err: unknown) => {
@@ -116,7 +101,7 @@ export function OrderPanel({
         },
       });
 
-    if (oneClick && orderType === "MARKET") {
+    if (oneClick) {
       doSubmit().catch(() => {});
       return;
     }
@@ -126,10 +111,8 @@ export function OrderPanel({
         accountId,
         symbol,
         side,
-        type: orderType,
+        type: SPOT_ORDER_TYPE,
         quantity: qty,
-        price: input.price,
-        stopPrice: input.stopPrice,
         takeProfit: input.takeProfit,
         stopLoss: input.stopLoss,
         _submit: doSubmit,
@@ -151,50 +134,17 @@ export function OrderPanel({
       />
 
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-        {/* Side and Order Type Selection */}
+        {/* Side Selection & Spot v1 MARKET Badge */}
         <OrderSideSelector
           side={side}
           onSelectSide={setSide}
-          orderType={orderType}
-          onSelectOrderType={setOrderType}
+          orderType={SPOT_ORDER_TYPE}
+          onSelectOrderType={() => {}}
           tick={tick}
         />
 
         {/* Quantity */}
         <OrderQuantityInput quantity={quantity} setQuantity={setQuantity} />
-
-        {/* Limit Price */}
-        {orderType === "LIMIT" && (
-          <div>
-            <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-semibold">
-              Price
-            </label>
-            <input
-              type="number"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              placeholder={tick ? formatNumber(side === "BUY" ? tick.ask : tick.bid, 5) : ""}
-              className="w-full mt-1 text-sm font-mono rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-100 px-3 py-1.5 outline-none focus:border-[#2962ff] transition-colors"
-              step="0.00001"
-            />
-          </div>
-        )}
-
-        {/* Stop Price */}
-        {orderType === "STOP" && (
-          <div>
-            <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-semibold">
-              Stop Price
-            </label>
-            <input
-              type="number"
-              value={stopPrice}
-              onChange={(e) => setStopPrice(e.target.value)}
-              className="w-full mt-1 text-sm font-mono rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-100 px-3 py-1.5 outline-none focus:border-[#2962ff] transition-colors"
-              step="0.00001"
-            />
-          </div>
-        )}
 
         {/* TP / SL */}
         <div className="grid grid-cols-2 gap-2">
@@ -235,17 +185,7 @@ export function OrderPanel({
           accountBalance={accountBalance}
         />
 
-        {isDemo && (
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-2.5 text-center">
-            <p className="text-amber-400 text-[10px] font-bold uppercase tracking-wider">
-              Demo Mode
-            </p>
-            <p className="text-neutral-400 text-xs mt-0.5">
-              Trading is disabled in demo mode
-            </p>
-          </div>
-        )}
-        {!isDemo && !isFeedConnected && <DisconnectedTradingBanner />}
+        {!isFeedConnected && <DisconnectedTradingBanner />}
         <button
           type="button"
           className={cn(
@@ -255,15 +195,13 @@ export function OrderPanel({
               : "bg-[#f6465d] hover:bg-[#f6465d]/90 shadow-[#f6465d]/25",
           )}
           onClick={handleSubmit}
-          disabled={!accountId || placeOrder.isPending || isDemo || !isFeedConnected}
+          disabled={!accountId || placeOrder.isPending || !isFeedConnected}
         >
-          {isDemo
-            ? "Demo — Trading Disabled"
-            : !isFeedConnected
-              ? "Disconnected — Trading Disabled"
-              : placeOrder.isPending
-                ? "Placing…"
-                : `${side === "BUY" ? "Buy" : "Sell"} ${quantity} ${symbol}`}
+          {!isFeedConnected
+            ? "Disconnected — Trading Disabled"
+            : placeOrder.isPending
+              ? "Placing…"
+              : `${side === "BUY" ? "Buy" : "Sell"} ${quantity} ${symbol}`}
         </button>
 
         {placeOrder.isError && (

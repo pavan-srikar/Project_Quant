@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import duckdb
@@ -56,61 +58,64 @@ def load_multi_asset_daily_returns(
         raise ValueError("Efficient Frontier requires at least 2 symbols")
 
     con = duckdb.connect(database=":memory:")
-    try:
-        con.execute("SET TimeZone = 'UTC'")
-        ctes: list[str] = []
-        joins: list[str] = []
-        select_cols: list[str] = ["s0.day AS day"]
-        where_parts: list[str] = []
-        if start_ts is not None:
-            start_iso = start_ts.astimezone(UTC).isoformat()
-            where_parts.append(f"ts >= TIMESTAMPTZ '{start_iso}'")
-        if end_ts is not None:
-            end_iso = end_ts.astimezone(UTC).isoformat()
-            where_parts.append(f"ts <= TIMESTAMPTZ '{end_iso}'")
-        where_sql = f"WHERE {' AND '.join(where_parts)}" if where_parts else ""
+    with ExitStack() as stack:
+        tmp_root = Path(stack.enter_context(TemporaryDirectory(prefix="pq_ef_rest_")))
+        try:
+            con.execute("SET TimeZone = 'UTC'")
+            ctes: list[str] = []
+            joins: list[str] = []
+            select_cols: list[str] = ["s0.day AS day"]
+            where_parts: list[str] = []
+            if start_ts is not None:
+                start_iso = start_ts.astimezone(UTC).isoformat()
+                where_parts.append(f"ts >= TIMESTAMPTZ '{start_iso}'")
+            if end_ts is not None:
+                end_iso = end_ts.astimezone(UTC).isoformat()
+                where_parts.append(f"ts <= TIMESTAMPTZ '{end_iso}'")
+            where_sql = f"WHERE {' AND '.join(where_parts)}" if where_parts else ""
 
-        for idx, sym in enumerate(clean_syms):
-            files = _resolve_symbol_parquets(data_dir, sym, venue=venue)
-            if files:
-                glob_list = ", ".join(f"'{p.as_posix()}'" for p in files)
-                source_expr = f"read_parquet([{glob_list}])"
-            elif allow_rest_fallback:
-                rest_df = fetch_rest_candles(
-                    sym,
-                    interval="1d",
-                    venue=venue,
-                    limit=1000,
-                    start_ms=int(start_ts.timestamp() * 1000) if start_ts else None,
-                    end_ms=int(end_ts.timestamp() * 1000) if end_ts else None,
+            for idx, sym in enumerate(clean_syms):
+                files = _resolve_symbol_parquets(data_dir, sym, venue=venue)
+                if files:
+                    glob_list = ", ".join(f"'{p.as_posix()}'" for p in files)
+                    source_expr = f"read_parquet([{glob_list}])"
+                elif allow_rest_fallback:
+                    rest_df = fetch_rest_candles(
+                        sym,
+                        interval="1d",
+                        venue=venue,
+                        limit=1000,
+                        start_ms=int(start_ts.timestamp() * 1000) if start_ts else None,
+                        end_ms=int(end_ts.timestamp() * 1000) if end_ts else None,
+                    )
+                    if rest_df.is_empty():
+                        raise ValueError(f"No daily candles available for {venue}:{sym}")
+                    tmp_pq = tmp_root / f"rest_{idx}.parquet"
+                    rest_df.write_parquet(tmp_pq)
+                    source_expr = f"read_parquet(['{tmp_pq.as_posix()}'])"
+                else:
+                    raise ValueError(f"No Parquet candle partitions found for {venue}:{sym}")
+
+                ctes.append(
+                    f"s{idx} AS ("
+                    "SELECT DATE_TRUNC('day', ts AT TIME ZONE 'UTC') AS day, "
+                    "arg_max(close, ts) AS close "
+                    f"FROM {source_expr} {where_sql} GROUP BY 1"
+                    ")"
                 )
-                if rest_df.is_empty():
-                    raise ValueError(f"No daily candles available for {venue}:{sym}")
-                con.register(f"rest_tbl_{idx}", rest_df.to_arrow())
-                source_expr = f"rest_tbl_{idx}"
-            else:
-                raise ValueError(f"No Parquet candle partitions found for {venue}:{sym}")
+                if idx > 0:
+                    joins.append(f"INNER JOIN s{idx} ON s0.day = s{idx}.day")
+                    select_cols.append(f"s{idx}.close AS close_{idx}")
+                else:
+                    select_cols.append("s0.close AS close_0")
 
-            ctes.append(
-                f"s{idx} AS ("
-                "SELECT DATE_TRUNC('day', ts AT TIME ZONE 'UTC') AS day, "
-                "arg_max(close, ts) AS close "
-                f"FROM {source_expr} {where_sql} GROUP BY 1"
-                ")"
+            sql = (
+                f"WITH {', '.join(ctes)} "
+                f"SELECT {', '.join(select_cols)} FROM s0 {' '.join(joins)} ORDER BY s0.day ASC"
             )
-            if idx > 0:
-                joins.append(f"INNER JOIN s{idx} ON s0.day = s{idx}.day")
-                select_cols.append(f"s{idx}.close AS close_{idx}")
-            else:
-                select_cols.append("s0.close AS close_0")
-
-        sql = (
-            f"WITH {', '.join(ctes)} "
-            f"SELECT {', '.join(select_cols)} FROM s0 {' '.join(joins)} ORDER BY s0.day ASC"
-        )
-        rows = con.execute(sql).fetchall()
-    finally:
-        con.close()
+            rows = con.execute(sql).fetchall()
+        finally:
+            con.close()
 
     if len(rows) < 3:
         raise ValueError(

@@ -31,18 +31,19 @@ src/
 
 ---
 
-## 2. 24h Ticker Change Tracking (`useTickerChanges.ts`)
+## 2. 24h Ticker Change & Live Watchlist Prices (`useTickerChanges.ts`)
 
-`useTickerChanges.ts` keeps 24h percentage changes (`change24h`) synchronized across watchlist rows:
-- Initializes immediately from `getCachedTickers()`, subscribes to `onTickersUpdated`, and polls `getBinanceTickers()` every 15s (with `.catch()` and unmount cleanup).
-- Indexes changes by `symbol`, `binancePair`, and `baseAsset` via a shared `buildChangeMap()` helper.
+`useTickerChanges.ts` keeps 24h percentage changes (`change24h`) and Bid/Ask prices synchronized across watchlist rows:
+- Initializes immediately from `getCachedTickers()` (`pq_binance_tickers_v2`, up to `1500` ranked Spot + Futures rows), subscribes to `onTickersUpdated`, and polls `getBinanceTickers()` every 15s (with `.catch()` and unmount cleanup).
+- Seeds missing or stale (`> 15s`) ticks (`seedMissingTicks`) across both `row.symbol` and `row.binancePair` fallbacks, and resolves any still-missing watchlist symbols via `getKnownPrice()` / single-symbol `fetchSinglePrice()` lookups so smaller Spot/Futures coins never remain stuck on `--`.
+- Indexes changes by `symbol`, `binancePair`, and `baseAsset` via a shared `buildChangeIndex()` helper.
 
 ---
 
-## 3. Custom Watchlist Persistence (`watchlistSlice.ts`)
+## 3. Custom Watchlist Persistence (`watchlistSlice.ts` + Postgres)
 
 Users can create multiple named watchlists (e.g., "Main", "Favorites", "DeFi"):
-- Data is saved in `localStorage` under `oc_user_watchlists` (plus `oc_active_watchlist_id` and `oc_flagged_symbols`; legacy `oc_user_watchlist` / `watchlist_favorites` keys are migrated on load).
+- **Authoritative Postgres Storage (Cross-Browser Sync)**: On boot, `hydrateAndBindWatchlistSync` runs one-time migration (`POST /api/persistence/migrate` — only importing local watchlists if the DB `watchlists` table is empty so new browsers cannot overwrite saved DB state), hydrates Zustand directly from `GET /api/persistence/state` (`hydrateWatchlists`), clears legacy `oc_user_watchlists` / `oc_user_watchlist` / `oc_active_watchlist_id` / `oc_flagged_symbols` browser copies, and binds all watchlist CRUD actions to persist atomically to Postgres via `PUT /api/persistence/watchlists` (`watchlists` and `workspace_state` tables). LocalStorage fallback persists only in `MODE === "test"` unit runs.
 - Symbols can be added, removed, flagged (`flaggedSymbols` red ribbon toggle viewed under the `Flagged` tab), and dragged to reorder within a watchlist (inserting above the top-highlighted target row).
 - **Inactive instruments stay visible** inside a user watchlist or the Flagged tab so they can still be inspected and removed; only the `All` catalog hides entries with `isActive === false`, and its badge counts visible rows.
 

@@ -5,7 +5,8 @@ import { TF_INTERVAL_MS, type Timeframe } from "../constants.ts";
 import type { LoadMoreState } from "./types.ts";
 
 export const LOAD_MORE_THRESHOLD = 20; // trigger when fewer than N bars remain on the left
-export const LOAD_MORE_WINDOW = 500; // how many interval-widths to fetch per extension
+export const LOAD_MORE_WINDOW = 1000; // how many interval-widths to fetch per backward extension
+export const FORWARD_LOAD_WINDOW = 5000; // how many interval-widths to fetch per forward fill
 
 export function getSeriesOldestMs(
   series: ISeriesApi<"Candlestick">,
@@ -54,8 +55,8 @@ export function fetchOlderRange(
   state: LoadMoreState,
   onLoaded: (bars: Candle[]) => void,
 ): void {
-  const windowMs =
-    LOAD_MORE_WINDOW * (TF_INTERVAL_MS[timeframe as Timeframe] ?? 60_000);
+  const intervalMs = TF_INTERVAL_MS[timeframe as Timeframe] ?? 60_000;
+  const windowMs = (LOAD_MORE_WINDOW - 1) * intervalMs;
   api
     .getCandles(symbol, timeframe, undefined, { fromMs: toMs - windowMs, toMs })
     .then((bars) => {
@@ -115,12 +116,11 @@ export function isLoadForwardEligible(
   timeframe: string,
   getCandles?: () => readonly any[],
   hasUserPannedOrZoomedRef?: { current: boolean },
-  isUserInteractingRef?: { current: boolean },
+  _isUserInteractingRef?: { current: boolean },
   tfCooldownUntilRef?: { current: number },
 ): boolean {
   if (tfCooldownUntilRef && Date.now() < tfCooldownUntilRef.current) return false;
   if (hasUserPannedOrZoomedRef && !hasUserPannedOrZoomedRef.current) return false;
-  if (isUserInteractingRef && !isUserInteractingRef.current) return false;
   if (state.loadingForward) return false;
   const barsInfo = series.barsInLogicalRange(range);
   if ((barsInfo?.barsAfter ?? Number.POSITIVE_INFINITY) > LOAD_MORE_THRESHOLD) {
@@ -141,7 +141,7 @@ export function fetchNewerRange(
   onLoaded: (bars: Candle[], isForward?: boolean) => void,
 ): void {
   const windowMs =
-    LOAD_MORE_WINDOW * (TF_INTERVAL_MS[timeframe as Timeframe] ?? 60_000);
+    FORWARD_LOAD_WINDOW * (TF_INTERVAL_MS[timeframe as Timeframe] ?? 60_000);
   const toMs = Math.min(Date.now(), fromMs + windowMs);
   state.loadingForward = true;
   api

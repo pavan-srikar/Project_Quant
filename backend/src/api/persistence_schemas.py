@@ -30,6 +30,14 @@ class ChartTemplatePayload(BaseModel):
     panels: list[dict[str, Any]] = Field(default_factory=list)
 
 
+class SyncWatchlistsRequest(BaseModel):
+    """Authoritative full watchlist + workspace flag state stored in Postgres."""
+
+    watchlists: list[WatchlistPayload] = Field(default_factory=list)
+    active_watchlist_id: str | None = None
+    flagged_symbols: list[str] = Field(default_factory=list)
+
+
 class MigratePersistenceRequest(BaseModel):
     """Scoped migration payload for the exact 6 DB-bound localStorage keys."""
 

@@ -1,7 +1,6 @@
 import type { IChartApi } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { prefetchCandles, useCandles } from "../../services/queries.ts";
+import { useCandles } from "../../services/queries.ts";
 import { useTradingStore } from "../../services/store.tsx";
 import { setRepositoryAnchor } from "../../services/market-data/index.ts";
 import type { Candle } from "../../services/schemas.ts";
@@ -45,19 +44,6 @@ export function useChartViewportController(
     }
   }, [timeframe]);
 
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    if (!selectedSymbol || replayVersion) return;
-    const timer = setTimeout(() => {
-      const commonTfs: Timeframe[] = ["15m", "1h", "4h", "1d"];
-      for (const tf of commonTfs) {
-        if (tf === timeframe) continue;
-        prefetchCandles(queryClient, selectedSymbol, tf, 1_000);
-      }
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [selectedSymbol, timeframe, replayVersion, queryClient]);
-
   const { data: candles = [], isFetching: candlesLoading } = useCandles(
     selectedSymbol,
     timeframe,
@@ -65,6 +51,29 @@ export function useChartViewportController(
     replayVersion,
     historicalTargetTime,
   );
+
+  // If the user pans forward from historical mode all the way to the live edge,
+  // clear the pinned target timestamp so subsequent refreshes stay live.
+  useEffect(() => {
+    if (
+      historicalTargetTime === undefined ||
+      candlesLoading ||
+      candles.length === 0 ||
+      allCandles.length <= candles.length
+    ) {
+      return;
+    }
+    const tfSec = (TF_INTERVAL_MS[timeframe] ?? 3600_000) / 1000;
+    const liveThresholdSec = Math.max(86400 * 3, tfSec * 6);
+    const candlesLastTime = Number(candles[candles.length - 1]?.time ?? 0);
+    const newestTime = Number(allCandles[allCandles.length - 1]?.time ?? 0);
+    if (
+      newestTime > candlesLastTime &&
+      Math.floor(Date.now() / 1000) - newestTime <= liveThresholdSec
+    ) {
+      setHistoricalTargetTime(undefined);
+    }
+  }, [allCandles, candles, candlesLoading, historicalTargetTime, timeframe]);
 
   const onTimeframeChange = useCallback(
     (tf: Timeframe) => {
@@ -89,19 +98,26 @@ export function useChartViewportController(
             : (timeScaleState?.rightMarginBars ?? (scrollPos > 0 ? scrollPos : 0));
 
           const nowSec = Math.floor(Date.now() / 1000);
+          const curTfSec = (TF_INTERVAL_MS[timeframe] ?? 3600_000) / 1000;
+          const liveThresholdSec = Math.max(86400 * 3, curTfSec * 6);
           const vrToSec = hasValidVr ? (vr.to as number) : 0;
-          // If the visible right edge is more than 3 days in the past, it CANNOT be live edge
-          const isHistoricalTime = vrToSec > 0 && (nowSec - vrToSec > 86400 * 3);
-          const isAtLiveEdge = !isHistoricalTime && totalBars > 0 && lr
+          const lastBar = displayCandles[displayCandles.length - 1];
+          const lastBarTime = lastBar ? Number(lastBar.time) : 0;
+          const isLastBarLive = lastBarTime > 0 && (nowSec - lastBarTime <= liveThresholdSec);
+          const isRightEdgeVisible = totalBars > 0 && lr
             ? (rightBarIdx >= totalBars - 2 && rightMarginBars <= 20)
             : false;
+          // If the visible right edge is at live data, never treat a wide zoom as historical
+          const isHistoricalTime = vrToSec > 0 && (nowSec - vrToSec > liveThresholdSec) && !(isRightEdgeVisible && isLastBarLive);
+          const isAtLiveEdge = !isHistoricalTime && totalBars > 0 && lr
+            ? (rightBarIdx >= totalBars - 2 && rightMarginBars <= 20)
+            : !isHistoricalTime;
           const barCount = lr ? Math.round(lr.to - lr.from) : (timeScaleState?.visibleBars || 80);
 
           const fromTime = hasValidVr ? (vr.from as number) : 0;
           const toTime = hasValidVr ? (vr.to as number) : 0;
           const centerTime = hasValidVr ? Math.round((fromTime + toTime) / 2) : 0;
           const candleAtRight = rightBarIdx >= 0 && rightBarIdx < displayCandles.length ? displayCandles[rightBarIdx] : null;
-          const curTfSec = (TF_INTERVAL_MS[timeframe] ?? 3600_000) / 1000;
           const lastVisibleEndTime = candleAtRight ? Number(candleAtRight.time) + curTfSec : (toTime > 0 ? toTime : undefined);
           const lastVisibleTime = candleAtRight ? Number(candleAtRight.time) : (timeScaleState?.lastVisibleTime ?? (toTime > 0 ? toTime : undefined));
 
@@ -123,7 +139,12 @@ export function useChartViewportController(
       useTradingStore.getState().setChartViewportAnchor(anchor);
       if (anchor && anchor.fromTime > 0) {
         setRepositoryAnchor(anchor);
-        setHistoricalTargetTime(anchor.centerTime);
+        // Pass the right edge so /market/candles (which treats target_time_sec as end_ms)
+        // includes both the right visible candle and the preceding window.
+        const nowSec = Math.floor(Date.now() / 1000);
+        setHistoricalTargetTime(
+          Math.min(nowSec, Math.round(anchor.lastVisibleEndTime ?? anchor.toTime ?? anchor.centerTime)),
+        );
       } else {
         setRepositoryAnchor(null);
         setHistoricalTargetTime(undefined);

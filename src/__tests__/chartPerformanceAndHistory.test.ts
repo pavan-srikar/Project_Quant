@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { makeResolveCtx } from "../lib/chart-plugins/drawing-tools/coords.ts";
 import {
+  FORWARD_LOAD_WINDOW,
   getSeriesOldestMs,
+  isLoadForwardEligible,
   isLoadMoreEligible,
   makeHistoryLoader,
 } from "../pages/trading/chart/chartHistoryLoader.ts";
@@ -732,5 +734,34 @@ describe("Chart Performance & History Preserving Tests", () => {
     frameLatestCandles(mockChart, 1000, false, null, resolved);
     expect(applyOptionsSpy).toHaveBeenCalledWith({ barSpacing: 1.5, rightOffset: 6 });
     expect(setVisibleLogicalRangeSpy).toHaveBeenCalledWith({ from: -94, to: 1006 });
+  });
+
+  it("isLoadForwardEligible streams missing forward gaps continuously once user interacted", () => {
+    expect(FORWARD_LOAD_WINDOW).toBeGreaterThanOrEqual(5000);
+    const mockSeries: any = {
+      barsInLogicalRange: () => ({ barsAfter: 3 }),
+    };
+    const state: any = {
+      loading: false,
+      loadingForward: false,
+      noMoreData: false,
+      lastFetchedBeforeMs: 0,
+      fetchFromMs: 0,
+    };
+    const oldCandles = [{ time: Math.floor(Date.now() / 1000) - 86400 * 30 }];
+    const hasPannedRef = { current: true };
+    const pointerReleasedRef = { current: false };
+
+    expect(
+      isLoadForwardEligible(
+        state,
+        mockSeries,
+        { from: 0, to: 20 } as any,
+        "30m",
+        () => oldCandles,
+        hasPannedRef,
+        pointerReleasedRef,
+      ),
+    ).toBe(true);
   });
 });

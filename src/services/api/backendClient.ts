@@ -11,8 +11,9 @@ import type {
   Symbol,
 } from "../schemas.ts";
 import type { MarketDataCandlesPayload, MarketDataTick } from "./market-data.ts";
-import { migrateLocalStorageToBackend, type LocalMigrationPayload } from "./migrateLocalState.ts";
+import { hydrateAndBindWatchlistSync } from "./migrateLocalState.ts";
 import { request } from "./request.ts";
+import { createShortTtlFetcher } from "./shortTtlCache.ts";
 
 export interface BackendInstrumentDto {
   id: string;
@@ -74,11 +75,15 @@ const API_USER = {
   createdAt: new Date(0).toISOString(),
 };
 
+const symbolsRead = createShortTtlFetcher(3_000, async () => {
+  const rows = await request<BackendInstrumentDto[]>("/instruments");
+  return rows.map(mapInstrumentToSymbol);
+});
+const accountsRead = createShortTtlFetcher(3_000, () => request<Account[]>("/paper/accounts"));
+
 function triggerLocalMigration(): void {
-  if (typeof localStorage === "undefined") return;
-  void migrateLocalStorageToBackend((payload: LocalMigrationPayload) =>
-    request("/persistence/migrate", { method: "POST", body: JSON.stringify(payload) }),
-  ).catch(() => {});
+  if (import.meta.env.MODE === "test") return;
+  void hydrateAndBindWatchlistSync(request);
 }
 
 export const backendApi = {
@@ -97,7 +102,7 @@ export const backendApi = {
   getMe: () => Promise.resolve(API_USER),
 
   // ── PaperBroker accounts & ledger ──
-  getMyAccounts: () => request<Account[]>("/paper/accounts"),
+  getMyAccounts: () => accountsRead.get(),
   getAccount: (id = DEFAULT_PAPER_ACCOUNT_ID) =>
     request<Account>(`/paper/account?account_id=${encodeURIComponent(id)}`),
   getEquityHistory: (_id?: string) => Promise.resolve<EquityPoint[]>([]),
@@ -139,10 +144,9 @@ export const backendApi = {
   },
 
   // ── Instruments & market data ──
-  getSymbols: async (): Promise<Symbol[]> => {
+  getSymbols: (): Promise<Symbol[]> => {
     triggerLocalMigration();
-    const rows = await request<BackendInstrumentDto[]>("/instruments");
-    return rows.map(mapInstrumentToSymbol);
+    return symbolsRead.get();
   },
 
   registerInstrument: async (input: {
@@ -151,10 +155,12 @@ export const backendApi = {
     tickSize?: number;
     market?: "spot" | "futures";
   }): Promise<Symbol> => {
+    symbolsRead.invalidate();
     const dto = await request<BackendInstrumentDto>("/instruments/register", {
       method: "POST",
       body: JSON.stringify(input),
     });
+    symbolsRead.invalidate();
     return mapInstrumentToSymbol(dto);
   },
 
@@ -246,14 +252,7 @@ export const backendApi = {
     }>(`/paper/closed-positions?account_id=${encodeURIComponent(accountId)}&page=${page}`),
   getClosedPositionsSummary: (_accountId?: string, _from?: string, _to?: string) =>
     Promise.resolve({
-      realizedPnl: 0,
-      trades: 0,
-      wins: 0,
-      losses: 0,
-      pnl: 0,
-      commission: 0,
-      swap: 0,
-      tradeCount: 0,
+      realizedPnl: 0, trades: 0, wins: 0, losses: 0, pnl: 0, commission: 0, swap: 0, tradeCount: 0,
     }),
   getFillQuality: (_accountId?: string) =>
     Promise.resolve({ avgScore: null as number | null, count: 0, entries: [] }),

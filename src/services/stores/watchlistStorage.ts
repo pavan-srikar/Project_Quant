@@ -13,6 +13,18 @@ export const DEFAULT_WATCHLIST_SYMBOLS = [
   "ADAUSD",
 ];
 
+export function clearLocalWatchlistStorage(): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.removeItem("oc_user_watchlists");
+    localStorage.removeItem("oc_user_watchlist");
+    localStorage.removeItem("oc_active_watchlist_id");
+    localStorage.removeItem("oc_flagged_symbols");
+  } catch {
+    /* ignore */
+  }
+}
+
 export function loadWatchlists(): UserWatchlist[] {
   try {
     const raw = localStorage.getItem("oc_user_watchlists");
@@ -45,9 +57,11 @@ export function loadWatchlists(): UserWatchlist[] {
   const fallback: UserWatchlist[] = [
     { id: "main", name: "Main", symbols: DEFAULT_WATCHLIST_SYMBOLS },
   ];
-  try {
-    localStorage.setItem("oc_user_watchlists", JSON.stringify(fallback));
-  } catch {}
+  if (import.meta.env.MODE === "test") {
+    try {
+      localStorage.setItem("oc_user_watchlists", JSON.stringify(fallback));
+    } catch {}
+  }
   return fallback;
 }
 

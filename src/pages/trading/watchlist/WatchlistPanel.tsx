@@ -45,14 +45,12 @@ export function WatchlistPanel({
   const [draggedSymbol, setDraggedSymbol] = useState<string | null>(null);
   const [dragOverSymbol, setDragOverSymbol] = useState<string | null>(null);
 
-  // 24h Price change % hook
-  const tickerChanges = useTickerChanges();
-
   // Current active watchlist object
   const activeWatchlist = useMemo(
     () => watchlists.find((w) => w.id === activeWatchlistId) || watchlists[0],
     [watchlists, activeWatchlistId],
   );
+  const tickerChanges = useTickerChanges(activeWatchlist?.symbols ?? []);
 
   // Map user's ordered watchlist symbols to symbol data
   const currentWatchlistItems = useMemo(() => {

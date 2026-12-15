@@ -13,7 +13,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from quant_engine.data import fetch_rest_candles, load_candles, validate_timeframe
+from api.market_cache import (
+    cached_load_candles,
+    cached_rest_candles,
+    merge_parquet_and_rest,
+    serialize_candle_rows,
+)
+from quant_engine.data import fetch_rest_candles, validate_timeframe
 from quant_engine.db.models import Instrument
 
 router = APIRouter(prefix="/api", tags=["market"])
@@ -151,52 +157,47 @@ def _query_candles_payload(
     start_ts = datetime.fromtimestamp(start_ms / 1000.0, tz=UTC) if start_ms is not None else None
     end_ts = datetime.fromtimestamp(end_ms / 1000.0, tz=UTC) if end_ms is not None else None
 
-    df = load_candles(
-        _data_dir(request),
-        venue_symbol,
-        interval=tf,
-        venue=venue,
-        start_ts=start_ts,
-        end_ts=end_ts,
-    )
+    df = cached_load_candles(_data_dir(request), venue_symbol, interval=tf, venue=venue)
+    last_parquet_ms = int(df.tail(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
+    if start_ts is not None:
+        df = df.filter(pl.col("ts") >= start_ts)
+    if end_ts is not None:
+        df = df.filter(pl.col("ts") <= end_ts)
+
     if request.app.state.config.enable_upstream_rest:
-        last_parquet_ms = (
-            int(df.tail(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
-        )
         needs_rest = df.is_empty() or (end_ms is None) or (end_ms > last_parquet_ms)
         if needs_rest:
             try:
-                rest_df = fetch_rest_candles(
-                    venue_symbol,
+                is_ranged = start_ms is not None and end_ms is not None
+                req_limit = limit if is_ranged else (limit or 1000)
+                ttl = 60.0 if is_ranged else 15.0
+                cache_key = (venue, venue_symbol.upper(), tf, req_limit, start_ms, end_ms)
+                rest_df = cached_rest_candles(
+                    cache_key,
+                    ttl,
+                    lambda: fetch_rest_candles(
+                        venue_symbol,
+                        interval=tf,
+                        venue=venue,
+                        limit=req_limit,
+                        start_ms=start_ms,
+                        end_ms=end_ms,
+                    ),
+                )
+                df = merge_parquet_and_rest(
+                    df,
+                    rest_df,
                     interval=tf,
-                    venue=venue,
-                    limit=limit or 1000,
+                    last_parquet_ms=last_parquet_ms,
                     start_ms=start_ms,
                     end_ms=end_ms,
                 )
-                if not rest_df.is_empty():
-                    df = (
-                        rest_df
-                        if df.is_empty()
-                        else pl.concat([df, rest_df]).unique(subset=["ts"], keep="last").sort("ts")
-                    )
             except Exception:
                 pass
     if limit is not None and limit > 0 and df.height > limit:
         df = df.tail(limit)
 
-    candles = [
-        {
-            "time": int(row["ts"].timestamp()),
-            "timestamp": int(row["ts"].timestamp() * 1000),
-            "open": float(row["open"]),
-            "high": float(row["high"]),
-            "low": float(row["low"]),
-            "close": float(row["close"]),
-            "volume": float(row["volume"]),
-        }
-        for row in df.iter_rows(named=True)
-    ]
+    candles = serialize_candle_rows(df)
     coverage_start = candles[0]["time"] if candles else None
     return {
         "candles": candles,

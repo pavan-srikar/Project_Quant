@@ -1,4 +1,9 @@
 import type { ChartTemplate } from "./chart-templates";
+import {
+  applyBackendWatchlistState,
+  getCurrentWatchlistSnapshot,
+  setWatchlistSyncSink,
+} from "../stores/watchlistSlice.ts";
 
 export const MIGRATION_DONE_KEY = "pq_pg_migrated_v1";
 
@@ -73,6 +78,70 @@ export function collectDbBoundLocalState(storage: Storage = localStorage): Local
 }
 
 let inflightMigration: Promise<void> | null = null;
+
+let inflightHydration: Promise<void> | null = null;
+let hydrationCompleted = false;
+
+interface PersistedStateDto {
+  watchlists?: Array<{ id: string; name: string; symbols: string[] }>;
+  active_watchlist_id?: string | null;
+  flagged_symbols?: string[];
+}
+
+export async function hydrateAndBindWatchlistSync(
+  req: <T>(path: string, opts?: RequestInit) => Promise<T>,
+): Promise<void> {
+  setWatchlistSyncSink((payload) => {
+    void req("/persistence/watchlists", {
+      method: "PUT",
+      body: JSON.stringify({
+        watchlists: payload.watchlists,
+        active_watchlist_id: payload.activeWatchlistId,
+        flagged_symbols: payload.flaggedSymbols,
+      }),
+    }).catch(() => {});
+  });
+
+  if (hydrationCompleted) return;
+  if (inflightHydration) return inflightHydration;
+
+  inflightHydration = (async () => {
+    try {
+      if (typeof localStorage !== "undefined") {
+        await migrateLocalStorageToBackend((payload) =>
+          req("/persistence/migrate", { method: "POST", body: JSON.stringify(payload) }),
+        ).catch(() => {});
+      }
+      const state = await req<PersistedStateDto>("/persistence/state");
+      if (Array.isArray(state.watchlists) && state.watchlists.length > 0) {
+        applyBackendWatchlistState({
+          watchlists: state.watchlists,
+          activeWatchlistId: state.active_watchlist_id,
+          flaggedSymbols: state.flagged_symbols ?? [],
+        });
+      } else {
+        const snap = getCurrentWatchlistSnapshot();
+        if (snap && snap.watchlists.length > 0) {
+          await req("/persistence/watchlists", {
+            method: "PUT",
+            body: JSON.stringify({
+              watchlists: snap.watchlists,
+              active_watchlist_id: snap.activeWatchlistId,
+              flagged_symbols: snap.flaggedSymbols,
+            }),
+          });
+        }
+      }
+      hydrationCompleted = true;
+    } catch {
+      /* backend offline / unreachable */
+    } finally {
+      inflightHydration = null;
+    }
+  })();
+
+  return inflightHydration;
+}
 
 export async function migrateLocalStorageToBackend(
   postMigrate: (payload: LocalMigrationPayload) => Promise<unknown>,

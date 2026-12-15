@@ -32,23 +32,46 @@ export function onTickersUpdated(cb: TickerListener): () => void {
   };
 }
 
-let _cachedTickers: BinanceSearchResult[] = Object.entries(CRYPTO_NAMES).map(([base, name]) => {
-  const symbol = `${base}USD`;
-  const saved = _savedPrices[symbol] ?? 0;
-  const savedChange = _savedChanges[symbol] ?? _savedChanges[`${base}USDT`] ?? 0;
-  return {
-    symbol,
-    binancePair: `${base}USDT`,
-    baseAsset: base,
-    displayName: name,
-    price: saved,
-    change24h: savedChange,
-    volume24h: 1000000,
-    tickSize: base === "DOGE" ? 0.0001 : base === "SHIB" || base === "PEPE" ? 0.00000001 : 0.01,
-    market: "spot",
-  };
-});
-let _lastFetchTime = 0;
+const TICKERS_CACHE_KEY = "pq_binance_tickers_v2";
+const TICKERS_CACHE_TTL_MS = 5 * 60_000;
+
+function readSavedTickers(): BinanceSearchResult[] | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(TICKERS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { at?: number; rows?: BinanceSearchResult[] };
+    if (!Array.isArray(parsed.rows) || parsed.rows.length === 0) return null;
+    if (typeof parsed.at === "number" && Date.now() - parsed.at < TICKERS_CACHE_TTL_MS) {
+      return parsed.rows;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+const initialSaved = readSavedTickers();
+let _cachedTickers: BinanceSearchResult[] =
+  initialSaved ??
+  Object.entries(CRYPTO_NAMES).map(([base, name]) => {
+    const symbol = `${base}USD`;
+    const saved = _savedPrices[symbol] ?? 0;
+    const savedChange = _savedChanges[symbol] ?? _savedChanges[`${base}USDT`] ?? 0;
+    return {
+      symbol,
+      binancePair: `${base}USDT`,
+      baseAsset: base,
+      displayName: name,
+      price: saved,
+      change24h: savedChange,
+      volume24h: 1000000,
+      tickSize: base === "DOGE" ? 0.0001 : base === "SHIB" || base === "PEPE" ? 0.00000001 : 0.01,
+      market: "spot",
+    };
+  });
+let _lastFetchTime = initialSaved ? Date.now() : 0;
+let _inflightTickers: Promise<BinanceSearchResult[]> | null = null;
 
 export function getCachedTickers(): BinanceSearchResult[] {
   return _cachedTickers;
@@ -91,78 +114,96 @@ async function fetchTickerRows(url: string): Promise<RawTickerRow[]> {
   }
 }
 
+async function fetchSpotTickersFast(): Promise<RawTickerRow[]> {
+  return Promise.any(
+    ["https://api.binance.com", "https://api1.binance.com", "https://api2.binance.com"].map((h) =>
+      fetchTickerRows(`${h}/api/v3/ticker/24hr`),
+    ),
+  );
+}
+
 export async function getBinanceTickers(): Promise<BinanceSearchResult[]> {
   const now = Date.now();
-  // Cache for 30 seconds
+  // Cache for 60 seconds
   if (
     _cachedTickers.length > 0 &&
-    now - _lastFetchTime < 30_000 &&
+    now - _lastFetchTime < 60_000 &&
     _cachedTickers[0]?.price &&
     _cachedTickers[0].price > 0
   ) {
     return _cachedTickers;
   }
+  if (_inflightTickers) return _inflightTickers;
 
-  const [spot, futures] = await Promise.allSettled([
-    fetchTickerRows("https://api.binance.com/api/v3/ticker/24hr"),
-    fetchTickerRows("https://fapi.binance.com/fapi/v1/ticker/24hr"),
-  ]);
+  _inflightTickers = (async () => {
+    const [spot, futures] = await Promise.allSettled([
+      fetchSpotTickersFast(),
+      fetchTickerRows("https://fapi.binance.com/fapi/v1/ticker/24hr"),
+    ]);
 
-  if (spot.status === "rejected" && futures.status === "rejected") {
-    console.warn("Could not fetch 24hr tickers from Binance (spot + futures), keeping cache");
-    return _cachedTickers;
-  }
+    if (spot.status === "rejected" && futures.status === "rejected") {
+      console.warn("Could not fetch 24hr tickers from Binance (spot + futures), keeping cache");
+      return _cachedTickers;
+    }
 
-  // A failed venue keeps its previously cached rows; the surviving venue replaces its own.
-  const previous = _cachedTickers;
-  const spotRows =
-    spot.status === "fulfilled"
-      ? mapSpotTickers(spot.value)
-      : previous.filter((t) => (t.market ?? "spot") === "spot");
-  const futuresRows =
-    futures.status === "fulfilled"
-      ? mapFuturesTickers(futures.value)
-      : previous.filter((t) => t.market === "futures");
+    // A failed venue keeps its previously cached rows; the surviving venue replaces its own.
+    const previous = _cachedTickers;
+    const spotRows =
+      spot.status === "fulfilled"
+        ? mapSpotTickers(spot.value)
+        : previous.filter((t) => (t.market ?? "spot") === "spot");
+    const futuresRows =
+      futures.status === "fulfilled"
+        ? mapFuturesTickers(futures.value)
+        : previous.filter((t) => t.market === "futures");
 
-  const combined = [...spotRows, ...futuresRows];
+    const combined = [...spotRows, ...futuresRows];
 
-  if (combined.length > 0) {
-    const sorted = combined.sort((a, b) => b.volume24h - a.volume24h);
-    _cachedTickers = sorted;
-    _lastFetchTime = now;
-    for (const item of sorted) {
-      if (item.price > 0) {
-        _priceMap.set(item.symbol, item.price);
+    if (combined.length > 0) {
+      const sorted = combined.sort((a, b) => b.volume24h - a.volume24h);
+      _cachedTickers = sorted;
+      _lastFetchTime = Date.now();
+      for (const item of sorted) {
+        if (item.price > 0) {
+          _priceMap.set(item.symbol, item.price);
+        }
       }
-    }
-    const changes = buildChangeIndex(sorted);
-    for (const [key, value] of Object.entries(changes)) {
-      _changeMap.set(key, value);
-    }
-    try {
-      const obj = Object.fromEntries(_priceMap);
-      localStorage.setItem(LAST_PRICES_KEY, JSON.stringify(obj));
-      const changeObj = Object.fromEntries(_changeMap);
-      localStorage.setItem(LAST_CHANGES_KEY, JSON.stringify(changeObj));
-    } catch {
-      /* ignore */
-    }
-
-    // Notify all feed listeners immediately
-    for (const listener of _tickerListeners) {
+      const changes = buildChangeIndex(sorted);
+      for (const [key, value] of Object.entries(changes)) {
+        _changeMap.set(key, value);
+      }
       try {
-        listener(sorted);
+        localStorage.setItem(LAST_PRICES_KEY, JSON.stringify(Object.fromEntries(_priceMap)));
+        localStorage.setItem(LAST_CHANGES_KEY, JSON.stringify(Object.fromEntries(_changeMap)));
+        localStorage.setItem(
+          TICKERS_CACHE_KEY,
+          JSON.stringify({ at: Date.now(), rows: sorted.slice(0, 1500) }),
+        );
       } catch {
-        /* safe */
+        /* ignore */
       }
+
+      // Notify all feed listeners immediately
+      for (const listener of _tickerListeners) {
+        try {
+          listener(sorted);
+        } catch {
+          /* safe */
+        }
+      }
+
+      return _cachedTickers;
     }
 
+    console.warn("Could not fetch 24hr tickers from Binance (spot + futures), falling back");
     return _cachedTickers;
-  }
+  })().finally(() => {
+    _inflightTickers = null;
+  });
 
-  console.warn("Could not fetch 24hr tickers from Binance (spot + futures), falling back");
-  return _cachedTickers;
+  return _inflightTickers;
 }
 
-// Eagerly prefetch in background so live prices and full list of pairs are ready immediately
-void getBinanceTickers();
+if (import.meta.env.MODE !== "test" && typeof window !== "undefined") {
+  setTimeout(() => void getBinanceTickers(), 1500);
+}

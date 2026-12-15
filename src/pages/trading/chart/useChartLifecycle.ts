@@ -4,6 +4,7 @@ import {
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import { buildChartOptions } from "./chartConfig.ts";
+import { TF_INTERVAL_MS } from "../constants.ts";
 import { makeHistoryLoader } from "./chartHistoryLoader.ts";
 import { initChartSeries } from "./chartSeriesInit.ts";
 import { createChartWheelHandler } from "./chartWheelHandler.ts";
@@ -111,6 +112,7 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
     drawingManagerRef.current = drawingManager;
 
     let historyLoadCancelled = false;
+    let forwardTimer: ReturnType<typeof setTimeout> | null = null;
     const handleRangeChange = makeHistoryLoader(
       selectedSymbol,
       timeframeRef,
@@ -127,7 +129,16 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
           }
           return Array.from(map.values()).sort((a, b) => a.time - b.time);
         });
-        isUserInteractingRef.current = false;
+        if (isForward) {
+          if (forwardTimer) clearTimeout(forwardTimer);
+          forwardTimer = setTimeout(() => {
+            if (!historyLoadCancelled) {
+              handleRangeChange(chart.timeScale().getVisibleLogicalRange());
+            }
+          }, 520);
+        } else {
+          isUserInteractingRef.current = false;
+        }
         if (!isForward) {
           const currentRange = chart.timeScale().getVisibleLogicalRange();
           if (currentRange) {
@@ -191,7 +202,8 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
           // Explicit user scroll to the live edge
           const lastBar = allCandlesRef.current[totalBars - 1];
           const lastBarTime = lastBar ? Number(lastBar.time ?? (lastBar as any).timestamp) : 0;
-          const isLive = lastBarTime > 0 && Date.now() / 1000 - lastBarTime < 86400;
+          const tfSec = (TF_INTERVAL_MS[timeframeRef.current] ?? 3600_000) / 1000;
+          const isLive = lastBarTime > 0 && Date.now() / 1000 - lastBarTime < Math.max(86400, tfSec * 4);
           if (isLive) {
             if (pendingHistoricalTargetRef) pendingHistoricalTargetRef.current = null;
             if (lastVisibleTimeRangeRef) lastVisibleTimeRangeRef.current = null;
@@ -232,6 +244,7 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
         clearTimeout(wheelTimerRef.current);
         wheelTimerRef.current = null;
       }
+      if (forwardTimer) clearTimeout(forwardTimer);
       historyLoadCancelled = true;
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);
       ro.disconnect();
@@ -273,18 +286,8 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
   }, [onChartReady, chartRef]);
 
   useChartOptionSync({
-    chartRef,
-    candleSeriesRef,
-    volumeSeriesRef,
-    drawingManagerRef,
-    timeframeRef,
-    chartPrefs,
-    colors,
-    selectedSymbol,
-    timeframe,
-    chartEpoch,
-    hideTimeScale,
-    volumeVisible,
+    chartRef, candleSeriesRef, volumeSeriesRef, drawingManagerRef, timeframeRef,
+    chartPrefs, colors, selectedSymbol, timeframe, chartEpoch, hideTimeScale, volumeVisible,
   });
 
   return { chartEpoch };

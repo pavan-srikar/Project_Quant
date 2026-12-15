@@ -67,12 +67,19 @@ src/
 │       │   ├── ChartTemplatesMenu.tsx# Dropdown menu to save/apply templates
 │       │   ├── TemplateList.tsx      # Saved templates list with delete actions
 │       │   └── templateSerializer.ts # JSON serializer for indicators and chart options
-│       └── bottom-panel/             # Bottom tabbed tray (<250 lines each)
+│       └── bottom-panel/             # Bottom tabbed tray (<270 lines each)
 │           ├── BottomPanel.tsx       # Tray coordinator with minimize/maximize toggles
-│           ├── BottomPanelTabBar.tsx # Tab bar with badge counters (Positions, Orders, etc.)
+│           ├── BottomPanelTabBar.tsx # Tab bar with badge counters (Positions, Orders, Backtester, etc.)
 │           ├── OrdersTab.tsx         # Active working orders table with cancel buttons
 │           ├── PositionsTab.tsx      # Open positions table with live PnL & TP/SL inputs
 │           └── TradeHistoryTable.tsx # Historical ledger of closed trades and fees
+│       └── backtester/               # Strategy Backtester, Monte Carlo & Frontier UI (<290 lines each)
+│           ├── BacktesterPanel.tsx   # Main Backtester + Frontier coordinator
+│           ├── BacktestResultsView.tsx # Equity/drawdown SVGs, fills table & Monte Carlo section
+│           ├── MonteCarloView.tsx    # Trade reshuffle, block bootstrap & slippage fan/table UI
+│           ├── PortfolioFrontierPanel.tsx # Multi-asset Spot Efficient Frontier curve & weights
+│           ├── PythonScriptModal.tsx # AST-validated Python strategy editor modal
+│           └── types.ts              # Overlay & callback types
 ├── components/
 │   ├── ui/                           # Shared primitives — reuse these first (see docs/DESIGN_SYSTEM.md)
 │   │   ├── button.tsx                # Button with variants (default, destructive, outline, secondary, ghost, link, buy, sell, success, warning) & loading

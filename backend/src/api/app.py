@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -40,22 +41,53 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     ws_hub = MarketWsHub()
     paper_broker = PaperBroker()
 
-    def _on_live_tick(display_symbol: str, bid: float, _ask: float, occurred_ms: int) -> None:
-        venue_sym = (
-            f"{display_symbol}T"
-            if display_symbol.endswith("USD") and not display_symbol.endswith("USDT")
-            else display_symbol
-        )
+    last_bracket_check: dict[str, float] = {}
+    inflight_brackets: set[str] = set()
+    bracket_tasks: set[asyncio.Task[None]] = set()
+
+    def _run_bracket_check_sync(
+        venue_sym: str, bid: float, occurred_ms: int
+    ) -> list[dict[str, object]]:
         with session_scope(session_factory) as session:
-            events = evaluate_tick_brackets(
+            return evaluate_tick_brackets(
                 session,
                 paper_broker,
                 venue_sym,
                 bid,
                 ts=datetime.fromtimestamp(occurred_ms / 1000.0, tz=UTC),
             )
-        for ev in events:
-            ws_hub.publish_channel_event(str(ev.get("channel", "account")), ev)
+
+    async def _eval_bracket_async(venue_sym: str, bid: float, occurred_ms: int) -> None:
+        try:
+            events = await asyncio.to_thread(_run_bracket_check_sync, venue_sym, bid, occurred_ms)
+            for ev in events:
+                ws_hub.publish_channel_event(str(ev.get("channel", "account")), ev)
+        except Exception:
+            pass
+        finally:
+            inflight_brackets.discard(venue_sym)
+
+    def _on_live_tick(display_symbol: str, bid: float, _ask: float, occurred_ms: int) -> None:
+        venue_sym = (
+            f"{display_symbol}T"
+            if display_symbol.endswith("USD") and not display_symbol.endswith("USDT")
+            else display_symbol
+        )
+        now_m = time.monotonic()
+        if (
+            venue_sym in inflight_brackets
+            or (now_m - last_bracket_check.get(venue_sym, 0.0)) < 0.75
+        ):
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        last_bracket_check[venue_sym] = now_m
+        inflight_brackets.add(venue_sym)
+        task = loop.create_task(_eval_bracket_async(venue_sym, bid, occurred_ms))
+        bracket_tasks.add(task)
+        task.add_done_callback(bracket_tasks.discard)
 
     ws_hub.set_tick_listener(_on_live_tick)
 

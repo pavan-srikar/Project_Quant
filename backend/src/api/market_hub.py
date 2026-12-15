@@ -41,7 +41,13 @@ class MarketWsHub:
         self._clients: dict[WebSocket, _ClientSlot] = {}
         self._ticks: dict[str, dict[str, Any]] = {}
         self._active_bars: dict[str, dict[str, Any]] = {}
-        self._upstream_symbols = upstream_symbols or ["btcusdt", "ethusdt", "solusdt"]
+        self._upstream_symbols = upstream_symbols or [
+            "btcusdt",
+            "ethusdt",
+            "solusdt",
+            "bnbusdt",
+            "xrpusdt",
+        ]
         self._upstream_task: asyncio.Task[None] | None = None
         self._stop_event = asyncio.Event()
         self._tick_listener: Callable[[str, float, float, int], None] | None = None

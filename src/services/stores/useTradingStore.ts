@@ -2,13 +2,16 @@ import { create } from "zustand";
 import { api } from "../api.ts";
 import { wsClient } from "../ws.ts";
 import type { Account, Order, Position, Symbol } from "../schemas.ts";
-import { createWatchlistSlice, type WatchlistSlice } from "./watchlistSlice.ts";
+import {
+  createWatchlistSlice,
+  registerWatchlistStoreBindings,
+  type WatchlistSlice,
+} from "./watchlistSlice.ts";
 import {
   type TickEntry,
   _pendingTicks,
   _pendingLiveTicks,
-  _symbolDecimals,
-  _pipDecimals,
+  enqueueRafTick,
 } from "./useTickStore.ts";
 
 export interface CandleBar {
@@ -22,48 +25,6 @@ export interface CandleBar {
 
 let _tickRafId: number | null = null;
 let _liveTickRafId: number | null = null;
-
-function enqueueRafTick(
-  buffer: Map<string, TickEntry>,
-  committedMap: Record<string, TickEntry>,
-  symbols: Symbol[],
-  symbolName: string,
-  bid: number,
-  ask: number,
-  timestamp: number,
-  rafId: number | null,
-  setRafId: (id: number | null) => void,
-  commitUpdates: (updates: Record<string, TickEntry>) => void,
-) {
-  const pending = buffer.get(symbolName);
-  if (pending && pending.bid === bid && pending.ask === ask && pending.timestamp >= timestamp) return;
-  if (!pending) {
-    const committed = committedMap[symbolName];
-    if (committed && committed.bid === bid && committed.ask === ask && committed.timestamp >= timestamp) return;
-  }
-  if (!_symbolDecimals.has(symbolName)) {
-    const sym = symbols.find((s) => s.name === symbolName);
-    if (sym) _symbolDecimals.set(symbolName, _pipDecimals(sym.tickSize));
-  }
-  const decimals = _symbolDecimals.get(symbolName) ?? 5;
-  buffer.set(symbolName, {
-    bid,
-    ask,
-    timestamp,
-    bidFmt: bid.toFixed(decimals),
-    askFmt: ask.toFixed(decimals),
-  });
-  if (rafId === null) {
-    setRafId(
-      requestAnimationFrame(() => {
-        const updates = Object.fromEntries(buffer);
-        buffer.clear();
-        setRafId(null);
-        commitUpdates(updates);
-      }),
-    );
-  }
-}
 
 export interface TradingState extends WatchlistSlice {
   activeAccountId: string | null;
@@ -260,17 +221,25 @@ export const useTradingStore = create<TradingState>((set, get) => ({
   },
 }));
 
+registerWatchlistStoreBindings(
+  (payload) => useTradingStore.getState().hydrateWatchlists(payload),
+  () => {
+    const s = useTradingStore.getState();
+    return { watchlists: s.watchlists, activeWatchlistId: s.activeWatchlistId, flaggedSymbols: s.flaggedSymbols };
+  },
+);
+
 function replayPausedAfter(action: string, prevPaused: boolean): boolean {
   if (action === "stopped" || action === "started" || action === "resumed") return false;
   if (action === "paused") return true;
   return prevPaused;
 }
 
-function nextReplayState(
-  state: Pick<TradingState, "replayVersion" | "replayPaused" | "replaySpeed" | "replayCursorTimestamp" | "replaySessionDate">,
-  action: string,
-  opts?: { speed?: number; cursorTimestamp?: number },
-): Partial<TradingState> {
+type ReplayStateFields = Pick<
+  TradingState,
+  "replayVersion" | "replayPaused" | "replaySpeed" | "replayCursorTimestamp" | "replaySessionDate"
+>;
+function nextReplayState(state: ReplayStateFields, action: string, opts?: { speed?: number; cursorTimestamp?: number }): Partial<TradingState> {
   const isStopped = action === "stopped";
   return {
     replayVersion: state.replayVersion + 1,

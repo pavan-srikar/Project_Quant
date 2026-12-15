@@ -52,14 +52,14 @@ All visual JSX elements, styling classes, and user-facing dialogs belong in:
 
 ### Where Business Logic Lives
 - **Financial & Technical Math**: `src/lib/indicators/` (pure functions with zero DOM dependencies).
-- **Position Sizing & Mark-to-Market PnL**: `src/lib/livePnl.ts` and `src/services/demo/engine/positions.ts`.
-- **Matching Engine & Margin Checks**: `src/services/demo/engine/` (`orders.ts`, `accounting.ts`).
+- **Position Sizing & Mark-to-Market PnL**: `src/lib/livePnl.ts` and `backend/src/brokers/paper.py`.
+- **Execution Engine & Backtester**: `backend/src/quant_engine/execution/` (`fill_core.py`), `backend/src/quant_engine/research/`, and `backend/src/brokers/`.
 - **Drawing Tool Geometry & Hit Testing**: `src/lib/chart-plugins/drawing-tools/` (`geometry.ts`, `hit-test/`, `snapping.ts`).
-- **Data Fetching, Repository & Normalization**: `src/services/market-data/`, `src/services/demo/binance/` and `src/services/queries/`.
+- **Data Fetching, Repository & Normalization**: `src/services/market-data/`, `src/services/api/`, and `src/services/queries/`.
 - **State Mutations**: `src/services/stores/` (Zustand action setters).
 
 ### The 300-Line Rule
-- **Every single source file in `src/` must remain strictly under 300 lines.**
+- **Every single source file in `src/` and `backend/src/` must remain strictly under 300 lines.**
 - If adding code causes a file to approach 300 lines, extract single-responsibility helpers, hooks, or subcomponents into a dedicated subdirectory.
 - Always provide a facade barrel file if moving or splitting public components to guarantee backward compatibility.
 
@@ -72,36 +72,33 @@ All visual JSX elements, styling classes, and user-facing dialogs belong in:
 ## 4. How to Run, Test, and Build Each Part
 
 ### Prerequisites
-- Node.js: `>= 18.0.0`
-- Package Manager: `npm`
+- Node.js: `>= 18.0.0` + `npm`
+- Python `3.12` + `uv` (backend under `backend/`)
+- Docker (`database/docker-compose.yml` Postgres 16 on `127.0.0.1:5433`)
 
 ### Commands Runbook
 
-#### 1. Development Mode
-Starts the Vite development server with Hot Module Replacement (HMR):
+#### 1. Full Stack Launcher (Recommended)
+Starts Postgres, runs Alembic migrations, launches the fenced worker + FastAPI (`127.0.0.1:8000`) + Vite (`http://localhost:5173`):
 ```bash
-npm run dev
-```
-- Local URL: `http://localhost:5173/`
-- Network URL: Displayed in the terminal console.
-
-#### 2. Running Unit Tests
-Executes the Vitest test runner across mathematical indicators, engine logic, and UI components:
-```bash
-# Run all tests once
-npm test
-
-# Run tests in watch mode during development
-npm run test:watch
+./run_project_Quant.sh
 ```
 
-#### 2b. The post-change gate
-
-Every code change runs the full deterministic gate; UI changes also run the headless smoke:
-
+#### 2. Unit Tests & Full Verification Gate
+Executes TypeScript, ESLint, Vitest, Vite build, Python `ruff`, strict `mypy`, and `pytest`:
 ```bash
+npm test            # Vitest once
 npm run verify      # typecheck -> lint -> vitest -> build
-npm run test:e2e    # Playwright smoke (one-time setup: npx playwright install chromium)
+npm run verify:all  # verify + ruff + mypy + pytest
+```
+
+#### 2b. End-to-End Smoke & Scope Check
+
+Every UI change runs Playwright E2E and checks subsystem blast radius:
+
+```bash
+npm run test:e2e      # Playwright UI smoke
+npm run test:e2e:api  # Full-stack Playwright vs Postgres + Worker + FastAPI + Vite
 node scripts/scope_check.mjs
 ```
 

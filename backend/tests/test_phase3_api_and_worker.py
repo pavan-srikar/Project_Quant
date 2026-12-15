@@ -314,3 +314,135 @@ def test_scoped_persistence_migration_for_all_6_keys(
         after = client.get("/api/persistence/state").json()
         assert after["drawings"] == {}
         assert after["chart_templates"] == []
+
+        # PUT /api/persistence/watchlists updates Postgres authoritatively across browsers,
+        # and a fresh browser's POST /api/persistence/migrate must NOT overwrite DB watchlists.
+        put_res = client.put(
+            "/api/persistence/watchlists",
+            json={
+                "watchlists": [
+                    {"id": "main", "name": "Main", "symbols": ["BTCUSD", "HIVEUSDT"]},
+                    {"id": "swing", "name": "Swing", "symbols": ["ETHUSD"]},
+                ],
+                "active_watchlist_id": "swing",
+                "flagged_symbols": ["HIVEUSDT"],
+            },
+        )
+        assert put_res.status_code == 200
+
+        fresh_browser_migrate = client.post(
+            "/api/persistence/migrate",
+            json={
+                "watchlists": [{"id": "main", "name": "Main", "symbols": ["BTCUSD"]}],
+                "active_watchlist_id": "main",
+                "flagged_symbols": [],
+                "custom_symbols": [],
+                "drawings": {},
+                "chart_templates": [],
+            },
+        )
+        assert fresh_browser_migrate.status_code == 200
+        assert fresh_browser_migrate.json()["watchlists"] == 0
+
+        synced = client.get("/api/persistence/state").json()
+        assert [w["id"] for w in synced["watchlists"]] == ["main", "swing"]
+        assert synced["watchlists"][0]["symbols"] == ["BTCUSD", "HIVEUSDT"]
+        assert synced["active_watchlist_id"] == "swing"
+        assert synced["flagged_symbols"] == ["HIVEUSDT"]
+
+
+def test_merge_parquet_and_rest_blocks_disconnected_archive_holes() -> None:
+    import polars as pl
+
+    from api.market_cache import merge_parquet_and_rest
+
+    old_parquet = pl.DataFrame(
+        {
+            "ts": [datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 3, 31, tzinfo=UTC)],
+            "open": [90000.0, 82000.0],
+            "high": [91000.0, 83000.0],
+            "low": [89000.0, 81000.0],
+            "close": [90500.0, 82500.0],
+            "volume": [10.0, 12.0],
+        }
+    )
+    recent_rest = pl.DataFrame(
+        {
+            "ts": [datetime(2026, 12, 14, tzinfo=UTC), datetime(2026, 12, 15, tzinfo=UTC)],
+            "open": [45000.0, 45200.0],
+            "high": [45500.0, 45600.0],
+            "low": [44800.0, 44900.0],
+            "close": [45200.0, 45300.0],
+            "volume": [20.0, 22.0],
+        }
+    )
+    last_p_ms = int(datetime(2025, 3, 31, tzinfo=UTC).timestamp() * 1000)
+
+    merged_latest = merge_parquet_and_rest(
+        old_parquet,
+        recent_rest,
+        interval="30m",
+        last_parquet_ms=last_p_ms,
+        start_ms=None,
+        end_ms=None,
+    )
+    assert merged_latest.height == 2
+    assert merged_latest.head(1).item(0, "ts").year == 2026
+
+
+def test_fetch_rest_candles_paginates_large_ranges(monkeypatch: object) -> None:
+    from pytest import MonkeyPatch
+
+    from quant_engine.data import binance_rest
+
+    mp = monkeypatch  # type: ignore[assignment]
+    assert isinstance(mp, MonkeyPatch)
+    t0 = 1_780_000_000_000
+    calls: list[dict[str, object]] = []
+
+    def fake_fetch_page(
+        _http: object, _hosts: tuple[str, ...], params: dict[str, str | int], *, path: str = ""
+    ) -> list[list[object]]:
+        calls.append({"path": path, **params})
+        start = int(params["startTime"])
+        if start == t0:
+            return [
+                [
+                    t0 + i * 1_800_000,
+                    "10",
+                    "11",
+                    "9",
+                    "10.5",
+                    "5",
+                    t0 + (i + 1) * 1_800_000 - 1,
+                    "52.5",
+                    12,
+                ]
+                for i in range(1000)
+            ]
+        return [
+            [
+                start + i * 1_800_000,
+                "11",
+                "12",
+                "10",
+                "11.5",
+                "6",
+                start + (i + 1) * 1_800_000 - 1,
+                "69.0",
+                14,
+            ]
+            for i in range(50)
+        ]
+
+    mp.setattr(binance_rest, "_fetch_page", fake_fetch_page)
+    df = binance_rest.fetch_rest_candles(
+        "BTCUSDT",
+        interval="30m",
+        venue="binance_spot",
+        limit=None,
+        start_ms=t0,
+        end_ms=t0 + 2000 * 1_800_000,
+    )
+    assert len(calls) == 2
+    assert df.height == 1050

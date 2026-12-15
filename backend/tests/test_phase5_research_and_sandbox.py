@@ -379,3 +379,36 @@ def test_market_candles_rest_fallback_for_registered_futures_and_spot(
         res = client.get("/api/market/candles?symbol=FETUSDT&interval=1h&limit=100")
         assert res.status_code == 200
         assert len(res.json()["candles"]) == 5
+
+
+def test_efficient_frontier_rest_fallback_without_pyarrow(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    t0 = datetime(2025, 1, 1, 0, 0, tzinfo=UTC)
+
+    def _fake_rest(sym: str, **_kw: object) -> pl.DataFrame:
+        base = 40000.0 if sym == "BTCUSDT" else 2200.0
+        step = 100.0 if sym == "BTCUSDT" else 25.0
+        rows_ts = [t0 + timedelta(days=i) for i in range(6)]
+        closes = [base + step * i + (i % 2) * 15.0 for i in range(6)]
+        return pl.DataFrame(
+            {
+                "ts": rows_ts,
+                "open": closes,
+                "high": closes,
+                "low": closes,
+                "close": closes,
+                "volume": [10.0] * 6,
+                "quote_volume": closes,
+                "trade_count": [5] * 6,
+            }
+        ).select(CANDLE_COLUMNS)
+
+    monkeypatch.setattr("quant_engine.research.efficient_frontier.fetch_rest_candles", _fake_rest)
+    syms, dates, mat = load_multi_asset_daily_returns(
+        tmp_path, ["BTCUSDT", "ETHUSDT"], allow_rest_fallback=True
+    )
+    assert syms == ["BTCUSDT", "ETHUSDT"]
+    assert len(dates) == 5
+    assert mat.shape == (5, 2)

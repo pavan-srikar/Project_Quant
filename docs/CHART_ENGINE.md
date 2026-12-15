@@ -155,10 +155,10 @@ The charting engine implements seamless bidirectional infinite pagination:
 
 2. **Forward Pagination (Newer Data / Toward Live Edge)**:
    - Evaluated by `isLoadForwardEligible(state, series, range, timeframe, ...)`:
-     - Triggers when `barsAfter <= LOAD_MORE_THRESHOLD (20)` (scrolling toward the right edge of loaded history).
+     - Triggers when `barsAfter <= LOAD_MORE_THRESHOLD (20)` (scrolling toward the right edge of loaded history) and `hasUserPannedOrZoomedRef.current === true`.
      - ONLY triggers if the newest loaded bar is genuinely in the past (`nowMs - newestMs > intervalMs * 3`).
-   - Calls `fetchNewerRange()`, which requests contiguous subsequent klines via `api.getCandles(...)`.
-   - Bars are appended to the series via `onLoaded(bars, isForward = true)`. Because forward-loaded bars extend into the right void without shifting existing bar indices, no synthetic offset is applied to `logicalRange`, completely eliminating voids when scrolling or switching timeframes.
+   - Calls `fetchNewerRange()` with `FORWARD_LOAD_WINDOW (5000)` bars (`toMs = min(now, fromMs + 5000 * tf)`), paired with multi-page backend range pagination in `/market/candles`. `useChartLifecycle.ts` keeps `isUserInteractingRef` intact during forward loads and schedules a cancellable 520ms check so any remaining right-edge void (`barsAfter <= LOAD_MORE_THRESHOLD`) continues filling smoothly toward the live edge without requiring repeated zoom/drag gestures.
+   - Bars are appended to the series via `onLoaded(bars, isForward = true)`. Because forward-loaded bars extend into the right void without shifting existing bar indices, no synthetic offset is applied to `logicalRange`. Once forward pagination extends past `candles` all the way to the live edge, `useChartViewportController` clears `historicalTargetTime` to `undefined` without clearing on stale previous-timeframe arrays.
 
 ---
 
@@ -183,12 +183,13 @@ To prevent artificial candle corruption when viewing historical datasets:
    - On timeframe change, `isUserInteractingRef.current` is immediately reset to `false` and any active wheel debounce timers are cleared.
    - `tfCooldownUntilRef.current = Date.now() + 1500` enforces a 1500ms moratorium during which `isLoadMoreEligible` and `makeHistoryLoader` completely suppress historical pagination.
    - Prevents stale wheel/pointer interactions from triggering infinite backward pagination loops when the newly framed viewport places candles near the left edge.
-3. **Fresh User Gesture Invariant on Pagination (`onLoaded`)**:
-   - When a historical chunk arrives, `prependedCount` is calculated from the exact count of unique bars strictly older than the series' oldest bar.
-   - `isUserInteractingRef.current` is reset to `false` upon injecting older bars. Each pagination step requires a fresh, deliberate user gesture (scroll wheel flick or pointer drag) and cannot auto-chain into unattended recursive loops.
+3. **Fresh User Gesture Invariant on Backward Pagination (`onLoaded`)**:
+   - When a backward historical chunk arrives (`!isForward`), `prependedCount` is calculated from the exact count of unique bars strictly older than the series' oldest bar, and `isUserInteractingRef.current` is reset to `false` so backward pagination cannot auto-chain indefinitely.
 4. **Sub-Chart Indicator Interaction Debounce**:
    - In `useIndicatorChart.ts`, mouse wheel events on sub-chart oscillator panes set `isSubInteractingRef.current = true` with a 1500ms debounce reset.
    - Prevents sub-chart interactions from permanently latching and causing crosshair jitter or reciprocal range feedback to the main chart.
+5. **Right-Edge Historical Anchoring (`useChartViewportController.ts`)**:
+   - `isHistoricalTime` accounts for `Math.max(86400 * 3, curTfSec * 6)` and treats zoomed-out live charts (`isRightEdgeVisible && isLastBarLive`) as live edge (`historicalTargetTime = undefined`). When scrolled strictly in history, `historicalTargetTime` passes `anchor.lastVisibleEndTime` (capped at `nowSec`) rather than `centerTime` so `/market/candles` includes the rightmost pinned candle and preceding bars.
 
 ---
 
@@ -205,9 +206,8 @@ When switching timeframes on the same symbol (e.g. 4H → 1H, 4H → 30m), Tradi
 3. **Symbol Switch Zoom Preservation**:
    - Before destroying a chart on symbol change, `useChartLifecycle.ts` captures the active `ChartTimeScaleState` (`barSpacing`, `visibleBars`, `rightOffset`) into `preservedTimeScaleRef`.
    - `resolvePreservedTimeScale` in `useChartStateRefs.ts` carries over the zoom ratio (`barSpacing`, `visibleBars`, `rightOffset`, and `scrollPosition: Math.max(refEntry.state.rightOffset ?? 6, 0)`, excluding `lastVisibleTime`) so `frameLatestCandles` preserves the user's exact candle zoom across coin switches while price-scale `autoScale` remains governed by `chartPrefs.autoScale`.
-4. **Primary Timeframe Background Prefetching**:
-   - `useChartViewportController` prefetches primary intervals (`15m`, `30m`, `1h`, `4h`, `1d`) via `prefetchCandles(queryClient, ...)`.
-   - On the very first timeframe switch, candles are already cached in TanStack Query memory, guaranteeing zero-flash instant transitions.
+4. **Single-Stream Bandwidth on Switch**:
+   - `useChartViewportController` fetches only the active symbol & timeframe on mount and switch (without automatic background secondary-timeframe prefetch storms), reserving full Binance/API mirror bandwidth for the visible chart.
 5. **High-Timeframe Multiplier-Safe Live Edge Detection**:
    - On `1d` charts, normal mouse wheel zoom shifts scroll position by -3 to -10 bars without leaving the current market view.
    - Live edge detection verifies whether the latest bar (`totalBars - 1`) is within the visible viewport bounds or within 30 bars of the right edge, preventing accidental historical anchoring.

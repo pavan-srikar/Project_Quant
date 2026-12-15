@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Request
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from api.persistence_schemas import ChartTemplatePayload, MigratePersistenceRequest
+from api.persistence_helpers import apply_migration, replace_watchlists_state
+from api.persistence_schemas import (
+    ChartTemplatePayload,
+    MigratePersistenceRequest,
+    SyncWatchlistsRequest,
+)
 from quant_engine.db.models import (
     ChartDrawingRow,
     ChartTemplateRow,
@@ -96,101 +100,20 @@ def get_persistence_state(request: Request) -> dict[str, Any]:
         }
 
 
+@router.put("/watchlists")
+def put_watchlists_state(body: SyncWatchlistsRequest, request: Request) -> dict[str, Any]:
+    factory = _session_factory(request)
+    with factory() as session:
+        return replace_watchlists_state(session, body)
+
+
 @router.post("/migrate")
 def migrate_persistence_state(
     body: MigratePersistenceRequest, request: Request
 ) -> dict[str, int | bool]:
     factory = _session_factory(request)
     with factory() as session:
-        for idx, wl in enumerate(body.watchlists):
-            session.merge(
-                WatchlistRow(
-                    id=wl.id,
-                    name=wl.name,
-                    symbols_json=wl.symbols,
-                    sort_order=idx,
-                )
-            )
-
-        if body.active_watchlist_id is not None:
-            session.merge(
-                WorkspaceStateRow(key="active_watchlist_id", value_json=body.active_watchlist_id)
-            )
-        if body.flagged_symbols:
-            session.merge(WorkspaceStateRow(key="flagged_symbols", value_json=body.flagged_symbols))
-
-        for sym in body.custom_symbols:
-            upper = sym.name.strip().upper()
-            venue_sym = (
-                f"{upper}T" if upper.endswith("USD") and not upper.endswith("USDT") else upper
-            )
-            venue = "binance_spot" if (sym.market or "spot") == "spot" else "binance_futures"
-            inst_id = f"{venue}:{venue_sym}"
-            existing = session.get(Instrument, inst_id)
-            if existing is None:
-                base = venue_sym[:-4] if venue_sym.endswith("USDT") else venue_sym
-                session.add(
-                    Instrument(
-                        id=inst_id,
-                        display_symbol=upper,
-                        venue=venue,
-                        venue_symbol=venue_sym,
-                        asset_class="crypto",
-                        base_asset=base,
-                        quote_asset="USDT",
-                        tick_size=Decimal(str(sym.tickSize)),
-                        step_size=Decimal(str(sym.stepSize or 0.0001)),
-                        min_notional=Decimal(str(sym.minNotional or 10.0)),
-                        taker_fee_bps=Decimal("10"),
-                        is_active=True,
-                        is_custom=True,
-                        extra_json={
-                            "displayName": sym.displayName or upper,
-                            "market": sym.market or "spot",
-                        },
-                    )
-                )
-
-        drawings_saved = 0
-        for draw_sym, items in body.drawings.items():
-            for item in items:
-                draw_id = str(item.get("id") or f"{draw_sym}_{drawings_saved}")
-                session.merge(
-                    ChartDrawingRow(
-                        id=f"{draw_sym}:{draw_id}",
-                        symbol=draw_sym,
-                        drawing_json=item,
-                    )
-                )
-                drawings_saved += 1
-
-        for tpl in body.chart_templates:
-            existing_tpl = session.execute(
-                select(ChartTemplateRow).where(ChartTemplateRow.name == tpl.name)
-            ).scalar_one_or_none()
-            if existing_tpl is not None:
-                existing_tpl.layout_type = tpl.layoutType
-                existing_tpl.is_default = tpl.isDefault
-                existing_tpl.panels_json = tpl.panels
-            else:
-                session.add(
-                    ChartTemplateRow(
-                        id=tpl.id,
-                        name=tpl.name,
-                        layout_type=tpl.layoutType,
-                        is_default=tpl.isDefault,
-                        panels_json=tpl.panels,
-                    )
-                )
-
-        session.commit()
-        return {
-            "migrated": True,
-            "watchlists": len(body.watchlists),
-            "custom_symbols": len(body.custom_symbols),
-            "drawings": drawings_saved,
-            "chart_templates": len(body.chart_templates),
-        }
+        return apply_migration(session, body)
 
 
 @router.get("/drawings/{symbol}")
