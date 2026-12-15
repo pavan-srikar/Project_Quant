@@ -7,12 +7,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+import polars as pl
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from quant_engine.data import load_candles, validate_timeframe
+from quant_engine.data import fetch_rest_candles, load_candles, validate_timeframe
 from quant_engine.db.models import Instrument
 
 router = APIRouter(prefix="/api", tags=["market"])
@@ -44,14 +45,15 @@ def resolve_instrument(session: Session, symbol_or_id: str) -> Instrument | None
     """Resolve app display symbol (BTCUSD), venue symbol (BTCUSDT), or id."""
     cleaned = symbol_or_id.strip()
     upper = cleaned.upper()
-    stmt = select(Instrument).where(
-        or_(
-            Instrument.id == cleaned,
-            Instrument.display_symbol == upper,
-            Instrument.venue_symbol == upper,
-        )
-    )
-    return session.execute(stmt).scalars().first()
+    for col, val in (
+        (Instrument.id, cleaned),
+        (Instrument.display_symbol, upper),
+        (Instrument.venue_symbol, upper),
+    ):
+        found = session.execute(select(Instrument).where(col == val)).scalars().first()
+        if found is not None:
+            return found
+    return None
 
 
 def _instrument_to_dict(row: Instrument) -> dict[str, Any]:
@@ -135,12 +137,16 @@ def _query_candles_payload(
     factory = _session_factory(request)
     with factory() as session:
         inst = resolve_instrument(session, symbol)
-        venue = inst.venue if inst is not None else "binance_spot"
-        venue_symbol = (
-            inst.venue_symbol
-            if inst is not None
-            else (f"{symbol.upper()}T" if symbol.upper().endswith("USD") else symbol.upper())
-        )
+        upper = symbol.strip().upper()
+        if inst is not None:
+            venue = inst.venue
+            venue_symbol = inst.venue_symbol
+        elif upper.endswith("USDT"):
+            venue = "binance_futures"
+            venue_symbol = upper
+        else:
+            venue = "binance_spot"
+            venue_symbol = f"{upper}T" if upper.endswith("USD") else upper
 
     start_ts = datetime.fromtimestamp(start_ms / 1000.0, tz=UTC) if start_ms is not None else None
     end_ts = datetime.fromtimestamp(end_ms / 1000.0, tz=UTC) if end_ms is not None else None
@@ -153,6 +159,29 @@ def _query_candles_payload(
         start_ts=start_ts,
         end_ts=end_ts,
     )
+    if request.app.state.config.enable_upstream_rest:
+        last_parquet_ms = (
+            int(df.tail(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
+        )
+        needs_rest = df.is_empty() or (end_ms is None) or (end_ms > last_parquet_ms)
+        if needs_rest:
+            try:
+                rest_df = fetch_rest_candles(
+                    venue_symbol,
+                    interval=tf,
+                    venue=venue,
+                    limit=limit or 1000,
+                    start_ms=start_ms,
+                    end_ms=end_ms,
+                )
+                if not rest_df.is_empty():
+                    df = (
+                        rest_df
+                        if df.is_empty()
+                        else pl.concat([df, rest_df]).unique(subset=["ts"], keep="last").sort("ts")
+                    )
+            except Exception:
+                pass
     if limit is not None and limit > 0 and df.height > limit:
         df = df.tail(limit)
 

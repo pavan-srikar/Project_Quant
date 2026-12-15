@@ -52,6 +52,7 @@ def _data_dir(request: Request) -> Path:
 def _run_to_dict(row: BacktestRunRow) -> dict[str, Any]:
     return {
         "run_id": row.id,
+        "job_type": row.job_type,
         "status": row.status,
         "attempts": row.attempts,
         "cancel_requested": row.cancel_requested,
@@ -77,28 +78,6 @@ def _run_to_dict(row: BacktestRunRow) -> dict[str, Any]:
         "started_at": row.started_at.isoformat() if row.started_at else None,
         "finished_at": row.finished_at.isoformat() if row.finished_at else None,
     }
-
-
-@router.get("/scripts")
-def list_scripts(request: Request) -> list[dict[str, Any]]:
-    factory = _session_factory(request)
-    with factory() as session:
-        rows = (
-            session.execute(select(PythonScriptRow).order_by(PythonScriptRow.name.asc()))
-            .scalars()
-            .all()
-        )
-        return [
-            {
-                "id": s.id,
-                "name": s.name,
-                "description": s.description,
-                "mode": s.mode,
-                "is_builtin": s.is_builtin,
-                "source_hash": s.source_hash,
-            }
-            for s in rows
-        ]
 
 
 @router.get("/backtests")
@@ -165,6 +144,7 @@ def submit_backtest(body: CreateBacktestRequest, request: Request) -> dict[str, 
         run_id = str(uuid.uuid4())
         row = BacktestRunRow(
             id=run_id,
+            job_type="backtest",
             status="queued",
             attempts=0,
             cancel_requested=False,

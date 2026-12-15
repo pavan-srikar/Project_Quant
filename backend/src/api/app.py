@@ -18,6 +18,8 @@ from api.routes_backtests import router as backtests_router
 from api.routes_market import router as market_router
 from api.routes_paper import router as paper_router
 from api.routes_persistence import router as persistence_router
+from api.routes_research import router as research_router
+from api.routes_scripts import router as scripts_router
 from brokers.paper import PaperBroker
 from brokers.paper_brackets import evaluate_tick_brackets
 from quant_engine.db import (
@@ -92,7 +94,9 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     )
 
     app_instance.include_router(market_router)
+    app_instance.include_router(scripts_router)
     app_instance.include_router(backtests_router)
+    app_instance.include_router(research_router)
     app_instance.include_router(persistence_router)
     app_instance.include_router(paper_router)
 
@@ -102,20 +106,23 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
         slot = ws_hub.register(websocket)
 
         async def _sender() -> None:
-            while True:
-                batch = await slot.drain_next()
-                for msg in batch:
-                    await websocket.send_json(msg)
+            try:
+                while True:
+                    batch = await slot.drain_next()
+                    for msg in batch:
+                        await websocket.send_json(msg)
+            except (WebSocketDisconnect, RuntimeError):
+                return
 
         sender_task = asyncio.create_task(_sender())
         try:
             while True:
                 await websocket.receive_text()
-        except WebSocketDisconnect:
+        except (WebSocketDisconnect, RuntimeError):
             pass
         finally:
             sender_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
+            with contextlib.suppress(asyncio.CancelledError, WebSocketDisconnect, RuntimeError):
                 await sender_task
             ws_hub.unregister(websocket)
 

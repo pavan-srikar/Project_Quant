@@ -61,6 +61,21 @@ test("full-stack Spot market order, partial close, reload persistence & Backtest
   await expect(page.getByText("Sharpe (√365)")).toBeVisible();
   await expect(page.getByRole("button", { name: "Markers On" })).toBeVisible();
 
+  // 4. Phase 5: Monte Carlo via fenced worker + Python Strategy AST editor + Efficient Frontier tab
+  await expect(page.getByTestId("monte-carlo-card")).toBeVisible();
+  await page.getByRole("button", { name: /Run Monte Carlo/ }).click();
+  await expect(page.getByText("Median (P50)")).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText("95% Max DD")).toBeVisible();
+
+  await page.getByRole("button", { name: "Python Scripts" }).click();
+  await expect(page.getByTestId("python-script-modal")).toBeVisible();
+  await page.getByRole("button", { name: "Validate AST" }).click();
+  await expect(page.getByText(/AST allowlist & generate_signals check passed/)).toBeVisible();
+  await page.getByRole("button", { name: "Close Python Editor" }).click();
+
+  await page.getByRole("button", { name: "Efficient Frontier" }).click();
+  await expect(page.getByTestId("frontier-panel")).toBeVisible();
+
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
 });

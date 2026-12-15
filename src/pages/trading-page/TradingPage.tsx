@@ -46,7 +46,7 @@ export function TradingPage() {
   const [allCandles, setAllCandles] = useState<Candle[]>([]);
 
   // Viewport & timeframe controller
-  const { timeframe, onTimeframeChange, candles, resetToLive } =
+  const { timeframe, onTimeframeChange, candles, candlesLoading, resetToLive } =
     useChartViewportController(
       selectedSymbol,
       mainChart,
@@ -182,6 +182,7 @@ export function TradingPage() {
         setSelectedSymbol={setSelectedSymbol}
         timeframe={timeframe}
         candles={candles}
+        candlesLoading={candlesLoading}
         isDark={isDark}
         mainChart={mainChart}
         setMainChart={setMainChart}

@@ -137,7 +137,13 @@ function searchRow(
 /** Spot USDT pairs -> app aliases (BTCUSDT becomes BTCUSD), market "spot". */
 export function mapSpotTickers(rows: RawTickerRow[]): BinanceSearchResult[] {
   return rows
-    .filter((item) => item.symbol.endsWith("USDT") && !/(?:UP|DOWN)USDT$/.test(item.symbol))
+    .filter(
+      (item) =>
+        item.symbol.endsWith("USDT") &&
+        !/(?:UP|DOWN)USDT$/.test(item.symbol) &&
+        parseFloat(item.lastPrice) > 0 &&
+        parseFloat(item.quoteVolume) > 0,
+    )
     .map((item) => {
       const baseAsset = item.symbol.slice(0, -4);
       return searchRow(item, `${baseAsset}USD`, baseAsset, "spot");
@@ -147,7 +153,13 @@ export function mapSpotTickers(rows: RawTickerRow[]): BinanceSearchResult[] {
 /** USDⓈ-M perpetuals keep the full pair name (AGTUSDT stays AGTUSDT), market "futures". */
 export function mapFuturesTickers(rows: RawTickerRow[]): BinanceSearchResult[] {
   return rows
-    .filter((item) => item.symbol.endsWith("USDT") && !item.symbol.includes("_"))
+    .filter(
+      (item) =>
+        item.symbol.endsWith("USDT") &&
+        !item.symbol.includes("_") &&
+        parseFloat(item.lastPrice) > 0 &&
+        parseFloat(item.quoteVolume) > 0,
+    )
     .map((item) => {
       const baseAsset = item.symbol.slice(0, -4);
       return searchRow(item, item.symbol, baseAsset, "futures");

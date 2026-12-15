@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, Play, Square } from "lucide-react";
+import { Code2, Eye, EyeOff, PieChart, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -10,6 +10,8 @@ import {
 } from "../../../services/api/backtestClient.ts";
 import { toast } from "../../../services/toast.ts";
 import { BacktestResultsView } from "./BacktestResultsView.tsx";
+import { PortfolioFrontierPanel } from "./PortfolioFrontierPanel.tsx";
+import { PythonScriptModal } from "./PythonScriptModal.tsx";
 import type { ChartBacktestOverlay } from "./types.ts";
 
 interface BacktesterPanelProps {
@@ -34,6 +36,8 @@ export function BacktesterPanel({
   const [artifacts, setArtifacts] = useState<BacktestArtifactsDto | null>(null);
   const [showOnChart, setShowOnChart] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [subTab, setSubTab] = useState<"strategy" | "frontier">("strategy");
+  const [editorOpen, setEditorOpen] = useState(false);
 
   useEffect(() => {
     void backtestApi
@@ -116,7 +120,40 @@ export function BacktesterPanel({
 
   return (
     <div className="p-3 space-y-3 text-xs" data-testid="backtester-panel">
-      <Card className="p-2.5 flex flex-wrap items-end gap-2 bg-card border-border">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button
+          size="sm"
+          variant={subTab === "strategy" ? "secondary" : "ghost"}
+          onClick={() => setSubTab("strategy")}
+          className="h-6 px-2.5 text-[11px]"
+        >
+          Strategy & Monte Carlo
+        </Button>
+        <Button
+          size="sm"
+          variant={subTab === "frontier" ? "secondary" : "ghost"}
+          onClick={() => setSubTab("frontier")}
+          className="h-6 px-2.5 text-[11px] gap-1"
+        >
+          <PieChart className="h-3 w-3" />
+          Efficient Frontier
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setEditorOpen(true)}
+          className="h-6 px-2.5 text-[11px] gap-1 ml-auto"
+        >
+          <Code2 className="h-3 w-3" />
+          Python Scripts
+        </Button>
+      </div>
+
+      {subTab === "frontier" ? (
+        <PortfolioFrontierPanel />
+      ) : (
+        <>
+          <Card className="p-2.5 flex flex-wrap items-end gap-2 bg-card border-border">
         <div className="space-y-1">
           <label className="text-[10px] uppercase text-muted-foreground block">Strategy</label>
           <select
@@ -225,7 +262,26 @@ export function BacktesterPanel({
         </div>
       )}
 
-      {artifacts && <BacktestResultsView artifacts={artifacts} />}
+          {artifacts && <BacktestResultsView artifacts={artifacts} />}
+        </>
+      )}
+
+      {editorOpen && (
+        <PythonScriptModal
+          isOpen={editorOpen}
+          scripts={scripts}
+          selectedScriptId={scriptId}
+          onClose={() => setEditorOpen(false)}
+          onSaved={(saved) => {
+            setScripts((prev) => [...prev.filter((s) => s.id !== saved.id), saved]);
+            setScriptId(saved.id);
+          }}
+          onDeleted={(deletedId) => {
+            setScripts((prev) => prev.filter((s) => s.id !== deletedId));
+            setScriptId("sma_crossover");
+          }}
+        />
+      )}
     </div>
   );
 }

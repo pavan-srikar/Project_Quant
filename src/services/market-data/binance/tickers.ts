@@ -78,11 +78,17 @@ export async function fetchSinglePrice(symbol: string): Promise<number> {
 }
 
 async function fetchTickerRows(url: string): Promise<RawTickerRow[]> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Binance API error: ${res.status}`);
-  const data: unknown = await res.json();
-  if (!Array.isArray(data)) throw new Error("Unexpected Binance ticker payload");
-  return data as RawTickerRow[];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error(`Binance API error: ${res.status}`);
+    const data: unknown = await res.json();
+    if (!Array.isArray(data)) throw new Error("Unexpected Binance ticker payload");
+    return data as RawTickerRow[];
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function getBinanceTickers(): Promise<BinanceSearchResult[]> {

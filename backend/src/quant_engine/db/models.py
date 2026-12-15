@@ -179,6 +179,7 @@ class BacktestRunRow(Base):
     __tablename__ = "backtest_runs"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    job_type: Mapped[str] = mapped_column(String(32), default="backtest", index=True)
     status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
     claimed_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -189,7 +190,9 @@ class BacktestRunRow(Base):
     lease_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
-    script_id: Mapped[str] = mapped_column(ForeignKey("python_scripts.id"), index=True)
+    script_id: Mapped[str | None] = mapped_column(
+        ForeignKey("python_scripts.id"), nullable=True, index=True
+    )
     strategy_source_hash: Mapped[str] = mapped_column(String(64))
     engine_version: Mapped[str] = mapped_column(String(32))
     cleaner_version: Mapped[str] = mapped_column(String(32))

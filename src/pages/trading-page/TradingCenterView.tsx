@@ -21,6 +21,7 @@ export interface TradingCenterViewProps {
   setSelectedSymbol: (symbol: string) => void;
   timeframe: Timeframe;
   candles: Candle[];
+  candlesLoading?: boolean;
   isDark: boolean;
   mainChart: IChartApi | null;
   setMainChart: (chart: IChartApi | null) => void;
@@ -51,6 +52,7 @@ export function TradingCenterView({
   setSelectedSymbol,
   timeframe,
   candles,
+  candlesLoading,
   isDark,
   mainChart,
   setMainChart,
@@ -75,6 +77,7 @@ export function TradingCenterView({
       {/* Chart + Bottom Panel */}
       <TradingMainArea
         candles={candles}
+        candlesLoading={candlesLoading}
         replayCandles={pageData.replayCandles}
         selectedSymbol={selectedSymbol}
         timeframe={timeframe}

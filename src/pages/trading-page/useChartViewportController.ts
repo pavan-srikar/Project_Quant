@@ -58,7 +58,7 @@ export function useChartViewportController(
     return () => clearTimeout(timer);
   }, [selectedSymbol, timeframe, replayVersion, queryClient]);
 
-  const { data: candles = [] } = useCandles(
+  const { data: candles = [], isFetching: candlesLoading } = useCandles(
     selectedSymbol,
     timeframe,
     candleLimit,
@@ -145,6 +145,7 @@ export function useChartViewportController(
     setTimeframe,
     onTimeframeChange,
     candles,
+    candlesLoading,
     resetToLive,
     historicalTargetTime,
   };

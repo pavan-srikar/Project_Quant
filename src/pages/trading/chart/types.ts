@@ -180,6 +180,8 @@ export interface ChartPanelProps {
   onAllCandlesChange?: (candles: Candle[]) => void;
   /** Optional Phase 4 backtest trade markers overlay (preserves viewport & autoScale) */
   backtestOverlay?: ChartBacktestOverlay | null;
+  /** True while the active chart candle query is still fetching */
+  candlesLoading?: boolean;
 }
 
 export interface ChartLifecycleParams {

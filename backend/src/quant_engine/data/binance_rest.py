@@ -22,6 +22,7 @@ BINANCE_SPOT_HOSTS: tuple[str, ...] = (
     "https://api2.binance.com",
     "https://api3.binance.com",
 )
+BINANCE_FUTURES_HOSTS: tuple[str, ...] = ("https://fapi.binance.com",)
 
 
 def parse_rest_klines(
@@ -81,10 +82,12 @@ def _fetch_page(
     http: httpx.Client,
     hosts: tuple[str, ...],
     params: dict[str, str | int],
+    *,
+    path: str = "/api/v3/klines",
 ) -> list[list[Any]]:
     last_exc: Exception | None = None
     for host in hosts:
-        url = f"{host.rstrip('/')}/api/v3/klines"
+        url = f"{host.rstrip('/')}{path}"
         try:
             resp = http.get(url, params=params)
             resp.raise_for_status()
@@ -97,6 +100,41 @@ def _fetch_page(
             continue
     assert last_exc is not None
     raise last_exc
+
+
+def fetch_rest_candles(
+    venue_symbol: str,
+    *,
+    interval: str = "1m",
+    venue: str = "binance_spot",
+    limit: int = 1000,
+    start_ms: int | None = None,
+    end_ms: int | None = None,
+    client: httpx.Client | None = None,
+) -> pl.DataFrame:
+    """Fetch live or historical Binance Spot/Futures klines at the requested interval."""
+    sym = validate_venue_symbol(venue_symbol)
+    is_futures = "futures" in venue
+    hosts = BINANCE_FUTURES_HOSTS if is_futures else BINANCE_SPOT_HOSTS
+    path = "/fapi/v1/klines" if is_futures else "/api/v3/klines"
+    params: dict[str, str | int] = {
+        "symbol": sym,
+        "interval": interval,
+        "limit": min(max(limit, 10), 1000),
+    }
+    if start_ms is not None and start_ms > 0:
+        params["startTime"] = int(start_ms)
+    if end_ms is not None and end_ms > 0:
+        params["endTime"] = int(end_ms)
+
+    owns_client = client is None
+    http = client or httpx.Client(timeout=4.0)
+    try:
+        rows = _fetch_page(http, hosts, params, path=path)
+        return parse_rest_klines(rows, closed_before_ms=None)
+    finally:
+        if owns_client:
+            http.close()
 
 
 def fetch_rest_klines_tail(

@@ -20,6 +20,7 @@ import { ReplayScrubber } from "../trading/ReplayScrubber.tsx";
 
 export interface TradingMainAreaProps {
   candles: Candle[];
+  candlesLoading?: boolean;
   replayCandles: Candle[] | null;
   selectedSymbol: string;
   timeframe: Timeframe;
@@ -82,6 +83,7 @@ export interface TradingMainAreaProps {
 
 export function TradingMainArea({
   candles,
+  candlesLoading,
   replayCandles,
   selectedSymbol,
   timeframe,
@@ -156,6 +158,7 @@ export function TradingMainArea({
         <ChartPanel
           hideTimeScale={isBottomIndicatorActive}
           candles={replayCandles ?? candles}
+          candlesLoading={candlesLoading}
           selectedSymbol={selectedSymbol}
           timeframe={replayCandles ? "1m" : timeframe}
           isDark={isDark}

@@ -1,14 +1,32 @@
-"""AST tripwire banning dangerous builtins/imports and obvious lookahead operations."""
+"""AST allowlist + lookahead/unsafe-IO tripwire for Python strategies."""
 
 from __future__ import annotations
 
 import ast
+
+ALLOWED_MODULES: frozenset[str] = frozenset(
+    {
+        "__future__",
+        "collections",
+        "dataclasses",
+        "datetime",
+        "decimal",
+        "math",
+        "numpy",
+        "polars",
+        "quant_sdk",
+        "statistics",
+        "typing",
+    }
+)
 
 BANNED_MODULES: frozenset[str] = frozenset(
     {
         "builtins",
         "ctypes",
         "importlib",
+        "io",
+        "multiprocessing",
         "os",
         "pathlib",
         "shutil",
@@ -22,10 +40,41 @@ BANNED_CALLS: frozenset[str] = frozenset(
     {
         "__import__",
         "compile",
+        "delattr",
         "eval",
         "exec",
+        "fromfile",
+        "getattr",
+        "globals",
+        "locals",
         "open",
+        "popen",
+        "read_csv",
+        "read_ipc",
+        "read_json",
+        "read_parquet",
+        "scan_csv",
+        "scan_ipc",
+        "scan_parquet",
+        "setattr",
+        "system",
+        "vars",
+        "write_csv",
+        "write_parquet",
         "zscore",
+    }
+)
+
+BANNED_ATTRS: frozenset[str] = frozenset(
+    {
+        "__builtins__",
+        "__class__",
+        "__closure__",
+        "__code__",
+        "__dict__",
+        "__globals__",
+        "__mro__",
+        "__subclasses__",
     }
 )
 
@@ -51,15 +100,22 @@ class _StrategyAstVisitor(ast.NodeVisitor):
     def visit_Import(self, node: ast.Import) -> None:
         for alias in node.names:
             root = alias.name.split(".")[0]
-            if root in BANNED_MODULES:
-                self.violations.append(f"Line {node.lineno}: banned import '{alias.name}'")
+            if root in BANNED_MODULES or root not in ALLOWED_MODULES:
+                self.violations.append(f"Line {node.lineno}: disallowed import '{alias.name}'")
         self.generic_visit(node)
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
         if node.module:
             root = node.module.split(".")[0]
-            if root in BANNED_MODULES:
-                self.violations.append(f"Line {node.lineno}: banned import from '{node.module}'")
+            if root in BANNED_MODULES or root not in ALLOWED_MODULES:
+                self.violations.append(
+                    f"Line {node.lineno}: disallowed import from '{node.module}'"
+                )
+        self.generic_visit(node)
+
+    def visit_Attribute(self, node: ast.Attribute) -> None:
+        if node.attr in BANNED_ATTRS:
+            self.violations.append(f"Line {node.lineno}: disallowed attribute '.{node.attr}'")
         self.generic_visit(node)
 
     def visit_Call(self, node: ast.Call) -> None:
@@ -91,7 +147,7 @@ class _StrategyAstVisitor(ast.NodeVisitor):
 
 
 def check_strategy_ast(source: str) -> list[str]:
-    """Return a list of AST tripwire violations (empty if clean)."""
+    """Return a list of AST allowlist/safety violations (empty if clean)."""
     tree = ast.parse(source)
     visitor = _StrategyAstVisitor()
     visitor.visit(tree)
@@ -99,7 +155,7 @@ def check_strategy_ast(source: str) -> list[str]:
 
 
 def validate_strategy_ast(source: str) -> None:
-    """Validate strategy source against the AST tripwire, raising UnsafeStrategyError if invalid."""
+    """Validate strategy source against AST allowlist; raise UnsafeStrategyError if invalid."""
     violations = check_strategy_ast(source)
     if violations:
         raise UnsafeStrategyError("; ".join(violations))

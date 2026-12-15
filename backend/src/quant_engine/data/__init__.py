@@ -2,6 +2,7 @@
 
 from quant_engine.data.binance_rest import (
     BINANCE_SPOT_HOSTS,
+    fetch_rest_candles,
     fetch_rest_klines_tail,
     parse_rest_klines,
 )
@@ -76,6 +77,7 @@ __all__ = [
     "download_months_range",
     "empty_candles_df",
     "ensure_cleaned_month",
+    "fetch_rest_candles",
     "fetch_rest_klines_tail",
     "iter_months",
     "load_candles",

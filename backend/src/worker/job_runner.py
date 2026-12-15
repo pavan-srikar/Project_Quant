@@ -15,14 +15,20 @@ from quant_engine.backtest import (
     run_on_bar_backtest,
     run_vectorized_backtest,
     save_backtest_artifacts,
+    verify_vectorized_prefix_canary,
 )
 from quant_engine.data import load_candles
 from quant_engine.execution import InstrumentSpec
 from quant_sdk.safety import validate_strategy_ast
 from quant_sdk.strategies.sma_crossover import SmaCrossoverStrategy, generate_signals
+from worker.research_runner import run_research_payload
 
 
 def _run_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    job_type = str(payload.get("job_type", "backtest"))
+    if job_type in ("monte_carlo", "efficient_frontier"):
+        return run_research_payload(payload)
+
     run_id = str(payload["run_id"])
     data_dir = Path(str(payload["data_dir"]))
     script_id = str(payload["script_id"])
@@ -87,6 +93,8 @@ def _run_payload(payload: dict[str, Any]) -> dict[str, Any]:
         gen_fn = namespace.get("generate_signals")
         if not callable(gen_fn):
             raise ValueError(f"Script '{script_id}' has no callable generate_signals(df, params)")
+        if df.height >= 25:
+            verify_vectorized_prefix_canary(df, gen_fn, params=params)
         result = run_vectorized_backtest(
             df,
             gen_fn,

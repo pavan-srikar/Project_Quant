@@ -28,4 +28,11 @@ class AppConfig:
     enable_upstream_ws: bool = field(
         default_factory=lambda: os.environ.get("QUANT_UPSTREAM_WS", "0") == "1"
     )
+    enable_upstream_rest: bool = field(
+        default_factory=lambda: (
+            False
+            if "PYTEST_CURRENT_TEST" in os.environ
+            else os.environ.get("QUANT_UPSTREAM_REST", "1") == "1"
+        )
+    )
     seed_on_startup: bool = True

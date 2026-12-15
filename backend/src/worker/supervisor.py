@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from quant_engine.db.models import Instrument, PythonScriptRow
 from quant_engine.db.session import create_db_engine, create_session_factory, session_scope
 from worker.queue import ClaimedJob, claim_next_job, finish_job, renew_heartbeat
+from worker.sandbox import make_rlimit_preexec, read_capped_streams
 
 logger = logging.getLogger("quant.worker")
 
@@ -44,6 +45,28 @@ def _kill_process(proc: subprocess.Popen[bytes]) -> None:
 
 
 def _build_job_payload(session: Session, job: ClaimedJob, data_dir: Path) -> dict[str, Any]:
+    if job.job_type in ("monte_carlo", "efficient_frontier"):
+        venue_symbols: list[str] = []
+        for inst_id in job.instrument_ids:
+            inst = session.get(Instrument, inst_id)
+            if inst is None:
+                raise ValueError(f"Unknown instrument '{inst_id}'")
+            venue_symbols.append(inst.venue_symbol)
+        return {
+            "run_id": job.run_id,
+            "job_type": job.job_type,
+            "data_dir": str(data_dir),
+            "venue": job.venue,
+            "venue_symbols": venue_symbols,
+            "interval": job.interval,
+            "start_ts": job.start_ts.isoformat(),
+            "end_ts": job.end_ts.isoformat(),
+            "params": job.params_json,
+            "seed": job.seed,
+        }
+
+    if not job.script_id:
+        raise ValueError("Backtest job missing script_id")
     script = session.get(PythonScriptRow, job.script_id)
     if script is None:
         raise ValueError(f"Unknown script_id '{job.script_id}'")
@@ -57,6 +80,7 @@ def _build_job_payload(session: Session, job: ClaimedJob, data_dir: Path) -> dic
 
     return {
         "run_id": job.run_id,
+        "job_type": job.job_type,
         "data_dir": str(data_dir),
         "script_id": job.script_id,
         "source_code": script.source_code,
@@ -134,6 +158,7 @@ def run_one_job(
                 str(output_path),
             ],
             env=_sanitized_child_env(),
+            preexec_fn=make_rlimit_preexec(cpu_seconds=max(10, int(run_timeout_seconds))),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
@@ -184,7 +209,7 @@ def run_one_job(
 
         duration_ms = int((time.monotonic() - started_monotonic) * 1000)
         rc = proc.returncode
-        stderr_text = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
+        _stdout_text, stderr_text, _truncated = read_capped_streams(proc)
 
         with session_scope(session_factory) as session:
             if rc == 0 and output_path.exists():

@@ -80,16 +80,19 @@ All paper trades execute server-side in FastAPI (`/api/paper/orders`, `/api/pape
    - `OrderRiskAnalysis.tsx`: Displays `Spot Notional (1×)` and `Est. Taker Fee` (10 bps) alongside SL/TP projection.
 2. **Trading Dialogs (`src/components/trading-dialogs/`)**:
    - `PositionModifyDialog.tsx` (`ModifyTpSlTab`, `PartialCloseTab`) and `OrderConfirmDialog.tsx` operate directly against `/api/paper/*` through `backendClient.ts` using Spot `1×` notional/fee math.
-3. **Backtester UI (`src/pages/trading/backtester/`, Bottom Panel -> `Backtester` tab)**:
-   - Fetches vetted scripts from `GET /api/scripts` (`sma_crossover` seeded by default), renders Fast/Slow & date/timeframe controls, submits runs via `POST /api/backtests` (with `POST /api/backtests/{id}/cancel`), polls `GET /api/backtests/{id}`, and renders metrics + equity/drawdown SVGs + fills table from `GET /api/backtests/{id}/artifacts`.
+3. **Backtester, Research & Script Editor UI (`src/pages/trading/backtester/`, Bottom Panel -> `Backtester` tab)**:
+   - Fetches built-in & custom strategies from `GET /api/scripts`, lets users author/validate/save/delete custom vectorized strategies via `PythonScriptModal.tsx` (`/api/scripts/validate`, `POST/PUT/DELETE /api/scripts`) gated by the strict AST allowlist in `quant_sdk/safety.py` and sandbox `RLIMIT_CPU`/`RLIMIT_AS`/byte-cap limits in `worker/sandbox.py`.
+   - Submits backtest (`POST /api/backtests`) and Phase 5 research jobs (`POST /api/research/monte-carlo` with seeded `numba`-accelerated `trade_reshuffle` / `block_bootstrap` / `slippage_sensitivity` across 1k–10k paths; `POST /api/research/efficient-frontier` via `duckdb` Parquet UTC-day SQL `INNER JOIN` + `scipy.optimize.minimize` SLSQP) onto the shared fenced `backtest_runs` Postgres worker queue (`job_type` column added in `0002_phase5_research_jobs`).
    - Clicking `Markers On` / `Markers Off` toggles B/S fill markers on the candle chart via `src/pages/trading/chart/useBacktestMarkers.ts` without modifying `priceScale("right").autoScale`, `timeScale.rightOffset`, visible logical range, or chart `colors`.
 
 ---
 
-## 5. Python `FillCore`, Backtest Engine & Causal `quant_sdk`
+## 5. Python `FillCore`, Research Lab, Backtest Engine & Causal `quant_sdk`
 
-(`backend/src/quant_engine/execution/`, `backend/src/quant_engine/backtest/`, `backend/src/quant_sdk/`):
+(`backend/src/quant_engine/execution/`, `backend/src/quant_engine/research/`, `backend/src/quant_engine/backtest/`, `backend/src/quant_sdk/`):
 - **Pure Event-Driven `FillCore` (`execution/fill_core.py`, `execution/filters.py`)**: `apply_execution_event(state, event, instrument) -> FillOutcome` (`spot_long_only` v1) using `Decimal` exclusively (`ROUND_DOWN` `qty` to `step_size`, adverse tick rounding to `tick_size`, `MIN_NOTIONAL` guard, `taker_fee_bps=10`, `slippage_bps=1` charged in quote `USDT`). Partial closes preserve `avg_entry` and remaining `SL`/`TP`.
+- **Monte Carlo (`research/monte_carlo.py`)**: Seeded `default_rng(seed)` + `@njit` path metrics across 1k–10k paths (`trade_reshuffle`, `block_bootstrap`, `slippage_sensitivity`) producing quantiles, drawdown risk, ruin probability, fan curve, and slippage sweep.
+- **Efficient Frontier (`research/efficient_frontier.py`)**: `load_multi_asset_daily_returns()` runs DuckDB `SET TimeZone = 'UTC'` SQL joins over multi-asset Parquet archives; `run_efficient_frontier()` computes analytical annualized mean/covariance and SciPy SLSQP Min-Variance, Max-Sharpe ($\sqrt{365}$), Equal-Weight, frontier curve, and random simplex cloud.
 - **Backtest Adapter (`backtest/engine.py`)**: Strategies evaluate on closed bar `t` and execute at `t+1` open (`bar_open`), followed by open-gap and intra-bar path-walk (`O→L→H→C` rising / `O→H→L→C` falling) with **SL-first** resolution on same-bar `SL+TP` ambiguity.
 - **Metrics (`metrics.py`)**: $\sqrt{365}$ annualized Sharpe on daily UTC returns (`risk_free=0`), max drawdown, win rate, and profit factor.
-- **Causal Strategy SDK (`quant_sdk/`)**: `Strategy.on_bar(ctx)` with immutable `BarContext` & bounded `History(lookback_window=2048)` (`window(n)` fresh copies), vectorized `generate_signals(df, params)`, AST tripwire (`safety.py`), causality proofs (`backtest/causality.py`), survivorship checks (`backtest/universe.py`), and `quant backtest` CLI saving artifacts under `data/backtests/{run_id}/`.
+- **Causal Strategy SDK (`quant_sdk/`)**: `Strategy.on_bar(ctx)` with immutable `BarContext` & bounded `History(lookback_window=2048)` (`window(n)` fresh copies), vectorized `generate_signals(df, params)`, AST module allowlist + lookahead tripwire (`safety.py`), causality proofs (`backtest/causality.py`), survivorship checks (`backtest/universe.py`), and `quant backtest` CLI saving artifacts under `data/backtests/{run_id}/`.

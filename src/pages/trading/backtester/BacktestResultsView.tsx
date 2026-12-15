@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { BacktestArtifactsDto } from "../../../services/api/backtestClient.ts";
+import { MonteCarloView } from "./MonteCarloView.tsx";
 
 interface BacktestResultsViewProps {
   artifacts: BacktestArtifactsDto;
@@ -145,6 +146,8 @@ export function BacktestResultsView({ artifacts }: BacktestResultsViewProps) {
           </tbody>
         </table>
       </Card>
+
+      <MonteCarloView sourceRunId={artifacts.run_id} />
     </div>
   );
 }
