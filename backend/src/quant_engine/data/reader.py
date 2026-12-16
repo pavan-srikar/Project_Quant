@@ -30,9 +30,11 @@ def _discover_month_files(
     end_ts: datetime | None = None,
     cleaned: bool = True,
     cleaner_version: str = CLEANER_VERSION,
+    source_interval: str = "1m",
 ) -> list[Path]:
-    sym = validate_venue_symbol(venue_symbol)
-    raw_dir = data_dir / "candles" / venue / sym / "1m"
+    sym = validate_venue_symbol(venue_symbol, venue=venue)
+    src_tf = validate_timeframe(source_interval)
+    raw_dir = data_dir / "candles" / venue / sym / src_tf
     if not raw_dir.exists():
         return []
 
@@ -41,9 +43,9 @@ def _discover_month_files(
         end_mon = end_ts.astimezone(UTC).strftime("%Y-%m")
         candidate_months = iter_months(start_mon, end_mon)
         raw_paths = [
-            raw_month_parquet_path(data_dir, sym, mon, venue=venue)
+            raw_month_parquet_path(data_dir, sym, mon, venue=venue, interval=src_tf)
             for mon in candidate_months
-            if raw_month_parquet_path(data_dir, sym, mon, venue=venue).exists()
+            if raw_month_parquet_path(data_dir, sym, mon, venue=venue, interval=src_tf).exists()
         ]
     else:
         raw_paths = sorted(raw_dir.glob("????-??.parquet"))
@@ -54,7 +56,7 @@ def _discover_month_files(
             end_mon = end_ts.astimezone(UTC).strftime("%Y-%m")
             raw_paths = [p for p in raw_paths if p.stem <= end_mon]
 
-    if not cleaned:
+    if not cleaned or src_tf != "1m":
         return raw_paths
 
     return [
@@ -78,6 +80,7 @@ def scan_monthly_parquets(
     end_ts: datetime | None = None,
     cleaned: bool = True,
     cleaner_version: str = CLEANER_VERSION,
+    source_interval: str = "1m",
 ) -> pl.LazyFrame:
     """Return a lazy Polars scan over matching monthly Parquet partitions."""
     paths = _discover_month_files(
@@ -88,6 +91,7 @@ def scan_monthly_parquets(
         end_ts=end_ts,
         cleaned=cleaned,
         cleaner_version=cleaner_version,
+        source_interval=source_interval,
     )
     if not paths:
         return empty_candles_df().lazy()
@@ -114,7 +118,7 @@ def load_candles(
     cleaner_version: str = CLEANER_VERSION,
     tail_df: pl.DataFrame | None = None,
 ) -> pl.DataFrame:
-    """Load 1m Parquet partitions, optionally merge a REST tail, and resample."""
+    """Load Parquet partitions (1m resampled or direct native interval), optionally merging tail."""
     tf = validate_timeframe(interval)
     archive_lf = scan_monthly_parquets(
         data_dir,
@@ -124,7 +128,23 @@ def load_candles(
         end_ts=end_ts,
         cleaned=cleaned,
         cleaner_version=cleaner_version,
+        source_interval="1m",
     )
+    direct_hit = False
+    if tf != "1m" and archive_lf.limit(1).collect().is_empty():
+        direct_lf = scan_monthly_parquets(
+            data_dir,
+            venue_symbol,
+            venue=venue,
+            start_ts=start_ts,
+            end_ts=end_ts,
+            cleaned=False,
+            cleaner_version=cleaner_version,
+            source_interval=tf,
+        )
+        if not direct_lf.limit(1).collect().is_empty():
+            archive_lf = direct_lf
+            direct_hit = True
     merged_lf = merge_archive_and_tail(archive_lf, tail_df)
     if start_ts is not None:
         merged_lf = merged_lf.filter(
@@ -134,4 +154,6 @@ def load_candles(
         merged_lf = merged_lf.filter(
             pl.col("ts") <= pl.lit(end_ts.astimezone(UTC)).cast(pl.Datetime("ms", "UTC"))
         )
+    if direct_hit:
+        return merged_lf.sort("ts").collect()
     return resample_candles(merged_lf, tf)

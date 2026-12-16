@@ -16,7 +16,7 @@
     "test:e2e": "playwright test",
     "test:e2e:api": "playwright test -c playwright.api.config.ts",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build",
-    "verify:all": "npm run verify && uv run --project backend ruff check backend && uv run --project backend ruff format --check backend && uv run --project backend mypy backend/src backend/tests && uv run --project backend pytest backend/tests"
+    "verify:all": "npm run verify && uv run --project backend ruff check backend mt5_bridge && uv run --project backend ruff format --check backend mt5_bridge && uv run --project backend mypy backend/src backend/tests mt5_bridge && uv run --project backend pytest backend/tests"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

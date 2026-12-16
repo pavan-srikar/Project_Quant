@@ -8,6 +8,15 @@ This document details the market data pipeline, caching mechanisms, WebSocket br
 
 ```
 src/services/
+├── api/                        # FastAPI & WS clients (<300 lines each)
+│   ├── backendClient.ts        # Core REST client for instruments, candles, paper & persistence
+│   ├── backtestClient.ts       # Backtests, Monte Carlo, Efficient Frontier & AST scripts
+│   ├── liveClient.ts           # USDⓈ-M Futures ingestion, credentials, Risk Guard & live orders
+│   ├── multiAssetClient.ts     # Session clocks, Alpaca IEX/SIP, corporate actions & Windows MT5 Bridge
+│   ├── apiWsClient.ts          # Multiplexed /ws/market client with coalescing & resync
+│   ├── migrateLocalState.ts    # Idempotent one-time localStorage -> Postgres importer
+│   ├── shortTtlCache.ts        # Short-TTL boot request deduplication
+│   └── chart-templates.ts      # Chart layout template persistence helpers
 ├── market-data/                # Unified Market Data Subsystem (<280 lines each)
 │   ├── index.ts                # Central barrel export
 │   ├── types.ts                # Market data mode, query, and metadata interfaces
@@ -34,8 +43,8 @@ src/services/
 └── stores/                     # Zustand stores & tick buffers
     ├── useAuthStore.ts         # Auth session, JWT refresh scheduling & logout cleanup
     ├── useTradingStore.ts      # High-frequency ticks, candle updates, replay & account state
-    ├── watchlistSlice.ts       # Watchlist tabs, symbol ordering, and bookmarks
-    ├── watchlistStorage.ts     # LocalStorage persistence for custom watchlists & flags
+    ├── watchlistSlice.ts       # Watchlist tabs, symbol ordering, and bookmarks (Postgres-synced in live mode)
+    ├── watchlistStorage.ts     # Test-mode fallback adapter (live mode persists to Postgres via /api/persistence/watchlists)
     └── useTickStore.ts         # RAF tick buffer maps, enqueueRafTick batcher & _pipDecimals helper
 components/market-data-bridge/  # Headless WebSocket -> Store / Query cache bridge
 ├── MarketDataBridge.tsx        # Mounts WS listeners for market, account, orders & positions
@@ -160,10 +169,11 @@ Added in Architecture Upgrade **Phase 1** (offline Parquet historical storage & 
 
 ---
 
-## 9. Phase 3–5 Postgres, Fenced Worker & FastAPI Gateway
+## 9. Phase 3–7 Postgres, Fenced Worker, FastAPI Gateway, Futures & Multi-Asset Data
 
-Added in Architecture Upgrade **Phase 3**:
-- **Postgres 16 & Alembic (`database/`, `backend/src/quant_engine/db/`)**: `database/docker-compose.yml` runs `postgres:16-alpine` on `127.0.0.1:5433` (configurable via `POSTGRES_PORT` / `QUANT_DATABASE_URL`); Alembic `0001_phase3_core_schema` creates `instruments`, `data_manifest`, `universe_snapshots`, `accounts`, `broker_credentials`, `orders`, `fills`, `positions`, `ledger_entries`, `watchlists`, `workspace_state`, `chart_drawings`, `chart_templates`, `python_scripts`, and `backtest_runs`.
-- **FastAPI Gateway (`backend/src/api/`)**: Binds strictly to `127.0.0.1:8000` (CORS default `http://localhost:5173`), serving `/api/health`, `/api/instruments`, `/api/market/candles` (in-memory Parquet + 15s/60s singleflight REST cache + contiguity-checked `merge_parquet_and_rest` in `market_cache.py` + pooled mirror-racing & multi-page range `fetch_rest_candles` up to 5,000 bars across Binance Spot/Futures), `/api/market/search`, `/api/backtests`, `/api/research/*`, `/api/scripts/*`, `/api/persistence/*`, and `/ws/market` (live `btcusdt`/`ethusdt`/`solusdt`/`bnbusdt`/`xrpusdt` upstream + throttled `0.75s` tick bracket checks, graceful disconnect handling, coalescing). Frontend adds `shortTtlCache.ts` (`3s` boot read dedup), `5m` `localStorage` ticker caching + mirror racing in `tickers.ts`, `seedMissingTicks` in `useTickerChanges.ts` for watchlist symbols not streamed over WS, and `candlesLoading` empty state in `ChartPanel.tsx`.
+Added across Architecture Upgrade **Phases 3–7**:
+- **Postgres 16 & Alembic (`database/`, `backend/src/quant_engine/db/`)**: `database/docker-compose.yml` runs `postgres:16-alpine` on `127.0.0.1:5433` (configurable via `POSTGRES_PORT` / `QUANT_DATABASE_URL`); Alembic migrations (`0001_phase3_core_schema` → `0002_phase5_research_jobs` → `0003_phase6_futures_risk_live`) create `instruments`, `data_manifest`, `universe_snapshots`, `accounts`, `broker_credentials`, `orders`, `fills`, `positions`, `ledger_entries`, `watchlists`, `workspace_state`, `chart_drawings`, `chart_templates`, `python_scripts`, `backtest_runs`, `risk_guard_configs`, and `live_order_reconciliations`.
+- **USDⓈ-M Futures & Multi-Asset Parquet Lake (`quant_engine/data/`)**: Phase 6 ingests `/fapi/v1/fundingRate`, `/fapi/v1/markPriceKlines`, `/fapi/v1/premiumIndexKlines`, and tiered `brackets.json` atomically under `data/futures/um/{venue_symbol}/`. Phase 7 adds `calendars.py` (`America/New_York` NYSE 09:30–16:00 ET + holidays, Forex 17:00 ET Sun–Fri, `252/260/365` annualization), `corporate_actions.py` (deterministic split & dividend adjustment under `data/corporate_actions/`), `alpaca_data.py` (explicit `IEX` free vs `SIP` paid verification + `data/candles/alpaca_stocks/`), `mt5` Parquet bars (`data/candles/mt5/`), and `research/mixed_alignment.py` (DuckDB `intersection` & causal `calendar_ffill`).
+- **FastAPI Gateway (`backend/src/api/`)**: Binds strictly to `127.0.0.1:8000` (CORS default `http://localhost:5173`), serving `/api/health`, `/api/instruments`, `/api/market/candles` (in-memory Parquet + corporate-action adjustment on equities + 15s/60s singleflight Binance REST cache), `/api/market/search`, `/api/backtests`, `/api/research/*`, `/api/scripts/*`, `/api/futures/*`, `/api/live/*`, `/api/multi-asset/*`, `/api/persistence/*`, and `/ws/market`.
 - **Fenced Worker Supervisor (`backend/src/worker/`)**: Claims `backtest_runs` atomically via `FOR UPDATE SKIP LOCKED` with a UUID `lease_token`, runs strategies in sanitized child subprocesses without DB/broker secrets, renews heartbeats conditionally on `lease_token`, and kills child processes on `cancel_requested` or `run_timeout`.
-- **Frontend API Mode (`src/services/api.ts`, `ws.ts`, `api/backendClient.ts`, `api/backtestClient.ts`, `api/migrateLocalState.ts`, `api/apiWsClient.ts`)**: Phase 4 removes all offline demo/fake data permanently (`api.ts` and `ws.ts` route strictly to FastAPI/Postgres `PaperBroker`). Maps `/api/instruments` into `SymbolSchema` (`stepSize`, `minNotional`, `venue`, `instrumentId`) while preserving `BTCUSD` display names, runs idempotent one-time migration via `POST /api/persistence/migrate` (which never overwrites non-empty DB watchlists) plus authoritative cross-browser watchlist hydration/sync via `GET /api/persistence/state` and `PUT /api/persistence/watchlists` (`routes_persistence.py` + `persistence_helpers.py`), clearing legacy `localStorage` watchlist copies in live mode while leaving Pine scripts/journal/device prefs local. Executes Spot v1 `MARKET` orders through `/api/paper/*` and submits/polls/cancels vetted Python backtests via `/api/scripts` and `/api/backtests`.
+- **Frontend API Mode (`src/services/api.ts`, `ws.ts`, `api/backendClient.ts`, `api/backtestClient.ts`, `api/liveClient.ts`, `api/migrateLocalState.ts`, `api/apiWsClient.ts`)**: Phase 4 removes all offline demo/fake data permanently (`api.ts` and `ws.ts` route strictly to FastAPI/Postgres `PaperBroker`). Maps `/api/instruments` into `SymbolSchema` (`stepSize`, `minNotional`, `venue`, `instrumentId`) while preserving `BTCUSD` display names, runs idempotent one-time migration via `POST /api/persistence/migrate` (which never overwrites non-empty DB watchlists) plus authoritative cross-browser watchlist hydration/sync via `GET /api/persistence/state` and `PUT /api/persistence/watchlists` (`routes_persistence.py` + `persistence_helpers.py`), clearing legacy `localStorage` watchlist copies in live mode while leaving Pine scripts/journal/device prefs local. Executes Spot v1 `MARKET` orders through `/api/paper/*`, submits/polls/cancels vetted & AST-validated Python backtests/research via `/api/scripts`, `/api/backtests`, `/api/research/*`, and exposes `/api/futures/*` & `/api/live/*` via `liveClient.ts`.

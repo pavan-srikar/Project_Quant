@@ -7,14 +7,33 @@ This document details the Postgres-persisted Spot v1 `PaperBroker` (wrapping Pyt
 ## 1. Directory Structure
 
 ```
-backend/src/brokers/               # Phase 4 Postgres-backed PaperBroker (<300 lines each)
+backend/src/brokers/               # PaperBroker + Live Binance, Security, Risk Guard & Phase 7 MT5 (<300 lines each)
+├── adapter.py                     # Canonical BrokerAdapter Protocol & shared quote/symbol/order DTOs
 ├── paper.py                       # PaperBroker.apply_event_and_persist, place_market_order, close_position, modify_position
 ├── paper_state.py                 # LedgerState reconstruction from DB & WS entity synchronization
 ├── paper_queries.py               # Account, order, position, fill, closed-position & ledger DTOs
-└── paper_brackets.py              # Live-tick SL/TP bracket evaluation through FillCore
+├── paper_brackets.py              # Live-tick SL/TP bracket evaluation through FillCore
+├── credentials.py                 # Fernet encryption keyed by external 0600 master keyfile
+├── risk_guard.py                  # Pre-trade notional limits, whitelist, UTC drawdown kill-switch & builtin lock
+├── binance_signing.py             # HMAC-SHA256 query signing & testnet/mainnet URL resolution
+├── binance_live.py                # Spot/Futures live adapter, /time drift check, clientOrderId idempotency & kill-all
+├── binance_ws_user.py             # listenKey lifecycle & executionReport / ORDER_TRADE_UPDATE parser
+└── mt5_adapter.py                 # MT5BridgeAdapter connecting securely to authenticated Windows mt5_bridge/
+mt5_bridge/                        # Standalone Windows MetaTrader 5 FastAPI bridge (<250 lines each)
+├── app.py & auth.py               # Constant-time Bearer auth + /health, /account, /symbol, /quote, /bars, /orders, /cancel-all
+└── gateway.py                     # MT5Gateway Protocol + RealMT5Gateway (Windows MetaTrader5; never fakes data)
 backend/src/api/
 ├── routes_paper.py                # FastAPI /api/paper/* endpoints + /ws/market event publishing
-└── routes_paper_helpers.py        # Request schemas, live price resolution & WS broadcast helpers
+├── routes_paper_helpers.py        # Request schemas, live price resolution & WS broadcast helpers
+├── routes_backtests.py            # /api/backtests job queue, cancel & artifact endpoints
+├── routes_research.py             # /api/research/{monte-carlo,efficient-frontier} endpoints
+├── routes_scripts.py              # /api/scripts AST validate & CRUD endpoints
+├── routes_futures.py              # /api/futures/{ingest,status} USDⓈ-M prerequisites endpoints
+├── routes_live.py                 # /api/live/{credentials,risk-guard,orders,kill-all} endpoints
+├── routes_live_schemas.py         # Pydantic request/response contracts for live routes
+├── routes_multi_asset.py          # /api/multi-asset/{sessions,alpaca/*,corporate-actions/*} endpoints
+├── routes_mt5.py                  # /api/multi-asset/mt5/{connect,sync-symbol,orders,kill-all} endpoints
+└── routes_multi_asset_schemas.py  # Pydantic schemas for Phase 7 Alpaca, corporate actions & MT5 routes
 src/
 ├── pages/trading/order-panel/       # Right sidebar Spot v1 order entry panel (<300 lines each)
 │   ├── OrderPanel.tsx               # Primary order entry coordinator (MARKET Spot v1)
@@ -23,10 +42,21 @@ src/
 │   ├── OrderQuantityInput.tsx       # Size input with ±0.01 steppers and quick lot presets
 │   ├── OrderRiskAnalysis.tsx        # Spot v1 notional value, 10 bps taker fee & TP/SL summary
 │   └── types.ts                     # Order form state models and validation types
-├── pages/trading/backtester/        # Phase 4 Backtester UI (<240 lines each)
-│   ├── BacktesterPanel.tsx          # Script/symbol/timeframe/date/parameter launcher, cancel & polling
-│   ├── BacktestResultsView.tsx      # Metrics cards, equity & drawdown SVG charts & fills table
+├── pages/trading/backtester/        # Backtester, Research, Script Editor, Live & Multi-Asset UI (<300 lines each)
+│   ├── BacktesterPanel.tsx          # Backtest / Frontier / Futures & Risk Guard / Multi-Asset coordinator
+│   ├── StrategyRunForm.tsx          # Compact strategy/interval/date/parameter launcher form
+│   ├── BacktestResultsView.tsx      # Metrics cards, equity & drawdown SVGs, fills table & Monte Carlo
+│   ├── MonteCarloView.tsx           # Trade reshuffle, block bootstrap & slippage fan/quantiles UI
+│   ├── PortfolioFrontierPanel.tsx   # Multi-asset Efficient Frontier curve, calendar alignment & weights
+│   ├── PythonScriptModal.tsx        # AST-validated Python strategy editor modal
+│   ├── LiveRiskOpsTab.tsx           # Futures data prerequisites, credentials, Risk Guard & Kill-All tab
+│   ├── MultiAssetBridgeTab.tsx      # NY/FX session clocks, Alpaca IEX/SIP ingest & Windows MT5 controls
 │   └── types.ts                     # Panel callback & marker props
+├── services/api/
+│   ├── backendClient.ts             # Core /api/paper, instruments, persistence & market requests
+│   ├── backtestClient.ts            # /api/scripts, /api/backtests & /api/research clients
+│   ├── liveClient.ts                # /api/futures & /api/live typed HTTP client
+│   └── multiAssetClient.ts          # /api/multi-asset/* typed HTTP client
 ├── components/trading-dialogs/      # Confirmation, modification & journal dialogs
 │   ├── OrderConfirmDialog.tsx       # Safety confirmation modal before non-1-Click order submission
 │   ├── OrderModifyDialog.tsx        # Legacy working-order dialog (Spot v1 MARKET executes immediately)

@@ -6,11 +6,16 @@ An open-source TradingView alternative with a quant-grade backtest engine and al
 
 ## How to Run
 
+### Recommended (Full Stack: Postgres 16 + Alembic + Fenced Worker + FastAPI + Vite)
+```bash
+./run_project_Quant.sh
+```
+Open `http://localhost:5173` in your browser (requires Node.js 18+, Python 3.12 + `uv`, and Docker).
+
+### Frontend Only (Custom API Server)
 ```bash
 npm install && npm run dev
 ```
-
-Open `http://localhost:5173` in your browser (requires Node.js 18+).
 
 ## ScreenShots
 
@@ -28,19 +33,21 @@ Open `http://localhost:5173` in your browser (requires Node.js 18+).
 
 ## Progress Tracker
 
-- [~] **TradingView Alternative (Charts & UI)** — Halfway there: candlesticks, footprints, liquidation heatmaps, drawing tools, built-in indicators, watchlists, and paper trading work; still fixing Pine Script bugs.
-- [ ] **Backtest Engine** — Not done yet (Monte Carlo, Efficient Frontier, and multi-instrument strategy testing, etc).
-- [ ] **Algo Trade Execution Engine** — Not done yet (live automated execution based on strategies you code).
+- [x] **TradingView Terminal (Phases 1–7)** — Candlesticks, footprints, liquidation heatmaps, drawing tools, built-in & Pine Script indicators, Postgres-synced watchlists, and Binance Spot + USDⓈ-M Perp search/data.
+- [x] **Backtest & Research Engine (Phases 1–7)** — Binance Vision Parquet lake, Polars resampler, pure `Decimal` `FillCore`, causal `quant_sdk`, Monte Carlo (`numba`), mixed-calendar Efficient Frontier (`duckdb` + `scipy` across Crypto/Equities/Forex), corporate actions, and AST-sandboxed Python Strategy Editor.
+- [x] **Execution, Futures, MT5 & Risk Infrastructure (Phases 3–7)** — Postgres-persisted `PaperBroker`, USDⓈ-M Futures simulator (8h funding & mark-price margin), Fernet-encrypted credentials, Pre-Trade Risk Guard, Live Binance adapter, authenticated Windows `mt5_bridge/` (`BrokerAdapter`), and Alpaca `IEX`/`SIP` policy verification.
 
 ## Docs
 
-Technical docs for each part of the codebase live in [`docs/`](./docs/).
+Technical docs for each subsystem live in [`docs/`](./docs/) and the phased architecture upgrade logs live in [`docs/architecture-upgrade/`](./docs/architecture-upgrade/).
 
 ## Testing
 
 ```bash
-npm run verify     # typecheck -> lint -> vitest -> build
-npm run test:e2e   # headless Playwright smoke (one-time: npx playwright install chromium)
+npm run verify      # typecheck -> lint -> vitest -> build
+npm run verify:all  # verify + Python ruff, mypy & pytest
+npm run test:e2e    # headless Playwright smoke (one-time: npx playwright install chromium)
+npm run test:e2e:api # full-stack Playwright vs Postgres + Worker + FastAPI + Vite
 node scripts/scope_check.mjs
 ```
 

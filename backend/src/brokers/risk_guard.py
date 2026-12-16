@@ -26,6 +26,11 @@ def get_or_create_risk_config(session: Session, account_id: str) -> RiskGuardCon
     cfg = session.get(RiskGuardConfigRow, account_id)
     if cfg is not None:
         return cfg
+    if session.get(AccountRow, account_id) is None:
+        from brokers.paper_state import DEFAULT_PAPER_ACCOUNT_ID, ensure_default_account
+
+        if account_id == DEFAULT_PAPER_ACCOUNT_ID:
+            ensure_default_account(session)
     cfg = RiskGuardConfigRow(
         account_id=account_id,
         max_order_notional=Decimal("10000"),
@@ -121,6 +126,7 @@ def validate_pre_trade_risk(
     qty: Decimal,
     price: Decimal,
     current_position_notional: Decimal = Decimal("0"),
+    bidirectional: bool = False,
     script_id: str | None = None,
 ) -> RiskGuardConfigRow:
     """Validate pre-trade limits and trip kill-switch automatically on daily drawdown breach."""
@@ -153,11 +159,15 @@ def validate_pre_trade_risk(
             f"Order notional {order_notional:.2f} exceeds limit {cfg.max_order_notional}"
         )
 
-    projected = (
-        current_position_notional + order_notional
-        if side.upper() == "BUY"
-        else max(Decimal("0"), current_position_notional - order_notional)
-    )
+    if bidirectional:
+        signed_delta = order_notional if side.upper() == "BUY" else -order_notional
+        projected = abs(current_position_notional + signed_delta)
+    else:
+        projected = (
+            current_position_notional + order_notional
+            if side.upper() == "BUY"
+            else max(Decimal("0"), current_position_notional - order_notional)
+        )
     if projected > cfg.max_position_notional:
         raise RiskViolationError(
             f"Projected exposure {projected:.2f} exceeds max_position_notional "

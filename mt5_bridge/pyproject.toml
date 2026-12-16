@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "project-quant-mt5-bridge"
+version = "0.1.0"
+description = "Authenticated Windows FastAPI bridge for MetaTrader 5 Forex/CFD execution & broker-native data"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.0",
+  "pydantic>=2.9.0",
+  "uvicorn[standard]>=0.32.0",
+  "MetaTrader5>=5.0.45; sys_platform == 'win32'",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]

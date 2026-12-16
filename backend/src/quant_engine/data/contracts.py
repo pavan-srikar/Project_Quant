@@ -10,6 +10,9 @@ from typing import Literal, cast
 import polars as pl
 
 VENUE_BINANCE_SPOT = "binance_spot"
+VENUE_BINANCE_FUTURES = "binance_futures"
+VENUE_ALPACA_STOCKS = "alpaca_stocks"
+VENUE_MT5 = "mt5"
 CLEANER_VERSION = "v1"
 
 TIMEFRAMES = ("1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w")
@@ -21,6 +24,8 @@ SEC_THRESHOLD = 100_000_000_000  # < 1e11 indicates second epoch
 
 MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 SYMBOL_RE = re.compile(r"^[A-Z0-9]{4,20}$")
+_EQUITY_SYMBOL_RE = re.compile(r"^[A-Z0-9]{1,10}(?:\.[A-Z]{1,3})?$")
+_MT5_SYMBOL_RE = re.compile(r"^[A-Z0-9._-]{2,20}$")
 _DISALLOWED_USD_ALIASES = ("USD",)
 _VALID_USD_QUOTES = ("USDT", "USDC", "FDUSD", "TUSD", "BUSD", "USDP")
 
@@ -62,9 +67,17 @@ def validate_month(month: str) -> str:
     return month
 
 
-def validate_venue_symbol(symbol: str) -> str:
-    """Validate canonical venue symbol (e.g. BTCUSDT, never app alias BTCUSD)."""
+def validate_venue_symbol(symbol: str, venue: str = VENUE_BINANCE_SPOT) -> str:
+    """Validate canonical venue symbol (strict USDT enforcement on Binance; stock/MT5 aware)."""
     normalized = symbol.strip().upper()
+    if venue == VENUE_ALPACA_STOCKS:
+        if not _EQUITY_SYMBOL_RE.match(normalized):
+            raise ValueError(f"Invalid US equity symbol '{symbol}'")
+        return normalized
+    if venue == VENUE_MT5:
+        if not _MT5_SYMBOL_RE.match(normalized):
+            raise ValueError(f"Invalid MT5 symbol '{symbol}'")
+        return normalized
     if not SYMBOL_RE.match(normalized):
         raise ValueError(f"Invalid venue symbol '{symbol}'")
     if normalized.endswith(_DISALLOWED_USD_ALIASES) and not normalized.endswith(_VALID_USD_QUOTES):
@@ -151,12 +164,17 @@ def count_missing_1m_gaps(ts_ms: list[int], month: str | None = None) -> int:
 
 
 def raw_month_parquet_path(
-    data_dir: Path, venue_symbol: str, month: str, venue: str = VENUE_BINANCE_SPOT
+    data_dir: Path,
+    venue_symbol: str,
+    month: str,
+    venue: str = VENUE_BINANCE_SPOT,
+    interval: str = "1m",
 ) -> Path:
-    """Canonical path for immutable raw 1m monthly Parquet files."""
-    sym = validate_venue_symbol(venue_symbol)
+    """Canonical path for immutable raw monthly Parquet files."""
+    sym = validate_venue_symbol(venue_symbol, venue=venue)
     mon = validate_month(month)
-    return data_dir / "candles" / venue / sym / "1m" / f"{mon}.parquet"
+    tf = validate_timeframe(interval)
+    return data_dir / "candles" / venue / sym / tf / f"{mon}.parquet"
 
 
 def cleaned_month_parquet_path(
@@ -166,11 +184,13 @@ def cleaned_month_parquet_path(
     *,
     cleaner_version: str = CLEANER_VERSION,
     venue: str = VENUE_BINANCE_SPOT,
+    interval: str = "1m",
 ) -> Path:
-    """Canonical path for cached cleaned 1m monthly Parquet files."""
-    sym = validate_venue_symbol(venue_symbol)
+    """Canonical path for cached cleaned monthly Parquet files."""
+    sym = validate_venue_symbol(venue_symbol, venue=venue)
     mon = validate_month(month)
-    return data_dir / "cleaned" / cleaner_version / venue / sym / "1m" / f"{mon}.parquet"
+    tf = validate_timeframe(interval)
+    return data_dir / "cleaned" / cleaner_version / venue / sym / tf / f"{mon}.parquet"
 
 
 def manifest_dir_path(data_dir: Path) -> Path:

@@ -77,7 +77,7 @@ const SUBSYSTEMS = [
   {
     name: "Backend API, Worker & Brokers",
     code: true,
-    match: /^backend\/src\/(api|worker|brokers)\//,
+    match: /^(backend\/src\/(api|worker|brokers)\/|mt5_bridge\/)/,
   },
   {
     name: "Database",

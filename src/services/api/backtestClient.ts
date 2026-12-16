@@ -96,8 +96,15 @@ export interface PortfolioAllocationDto {
 export interface EfficientFrontierResultDto {
   symbols: string[];
   observations: number;
+  periods_per_year?: number;
   start_date?: string;
   end_date?: string;
+  alignment?: {
+    alignment_mode: string;
+    periods_per_year: number;
+    flat_fill_counts: Record<string, number>;
+    asset_classes: Record<string, string>;
+  };
   annualized_returns_pct: Record<string, number>;
   min_variance: PortfolioAllocationDto;
   max_sharpe: PortfolioAllocationDto;
@@ -173,6 +180,7 @@ export const researchApi = {
     risk_free_rate?: number;
     num_points?: number;
     seed: number;
+    alignment?: "intersection" | "calendar_ffill";
   }) =>
     request<{ run_id: string; job_type: string; status: string }>("/research/efficient-frontier", {
       method: "POST",

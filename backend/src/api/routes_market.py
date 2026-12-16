@@ -22,6 +22,7 @@ from api.market_cache import (
 )
 from api.market_cache import instrument_to_dict as _instrument_to_dict
 from quant_engine.data import fetch_rest_candles, validate_timeframe
+from quant_engine.data.corporate_actions import apply_corporate_actions, load_corporate_actions
 from quant_engine.db.models import Instrument
 
 router = APIRouter(prefix="/api", tags=["market"])
@@ -125,13 +126,20 @@ def _query_candles_payload(
     end_ts = datetime.fromtimestamp(end_ms / 1000.0, tz=UTC) if end_ms is not None else None
 
     df = cached_load_candles(_data_dir(request), venue_symbol, interval=tf, venue=venue)
+    if inst is not None and inst.asset_class == "equities":
+        splits, divs = load_corporate_actions(_data_dir(request), venue_symbol)
+        if splits or divs:
+            df = apply_corporate_actions(df, splits, divs, mode="split_and_dividend")
     last_parquet_ms = int(df.tail(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
     if start_ts is not None:
         df = df.filter(pl.col("ts") >= start_ts)
     if end_ts is not None:
         df = df.filter(pl.col("ts") <= end_ts)
 
-    if request.app.state.config.enable_upstream_rest:
+    if request.app.state.config.enable_upstream_rest and venue in (
+        "binance_spot",
+        "binance_futures",
+    ):
         needs_rest = df.is_empty() or (end_ms is None) or (end_ms > last_parquet_ms)
         if needs_rest:
             try:

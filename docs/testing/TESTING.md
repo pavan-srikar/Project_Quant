@@ -55,12 +55,13 @@ If Layer A fails, stop and fix it. Never "eyeball it" past a red gate.
 | Chart Engine | `chartPerformanceAndHistory`, `chartDataPipeline`, `realtimeFeed` |
 | Drawings & Plugins | `drawingCrossTimeframe`, `drawingPlacement`, `rectangleAndMeasureStats`, `volumeProfileHitTest`, `positionHandles`, `heatmapGenerator`, `footprintGenerator`, `orderFlowDelta`, `favoriteDrawingTools` |
 | Indicators & Pine | `indicators`, `pinescript` |
-| Trading Engine | `livePnl`, `tradingUtils` (`backend/tests/test_phase4_paper_broker.py` for PaperBroker) |
-| Data Layer | `marketDataRepository`, `symbolMapping`, `binanceMarketRouting`, `changeIndex`, `backendApiAndMigration` |
+| Trading Engine | `livePnl`, `tradingUtils`, `liveClient`, `multiAssetClient` (`backend/tests/test_phase4_paper_broker.py`, `backend/tests/test_phase6_futures_risk_live.py`, `backend/tests/test_phase7_multi_asset_and_mt5.py`) |
+| Data Layer | `marketDataRepository`, `symbolMapping`, `binanceMarketRouting`, `changeIndex`, `backendApiAndMigration`, `liveClient`, `multiAssetClient` |
 | Shared utils / UI primitives | `utils`, `colorUtils`, `button` |
 | Watchlist & Symbol Search | `watchlist`, `watchlistUi`, `searchResults` |
 | UI Shell & trading helpers | `uiShell`, `tradingUtils`, `button` |
 | Replay | none dedicated — rely on the e2e smoke and flag the gap |
+| Backend Engine, SDK, Worker & Brokers | `backend/tests/` (`test_binance_vision`, `test_cleaner_and_resampler`, `test_cli_and_properties`, `test_fill_core_golden`, `test_causality_and_oracle`, `test_phase3_api_and_worker`, `test_phase4_paper_broker`, `test_phase5_research_and_sandbox`, `test_phase6_futures_risk_live`, `test_phase7_multi_asset_and_mt5`) |
 
 ```bash
 npx vitest run src/__tests__/livePnl.test.ts

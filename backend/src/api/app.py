@@ -19,6 +19,8 @@ from api.routes_backtests import router as backtests_router
 from api.routes_futures import router as futures_router
 from api.routes_live import router as live_router
 from api.routes_market import router as market_router
+from api.routes_mt5 import router as mt5_router
+from api.routes_multi_asset import router as multi_asset_router
 from api.routes_paper import router as paper_router
 from api.routes_persistence import router as persistence_router
 from api.routes_research import router as research_router
@@ -135,6 +137,8 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app_instance.include_router(paper_router)
     app_instance.include_router(live_router)
     app_instance.include_router(futures_router)
+    app_instance.include_router(multi_asset_router)
+    app_instance.include_router(mt5_router)
 
     @app_instance.websocket("/ws/market")
     async def ws_market(websocket: WebSocket) -> None:

@@ -9,6 +9,9 @@ from pathlib import Path
 from typing import Any
 
 from quant_engine.research import (
+    AssetSeriesSpec,
+    build_alignment_metadata,
+    load_mixed_asset_daily_returns,
     load_multi_asset_daily_returns,
     run_efficient_frontier,
     run_monte_carlo,
@@ -63,26 +66,67 @@ def run_research_payload(payload: dict[str, Any]) -> dict[str, Any]:
     elif job_type == "efficient_frontier":
         venue = str(payload.get("venue", "binance_spot"))
         symbols = [str(s) for s in payload.get("venue_symbols", [])]
+        raw_specs = payload.get("instrument_specs") or []
+        alignment = str(params.get("alignment", "intersection"))
         start_ts = datetime.fromisoformat(str(payload["start_ts"])).astimezone(UTC)
         end_ts = datetime.fromisoformat(str(payload["end_ts"])).astimezone(UTC)
-        clean_syms, dates, mat = load_multi_asset_daily_returns(
-            data_dir,
-            symbols,
-            start_ts=start_ts,
-            end_ts=end_ts,
-            venue=venue,
-            allow_rest_fallback="PYTEST_CURRENT_TEST" not in os.environ,
+        allow_rest = "PYTEST_CURRENT_TEST" not in os.environ
+
+        venues = {str(item.get("venue", venue)) for item in raw_specs} if raw_specs else {venue}
+        asset_classes = (
+            {str(item.get("asset_class", "crypto")) for item in raw_specs}
+            if raw_specs
+            else {"crypto"}
         )
-        result = run_efficient_frontier(
-            clean_syms,
-            mat,
-            risk_free=float(params.get("risk_free_rate", 0.0)),
-            num_points=int(params.get("num_points", 25)),
-            num_random=int(params.get("num_random", 200)),
-            seed=seed,
-        )
-        result["start_date"] = dates[0]
-        result["end_date"] = dates[-1]
+        use_mixed = len(venues) > 1 or asset_classes != {"crypto"} or alignment != "intersection"
+        if use_mixed and raw_specs:
+            specs = [
+                AssetSeriesSpec(
+                    venue=str(item["venue"]),
+                    venue_symbol=str(item["venue_symbol"]),
+                    asset_class=str(item.get("asset_class", "crypto")),
+                )
+                for item in raw_specs
+            ]
+            aligned = load_mixed_asset_daily_returns(
+                data_dir,
+                specs,
+                start_ts=start_ts,
+                end_ts=end_ts,
+                alignment="calendar_ffill" if alignment == "calendar_ffill" else "intersection",
+                allow_rest_fallback=allow_rest,
+            )
+            result = run_efficient_frontier(
+                aligned.symbols,
+                aligned.returns_matrix,
+                risk_free=float(params.get("risk_free_rate", 0.0)),
+                num_points=int(params.get("num_points", 25)),
+                num_random=int(params.get("num_random", 200)),
+                seed=seed,
+                periods_per_year=aligned.periods_per_year,
+            )
+            result["alignment"] = build_alignment_metadata(aligned)
+            result["start_date"] = aligned.dates[0]
+            result["end_date"] = aligned.dates[-1]
+        else:
+            clean_syms, dates, mat = load_multi_asset_daily_returns(
+                data_dir,
+                symbols,
+                start_ts=start_ts,
+                end_ts=end_ts,
+                venue=venue,
+                allow_rest_fallback=allow_rest,
+            )
+            result = run_efficient_frontier(
+                clean_syms,
+                mat,
+                risk_free=float(params.get("risk_free_rate", 0.0)),
+                num_points=int(params.get("num_points", 25)),
+                num_random=int(params.get("num_random", 200)),
+                seed=seed,
+            )
+            result["start_date"] = dates[0]
+            result["end_date"] = dates[-1]
     else:
         raise ValueError(f"Unsupported research job_type '{job_type}'")
 

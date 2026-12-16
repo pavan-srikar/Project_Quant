@@ -3,6 +3,18 @@
 > **Branch:** `architecture_upgrade_67`  
 > **Goal:** Build a trustworthy, reproducible Python **Backtest Engine**, **Monte Carlo / Efficient Frontier Lab**, and **Execution Engine (Paper, Binance, MT5)** alongside `Project_Quant`, hosted locally at **$0 infra cost** during test/dev.
 
+## Execution Status Snapshot
+
+| Phase | Scope | Status | Phase Log |
+| :--- | :--- | :--- | :--- |
+| **Phase 1** | Python 3.12 workspace, Parquet lake, causal cleaner & Polars resampler | Complete | [phase-1-parquet-lake.md](./phase-1-parquet-lake.md) |
+| **Phase 2** | Pure `Decimal` `FillCore`, golden fixtures, `quant_sdk` & causality tests | Complete | [phase-2-fillcore-and-sdk.md](./phase-2-fillcore-and-sdk.md) |
+| **Phase 3** | Postgres 16 + Alembic `0001`, fenced worker, FastAPI gateway & 6-key migration | Complete | [phase-3-postgres-worker-and-api.md](./phase-3-postgres-worker-and-api.md) |
+| **Phase 4** | Postgres `PaperBroker`, permanent `src/services/demo/` removal, Spot v1 & Backtester UI | Complete | [phase-4-paper-broker-and-backtester-ui.md](./phase-4-paper-broker-and-backtester-ui.md) |
+| **Phase 5** | Monte Carlo (`numba`), Efficient Frontier (`duckdb`/`scipy`), AST Script Editor & Alembic `0002` | Complete | [phase-5-monte-carlo-frontier-and-script-editor.md](./phase-5-monte-carlo-frontier-and-script-editor.md) |
+| **Phase 6** | USDⓈ-M Futures, Fernet credentials, Risk Guard, Live Binance adapter & Alembic `0003` | Complete | [phase-6-futures-risk-and-live-binance.md](./phase-6-futures-risk-and-live-binance.md) |
+| **Phase 7** | Authenticated Windows `mt5_bridge/`, `BrokerAdapter`, Alpaca `IEX`/`SIP`, `America/New_York` & FX calendars, corporate actions & mixed-calendar alignment | Complete | [phase-7-mt5-bridge-and-multi-asset.md](./phase-7-mt5-bridge-and-multi-asset.md) |
+
 ---
 
 ## 1. Non-Goals (Explicitly Out of Scope for v1)
@@ -108,7 +120,7 @@
 
 ## 4. Phased Implementation Plan
 
-### Phase 1 — Python 3.12 Workspace (`pyproject.toml`), Partitioned Parquet Lake & Verify Gate
+### Phase 1 — Python 3.12 Workspace (`pyproject.toml`), Partitioned Parquet Lake & Verify Gate *(Complete — see [phase-1-parquet-lake.md](./phase-1-parquet-lake.md))*
 - Update `.gitignore` (`data/`, `backend/.venv/`).
 - Install `uv`, create `backend/pyproject.toml` + `backend/.venv` pinned to `/usr/bin/python3.12` (`uv venv --python 3.12`), install `polars`, `numpy`, `pydantic`, `httpx`, `pytest`, `hypothesis`, `ruff`, `mypy` (**defer `duckdb`, `numba`, `scipy` to Phase 5**).
 - Build Binance Vision **Spot** monthly ZIP downloader (`GET` + `.CHECKSUM` SHA-256, never `HEAD`) writing atomically to `data/candles/binance_spot/{venue_symbol}/1m/YYYY-MM.parquet` (using `BTCUSDT`, never `BTCUSD`) + JSON `data/manifests/` (`data_manifest` + `universe_snapshots` from archive presence).
@@ -119,7 +131,7 @@
   - CLI downloads 3+ months of `BTCUSDT` `1m` and queries `1h` / `1w` bars cleanly.
   - Write `docs/architecture-upgrade/phase-1-<topic>.md` + sync standard `docs/`.
 
-### Phase 2 — Pure `FillCore`, Golden Fixtures & Causal Strategy SDK (No DB, No API)
+### Phase 2 — Pure `FillCore`, Golden Fixtures & Causal Strategy SDK (No DB, No API) *(Complete — see [phase-2-fillcore-and-sdk.md](./phase-2-fillcore-and-sdk.md))*
 - Build the single deterministic **Spot Long-Only pure `(state, ExecutionEvent) -> state` `FillCore`** (`Decimal` `ROUND_DOWN`/`tick_size`/`MIN_NOTIONAL`, fixed `taker_fee_bps=10` + `slippage_bps=1` in `USDT`, `ExecutionEvent` from `t+1` open & intra-bar `O→L→H→C`/`O→H→L→C` SL-first path-walk, partial close, $\sqrt{365}$ Sharpe).
 - Build `quant_sdk` (`Strategy.on_bar(ctx)` with bounded `History` accessor `lookback_window=2048` + `window(n)` copy, plus vectorized `generate_signals(df)`), AST tripwire + canary gate, and CLI (`uv run --project backend quant backtest ...`) saving `strategy.py` snapshot + curves/trades under `data/backtests/{run_id}/`.
 - Enforce survivorship-aware universe selection from `universe_snapshots` as of backtest start date.
@@ -129,7 +141,7 @@
   - Full prefix replay (small fixture), sampled checkpoint replay (`on_bar`), vectorized prefix-truncation canary, **dual-mode parity test (`on_bar` vs `generate_signals`)**, **intentionally leaky strategy rejection**, **double-shift failure test**, `ctx` immutability test, and disappearing-symbol survivorship test all pass.
   - Write `docs/architecture-upgrade/phase-2-<topic>.md` + sync standard `docs/`.
 
-### Phase 3 — `postgres:16-alpine`, `Instrument` Registry, Fenced Worker & FastAPI Read Gateway
+### Phase 3 — `postgres:16-alpine`, `Instrument` Registry, Fenced Worker & FastAPI Read Gateway *(Complete — see [phase-3-postgres-worker-and-api.md](./phase-3-postgres-worker-and-api.md))*
 - Stand up `database/docker-compose.yml` (**1 Docker container: `postgres:16-alpine`**, bound to `127.0.0.1` or internal-only) + Alembic migrations; import Phase 1 JSON manifests & `universe_snapshots` into Postgres.
 - Initialize `FastAPI` bound strictly to **`127.0.0.1:8000`** (CORS `http://localhost:5173` only) + **separate fenced supervisor/worker process**:
   - `POST /api/backtests` (body: `{ symbols, interval, start, end, script_id, params, seed }`; server resolves `instrument_ids` & derives hashes/snapshot/venue/fee model) → `{ run_id, status: "queued" }`
@@ -144,7 +156,7 @@
   - `docker compose up -d` + `alembic upgrade head` succeeds; **mid-run worker-kill & zombie-lease fencing test** proves an expired `lease_expires_at` job is reclaimed with a new `lease_token` and zombie writes are rejected; **cancel test** proves blocked `generate_signals` is terminated cleanly; migration test verifies all 6 DB-bound keys; full TS suite + Playwright smoke test pass in `VITE_BACKEND_MODE=api`.
   - Write `docs/architecture-upgrade/phase-3-<topic>.md` + sync standard `docs/`.
 
-### Phase 4 — `PaperBroker` (Same Pure `FillCore`), Persistence & Vetted Backtester UI *(Smallest Shippable v1 Complete)*
+### Phase 4 — `PaperBroker` (Same Pure `FillCore`), Persistence & Vetted Backtester UI *(Complete — see [phase-4-paper-broker-and-backtester-ui.md](./phase-4-paper-broker-and-backtester-ui.md))*
 - Wrap Phase 2's **exact `(state, ExecutionEvent) -> state` `FillCore`** in `PaperBroker` persisted to Postgres (`accounts`, `orders`, `fills`, `positions`, `ledger_entries`), supporting **partial close** and emitting `OrderFilled`/`PositionUpdated`/`EquityUpdated` over `/ws` for `MarketDataBridge.tsx`.
 - Disable demo `placeOrder` and delete `src/services/demo/engine/`, `src/services/demo/feed.ts`, and `src/services/demo/data/*.json` completely (no offline fake charts or fake simulations); hide unsupported `LIMIT`/`STOP`/`STOP_LIMIT`/leverage/short UI controls in Spot v1 mode.
 - Build **Backtester UI** for built-in/vetted Python strategies (async job trigger, cancel, equity/drawdown curve, trade table, trade markers/lines on chart preserving `autoScale`, `rightOffset`, zoom, and colors) — deferring the in-browser Python authoring editor UI to post-v1.
@@ -157,17 +169,17 @@
 
 ---
 
-### Phase 5 — Monte Carlo, Efficient Frontier & Optional In-Browser Script Editor *(Post-v1)*
+### Phase 5 — Monte Carlo, Efficient Frontier & In-Browser Script Editor *(Complete — see [phase-5-monte-carlo-frontier-and-script-editor.md](./phase-5-monte-carlo-frontier-and-script-editor.md))*
 - Add `numba`, `scipy`, and (if multi-asset SQL joins earn it) `duckdb`; run Monte Carlo (trade reshuffle, block bootstrap, slippage sensitivity, 1k–10k paths) and Efficient Frontier (`USDT` Spot crypto portfolio) via Phase 3's fenced worker queue.
 - Optionally add in-browser Python script authoring UI with allowlisted subprocess runner (`AST tripwire + RLIMIT_CPU + timeout + output cap`, tested `RLIMIT_AS`).
 - **Proof It Worked:** Seeded determinism tests pass and match analytical covariance/Sharpe fixtures. Write `docs/architecture-upgrade/phase-5-<topic>.md`.
 
-### Phase 6 — USDⓈ-M Futures Slice, Risk Guard & Live Binance *(Post-v1)*
+### Phase 6 — USDⓈ-M Futures Slice, Risk Guard & Live Binance *(Complete — see [phase-6-futures-risk-and-live-binance.md](./phase-6-futures-risk-and-live-binance.md))*
 - Ingest historical **funding rates**, **mark price / premium index**, and **maintenance-margin brackets** before enabling Futures backtests.
 - Pre-trade Risk Guard (max notional, daily drawdown kill-switch, symbol whitelist), **built-in/vetted strategies only in live mode**, `clientOrderId` idempotency, partial fills, User Data WS `listenKey` keepalive, **order-reconciliation state machine** (`placed → unknown → reconciled / canceled`), **server-side `cancel-all`**, and **clock-sync check**.
 - **Proof It Worked:** Binance Testnet integration verifies order placement, reconciliation recovery, clock-sync guard, and Kill-All stop. Write `docs/architecture-upgrade/phase-6-<topic>.md`.
 
-### Phase 7 — Windows MT5 Bridge & Multi-Asset Expansion *(Post-v1)*
+### Phase 7 — Windows MT5 Bridge & Multi-Asset Expansion *(Complete — see [phase-7-mt5-bridge-and-multi-asset.md](./phase-7-mt5-bridge-and-multi-asset.md))*
 - Authenticated Windows `mt5_bridge/` (`MetaTrader5` API) implementing `BrokerAdapter` for Forex/CFDs + broker-native bars/spreads/swaps.
 - Verify Alpaca free-tier feed limits (`IEX` vs `SIP`) before US stocks/ETFs ingestion; add `America/New_York` session calendars, corporate actions, and mixed-calendar portfolio alignment.
 - Optional future cleanups: retire `src/lib/pinescript/`, add `desktop/` Electron shell. Write `docs/architecture-upgrade/phase-7-<topic>.md`.

@@ -36,6 +36,7 @@ class EfficientFrontierRequest(BaseModel):
     risk_free_rate: float = Field(default=0.0, ge=0.0, le=0.5)
     num_points: int = Field(default=25, ge=5, le=100)
     seed: int = Field(default=42)
+    alignment: str = Field(default="intersection")
 
 
 def _session_factory(request: Request) -> sessionmaker[Session]:
@@ -150,6 +151,9 @@ def submit_efficient_frontier(body: EfficientFrontierRequest, request: Request) 
                 "risk_free_rate": body.risk_free_rate,
                 "num_points": body.num_points,
                 "seed": body.seed,
+                "alignment": body.alignment
+                if body.alignment in ("intersection", "calendar_ffill")
+                else "intersection",
             },
             seed=body.seed,
             venue=venue,

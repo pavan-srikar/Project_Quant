@@ -47,17 +47,26 @@ def _kill_process(proc: subprocess.Popen[bytes]) -> None:
 def _build_job_payload(session: Session, job: ClaimedJob, data_dir: Path) -> dict[str, Any]:
     if job.job_type in ("monte_carlo", "efficient_frontier"):
         venue_symbols: list[str] = []
+        instrument_specs: list[dict[str, str]] = []
         for inst_id in job.instrument_ids:
             inst = session.get(Instrument, inst_id)
             if inst is None:
                 raise ValueError(f"Unknown instrument '{inst_id}'")
             venue_symbols.append(inst.venue_symbol)
+            instrument_specs.append(
+                {
+                    "venue": inst.venue,
+                    "venue_symbol": inst.venue_symbol,
+                    "asset_class": inst.asset_class,
+                }
+            )
         return {
             "run_id": job.run_id,
             "job_type": job.job_type,
             "data_dir": str(data_dir),
             "venue": job.venue,
             "venue_symbols": venue_symbols,
+            "instrument_specs": instrument_specs,
             "interval": job.interval,
             "start_ts": job.start_ts.isoformat(),
             "end_ts": job.end_ts.isoformat(),

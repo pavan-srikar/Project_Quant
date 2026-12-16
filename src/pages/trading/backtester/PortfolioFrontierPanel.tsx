@@ -17,6 +17,7 @@ export function PortfolioFrontierPanel() {
   const [startDate, setStartDate] = useState("2025-01-01");
   const [endDate, setEndDate] = useState("2025-03-31");
   const [riskFree, setRiskFree] = useState("0");
+  const [alignment, setAlignment] = useState<"intersection" | "calendar_ffill">("intersection");
   const [job, setJob] = useState<BacktestRunDto | null>(null);
   const [result, setResult] = useState<EfficientFrontierResultDto | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -59,6 +60,7 @@ export function PortfolioFrontierPanel() {
         start: `${startDate}T00:00:00Z`,
         end: `${endDate}T23:59:00Z`,
         risk_free_rate: (Number(riskFree) || 0) / 100,
+        alignment,
         seed: 42,
       });
       setJob(await backtestApi.getRun(run_id));
@@ -145,6 +147,17 @@ export function PortfolioFrontierPanel() {
             className="h-7 w-14 px-1.5 rounded bg-secondary border border-border text-foreground text-xs font-mono"
           />
         </div>
+        <div className="space-y-1">
+          <label className="text-[10px] uppercase text-muted-foreground block">Calendar Align</label>
+          <select
+            value={alignment}
+            onChange={(e) => setAlignment(e.target.value as "intersection" | "calendar_ffill")}
+            className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs"
+          >
+            <option value="intersection">Overlap (252/365)</option>
+            <option value="calendar_ffill">Causal FFill</option>
+          </select>
+        </div>
         <div className="ml-auto">
           {isRunning ? (
             <Button size="sm" variant="destructive" onClick={handleCancel} className="h-7 gap-1">
@@ -205,9 +218,16 @@ export function PortfolioFrontierPanel() {
 
           <Card className="p-2.5 bg-card space-y-2 text-xs">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Max Sharpe (√365):</span>
+              <span className="text-muted-foreground">
+                Max Sharpe (√{result.periods_per_year ?? 365}):
+              </span>
               <span className="font-mono font-bold text-buy">{result.max_sharpe.sharpe_ratio.toFixed(2)}</span>
             </div>
+            {result.alignment && (
+              <div className="text-[10px] font-mono text-muted-foreground">
+                {result.alignment.alignment_mode} · obs={result.observations}
+              </div>
+            )}
             <div className="font-mono text-[11px] flex flex-wrap gap-2">
               {Object.entries(result.max_sharpe.weights).map(([sym, w]) => (
                 <span key={sym} className="px-1.5 py-0.5 rounded bg-secondary">

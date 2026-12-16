@@ -40,7 +40,7 @@ packages = ["src/quant_engine", "src/quant_sdk", "src/api", "src/worker", "src/b
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "../mt5_bridge"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
@@ -48,8 +48,8 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-mypy_path = "src"
-packages = ["quant_engine", "quant_sdk", "api", "worker", "brokers"]
+mypy_path = ["src", ".."]
+packages = ["quant_engine", "quant_sdk", "api", "worker", "brokers", "mt5_bridge"]
 warn_unused_configs = true
 
 [[tool.mypy.overrides]]
@@ -62,6 +62,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src", ".."]
 addopts = "-m 'not integration'"
 markers = [
   "integration: tests making live network calls (excluded from offline gate)",

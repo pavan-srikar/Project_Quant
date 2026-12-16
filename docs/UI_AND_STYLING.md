@@ -73,12 +73,15 @@ src/
 │           ├── OrdersTab.tsx         # Active working orders table with cancel buttons
 │           ├── PositionsTab.tsx      # Open positions table with live PnL & TP/SL inputs
 │           └── TradeHistoryTable.tsx # Historical ledger of closed trades and fees
-│       └── backtester/               # Strategy Backtester, Monte Carlo & Frontier UI (<290 lines each)
-│           ├── BacktesterPanel.tsx   # Main Backtester + Frontier coordinator
+│       └── backtester/               # Strategy Backtester, Monte Carlo, Frontier, Risk & Multi-Asset UI (<300 lines each)
+│           ├── BacktesterPanel.tsx   # Main Backtester, Frontier, Futures & Multi-Asset coordinator
+│           ├── StrategyRunForm.tsx   # Compact backtest launch controls card
 │           ├── BacktestResultsView.tsx # Equity/drawdown SVGs, fills table & Monte Carlo section
 │           ├── MonteCarloView.tsx    # Trade reshuffle, block bootstrap & slippage fan/table UI
-│           ├── PortfolioFrontierPanel.tsx # Multi-asset Spot Efficient Frontier curve & weights
+│           ├── PortfolioFrontierPanel.tsx # Mixed-calendar Efficient Frontier curve & weights
 │           ├── PythonScriptModal.tsx # AST-validated Python strategy editor modal
+│           ├── LiveRiskOpsTab.tsx    # USDⓈ-M Futures prerequisites, credentials, Risk Guard & Kill-All UI
+│           ├── MultiAssetBridgeTab.tsx # NY/FX session clock, Alpaca IEX/SIP & Windows MT5 controls
 │           └── types.ts              # Overlay & callback types
 ├── components/
 │   ├── ui/                           # Shared primitives — reuse these first (see docs/DESIGN_SYSTEM.md)
