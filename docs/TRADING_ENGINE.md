@@ -96,3 +96,17 @@ All paper trades execute server-side in FastAPI (`/api/paper/orders`, `/api/pape
 - **Backtest Adapter (`backtest/engine.py`)**: Strategies evaluate on closed bar `t` and execute at `t+1` open (`bar_open`), followed by open-gap and intra-bar path-walk (`O→L→H→C` rising / `O→H→L→C` falling) with **SL-first** resolution on same-bar `SL+TP` ambiguity.
 - **Metrics (`metrics.py`)**: $\sqrt{365}$ annualized Sharpe on daily UTC returns (`risk_free=0`), max drawdown, win rate, and profit factor.
 - **Causal Strategy SDK (`quant_sdk/`)**: `Strategy.on_bar(ctx)` with immutable `BarContext` & bounded `History(lookback_window=2048)` (`window(n)` fresh copies), vectorized `generate_signals(df, params)`, AST module allowlist + lookahead tripwire (`safety.py`), causality proofs (`backtest/causality.py`), survivorship checks (`backtest/universe.py`), and `quant backtest` CLI saving artifacts under `data/backtests/{run_id}/`.
+
+---
+
+## 6. Phase 6 USDⓈ-M Futures, Risk Guard & Live Binance Execution (`brokers/`, `api/routes_live.py`)
+
+- **USDⓈ-M Futures Ingestion & Simulation (`quant_engine/data/futures_data.py`, `futures_brackets.py`, `quant_engine/backtest/futures_engine.py`)**:
+  - Ingests `/fapi/v1/fundingRate`, `/fapi/v1/markPriceKlines`, `/fapi/v1/premiumIndexKlines`, and tiered maintenance-margin brackets atomically under `data/futures/um/{venue_symbol}/`.
+  - Both `/api/backtests` and `worker/job_runner.py` enforce `assert_futures_prerequisites` before queueing/executing `binance_futures` backtests (`Decimal` 8h funding settlements and tiered mark-price liquidation).
+- **Encrypted Credentials & Pre-Trade Risk Guard (`brokers/credentials.py`, `brokers/risk_guard.py`)**:
+  - `BrokerCredentialRow` stores Fernet-encrypted payloads keyed from a `0600` master keyfile outside the repository (`QUANT_MASTER_KEY_FILE`, default `~/.config/project_quant/master.key`), never leaking secrets to HTTP responses or subprocesses.
+  - `validate_pre_trade_risk` enforces `max_order_notional`, `max_position_notional`, symbol whitelist, automatic UTC daily drawdown kill-switch engagement, and strict **built-in/vetted scripts only** execution in live mode (`allow_custom_scripts_live=False`).
+- **Live Binance Adapter & User Data Stream (`brokers/binance_live.py`, `binance_signing.py`, `binance_ws_user.py`, `api/routes_live.py`, `api/routes_futures.py`)**:
+  - Enforces `/time` clock-sync drift guard (`ClockDriftError`), `clientOrderId` idempotency, partial-fill tracking (`executionReport` / `ORDER_TRADE_UPDATE`), `listenKey` keepalive, `placed → unknown → reconciled / canceled` recovery (`LiveOrderReconciliationRow`, Alembic `0003_phase6_futures_risk_live`), and server-side `POST /api/live/kill-all`.
+  - Exposed in the UI via `src/services/api/liveClient.ts` and `src/pages/trading/backtester/LiveRiskOpsTab.tsx`.

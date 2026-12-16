@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Code2, Eye, EyeOff, PieChart, Play, Square } from "lucide-react";
+import { Code2, Eye, EyeOff, PieChart, Play, ShieldAlert, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../../../services/api/backtestClient.ts";
 import { toast } from "../../../services/toast.ts";
 import { BacktestResultsView } from "./BacktestResultsView.tsx";
+import { LiveRiskOpsTab } from "./LiveRiskOpsTab.tsx";
 import { PortfolioFrontierPanel } from "./PortfolioFrontierPanel.tsx";
 import { PythonScriptModal } from "./PythonScriptModal.tsx";
 import type { ChartBacktestOverlay } from "./types.ts";
@@ -36,7 +37,7 @@ export function BacktesterPanel({
   const [artifacts, setArtifacts] = useState<BacktestArtifactsDto | null>(null);
   const [showOnChart, setShowOnChart] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [subTab, setSubTab] = useState<"strategy" | "frontier">("strategy");
+  const [subTab, setSubTab] = useState<"strategy" | "frontier" | "live">("strategy");
   const [editorOpen, setEditorOpen] = useState(false);
 
   useEffect(() => {
@@ -140,6 +141,15 @@ export function BacktesterPanel({
         </Button>
         <Button
           size="sm"
+          variant={subTab === "live" ? "secondary" : "ghost"}
+          onClick={() => setSubTab("live")}
+          className="h-6 px-2.5 text-[11px] gap-1"
+        >
+          <ShieldAlert className="h-3 w-3" />
+          Futures & Risk Guard
+        </Button>
+        <Button
+          size="sm"
           variant="outline"
           onClick={() => setEditorOpen(true)}
           className="h-6 px-2.5 text-[11px] gap-1 ml-auto"
@@ -151,6 +161,8 @@ export function BacktesterPanel({
 
       {subTab === "frontier" ? (
         <PortfolioFrontierPanel />
+      ) : subTab === "live" ? (
+        <LiveRiskOpsTab selectedSymbol={selectedSymbol} />
       ) : (
         <>
           <Card className="p-2.5 flex flex-wrap items-end gap-2 bg-card border-border">
@@ -175,15 +187,9 @@ export function BacktesterPanel({
 
         <div className="space-y-1">
           <label className="text-[10px] uppercase text-muted-foreground block">Interval</label>
-          <select
-            value={interval}
-            onChange={(e) => setIntervalVal(e.target.value)}
-            className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs"
-          >
+          <select value={interval} onChange={(e) => setIntervalVal(e.target.value)} className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs">
             {["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"].map((tf) => (
-              <option key={tf} value={tf}>
-                {tf}
-              </option>
+              <option key={tf} value={tf}>{tf}</option>
             ))}
           </select>
         </div>
@@ -233,13 +239,7 @@ export function BacktesterPanel({
               Cancel
             </Button>
           ) : (
-            <Button
-              size="sm"
-              variant="default"
-              loading={submitting}
-              onClick={handleRun}
-              className="h-7 gap-1"
-            >
+            <Button size="sm" variant="default" loading={submitting} onClick={handleRun} className="h-7 gap-1">
               <Play className="h-3 w-3" />
               Run Backtest ({selectedSymbol})
             </Button>

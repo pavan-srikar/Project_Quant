@@ -14,6 +14,7 @@ ExecutionSource = Literal[
     "tp_hit",
     "sl_gap",
     "tp_gap",
+    "liquidation",
     "live_tick",
     "manual_market",
 ]

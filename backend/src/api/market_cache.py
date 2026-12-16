@@ -9,9 +9,12 @@ from pathlib import Path
 from typing import Any
 
 import polars as pl
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from quant_engine.data import load_candles
 from quant_engine.data.contracts import raw_month_parquet_path
+from quant_engine.db.models import Instrument
 
 _PARQUET_CACHE_LOCK = threading.Lock()
 _PARQUET_CACHE: dict[tuple[str, str, str, tuple[tuple[str, float], ...]], pl.DataFrame] = {}
@@ -156,3 +159,45 @@ def serialize_candle_rows(df: pl.DataFrame) -> list[dict[str, Any]]:
         }
         for row in df.iter_rows(named=True)
     ]
+
+
+def resolve_instrument(
+    session: Session, symbol_or_id: str, venue: str | None = None
+) -> Instrument | None:
+    """Resolve app display symbol (BTCUSD), venue symbol (BTCUSDT), or id."""
+    cleaned = symbol_or_id.strip()
+    upper = cleaned.upper()
+    exact = session.get(Instrument, cleaned)
+    if exact is not None:
+        return exact
+    pref_venue = venue or ("binance_futures" if upper.endswith("USDT") else None)
+    for col in (Instrument.display_symbol, Instrument.venue_symbol):
+        stmt = select(Instrument).where(col == upper)
+        if pref_venue is not None:
+            hit = session.execute(stmt.where(Instrument.venue == pref_venue)).scalars().first()
+            if hit is not None:
+                return hit
+        found = session.execute(stmt).scalars().first()
+        if found is not None:
+            return found
+    return None
+
+
+def instrument_to_dict(row: Instrument) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "display_symbol": row.display_symbol,
+        "venue": row.venue,
+        "venue_symbol": row.venue_symbol,
+        "asset_class": row.asset_class,
+        "base_asset": row.base_asset,
+        "quote_asset": row.quote_asset,
+        "tick_size": float(row.tick_size),
+        "step_size": float(row.step_size),
+        "min_notional": float(row.min_notional),
+        "taker_fee_bps": float(row.taker_fee_bps),
+        "timezone": row.timezone,
+        "is_active": row.is_active,
+        "is_custom": row.is_custom,
+        "extra_json": row.extra_json,
+    }

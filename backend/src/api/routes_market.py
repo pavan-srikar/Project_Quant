@@ -17,8 +17,10 @@ from api.market_cache import (
     cached_load_candles,
     cached_rest_candles,
     merge_parquet_and_rest,
+    resolve_instrument,
     serialize_candle_rows,
 )
+from api.market_cache import instrument_to_dict as _instrument_to_dict
 from quant_engine.data import fetch_rest_candles, validate_timeframe
 from quant_engine.db.models import Instrument
 
@@ -45,41 +47,6 @@ def _session_factory(request: Request) -> sessionmaker[Session]:
 def _data_dir(request: Request) -> Path:
     data_dir: Path = request.app.state.config.data_dir
     return data_dir
-
-
-def resolve_instrument(session: Session, symbol_or_id: str) -> Instrument | None:
-    """Resolve app display symbol (BTCUSD), venue symbol (BTCUSDT), or id."""
-    cleaned = symbol_or_id.strip()
-    upper = cleaned.upper()
-    for col, val in (
-        (Instrument.id, cleaned),
-        (Instrument.display_symbol, upper),
-        (Instrument.venue_symbol, upper),
-    ):
-        found = session.execute(select(Instrument).where(col == val)).scalars().first()
-        if found is not None:
-            return found
-    return None
-
-
-def _instrument_to_dict(row: Instrument) -> dict[str, Any]:
-    return {
-        "id": row.id,
-        "display_symbol": row.display_symbol,
-        "venue": row.venue,
-        "venue_symbol": row.venue_symbol,
-        "asset_class": row.asset_class,
-        "base_asset": row.base_asset,
-        "quote_asset": row.quote_asset,
-        "tick_size": float(row.tick_size),
-        "step_size": float(row.step_size),
-        "min_notional": float(row.min_notional),
-        "taker_fee_bps": float(row.taker_fee_bps),
-        "timezone": row.timezone,
-        "is_active": row.is_active,
-        "is_custom": row.is_custom,
-        "extra_json": row.extra_json,
-    }
 
 
 @router.get("/health")

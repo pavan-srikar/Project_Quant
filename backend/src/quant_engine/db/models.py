@@ -20,6 +20,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from quant_engine.db.models_base import Base, utc_now
+from quant_engine.db.models_live import LiveOrderReconciliationRow, RiskGuardConfigRow
 from quant_engine.db.models_trading import (
     AccountRow,
     BrokerCredentialRow,
@@ -40,9 +41,11 @@ __all__ = [
     "FillRow",
     "Instrument",
     "LedgerEntryRow",
+    "LiveOrderReconciliationRow",
     "OrderRow",
     "PositionRow",
     "PythonScriptRow",
+    "RiskGuardConfigRow",
     "UniverseSnapshotRow",
     "WatchlistRow",
     "WorkspaceStateRow",

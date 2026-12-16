@@ -22,6 +22,7 @@ from quant_engine.data import (
     load_data_manifest,
     validate_timeframe,
 )
+from quant_engine.data.futures_data import FuturesDataMissingError, assert_futures_prerequisites
 from quant_engine.db.models import BacktestRunRow, PythonScriptRow, UniverseSnapshotRow
 
 router = APIRouter(prefix="/api", tags=["backtests"])
@@ -37,6 +38,7 @@ class CreateBacktestRequest(BaseModel):
     script_id: str = Field(..., min_length=1, max_length=64)
     params: dict[str, Any] = Field(default_factory=dict)
     seed: int | None = None
+    venue: str | None = None
 
 
 def _session_factory(request: Request) -> sessionmaker[Session]:
@@ -120,12 +122,17 @@ def submit_backtest(body: CreateBacktestRequest, request: Request) -> dict[str, 
         venue = "binance_spot"
         taker_fee_bps = "10"
         for sym in body.symbols:
-            inst = resolve_instrument(session, sym)
+            inst = resolve_instrument(session, sym, venue=body.venue)
             if inst is None:
                 raise HTTPException(status_code=404, detail=f"Unknown symbol '{sym}'")
             instrument_ids.append(inst.id)
             venue = inst.venue
             taker_fee_bps = str(inst.taker_fee_bps)
+            if venue == "binance_futures":
+                try:
+                    assert_futures_prerequisites(data_dir, inst.venue_symbol)
+                except FuturesDataMissingError as exc:
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         snap_rows = (
             session.execute(

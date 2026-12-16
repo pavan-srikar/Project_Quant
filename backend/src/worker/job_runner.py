@@ -11,14 +11,22 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+import polars as pl
+
 from quant_engine.backtest import (
     assert_symbol_in_universe_at_start,
+    run_futures_backtest,
     run_on_bar_backtest,
     run_vectorized_backtest,
     save_backtest_artifacts,
     verify_vectorized_prefix_canary,
 )
 from quant_engine.data import fetch_rest_candles, load_candles
+from quant_engine.data.futures_data import (
+    assert_futures_prerequisites,
+    futures_symbol_dir,
+    load_futures_brackets,
+)
 from quant_engine.execution import InstrumentSpec
 from quant_sdk.safety import validate_strategy_ast
 from quant_sdk.strategies.sma_crossover import SmaCrossoverStrategy, generate_signals
@@ -82,7 +90,27 @@ def _run_payload(payload: dict[str, Any]) -> dict[str, Any]:
         slippage_bps=Decimal(str(payload.get("slippage_bps", "1"))),
     )
 
-    if script_id == "sma_crossover":
+    if venue == "binance_futures":
+        if script_id != "sma_crossover":
+            raise ValueError("USDⓈ-M Futures backtests currently require built-in 'sma_crossover'")
+        assert_futures_prerequisites(data_dir, venue_symbol)
+        fdir = futures_symbol_dir(data_dir, venue_symbol)
+        funding_df = pl.read_parquet(fdir / "funding.parquet")
+        mark_df = pl.read_parquet(fdir / "mark_candles.parquet")
+        brackets = load_futures_brackets(data_dir, venue_symbol)
+        result = run_futures_backtest(
+            df,
+            SmaCrossoverStrategy(params),
+            instrument,
+            funding_df=funding_df,
+            mark_df=mark_df,
+            brackets=brackets,
+            leverage=int(params.get("leverage", 5)),
+            initial_cash=initial_cash,
+            params=params,
+            run_id=run_id,
+        )
+    elif script_id == "sma_crossover":
         if mode == "vectorized":
             result = run_vectorized_backtest(
                 df,
