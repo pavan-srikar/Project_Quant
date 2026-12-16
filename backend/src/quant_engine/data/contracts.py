@@ -13,6 +13,7 @@ VENUE_BINANCE_SPOT = "binance_spot"
 VENUE_BINANCE_FUTURES = "binance_futures"
 VENUE_ALPACA_STOCKS = "alpaca_stocks"
 VENUE_MT5 = "mt5"
+VENUE_YAHOO = "yahoo"
 CLEANER_VERSION = "v1"
 
 TIMEFRAMES = ("1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w")
@@ -26,6 +27,7 @@ MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 SYMBOL_RE = re.compile(r"^[A-Z0-9]{4,20}$")
 _EQUITY_SYMBOL_RE = re.compile(r"^[A-Z0-9]{1,10}(?:\.[A-Z]{1,3})?$")
 _MT5_SYMBOL_RE = re.compile(r"^[A-Z0-9._-]{2,20}$")
+_YAHOO_SYMBOL_RE = re.compile(r"^[A-Z0-9^.=_-]{1,24}$")
 _DISALLOWED_USD_ALIASES = ("USD",)
 _VALID_USD_QUOTES = ("USDT", "USDC", "FDUSD", "TUSD", "BUSD", "USDP")
 
@@ -60,6 +62,25 @@ class ArchiveNotFoundError(FileNotFoundError):
     """Raised when a remote monthly archive returns HTTP 404."""
 
 
+class RateLimitExceededError(RuntimeError):
+    """Raised when an upstream provider returns HTTP 429 with optional reset timing."""
+
+    def __init__(
+        self,
+        provider: str,
+        *,
+        retry_after_sec: int = 60,
+        reset_at_iso: str | None = None,
+        message: str | None = None,
+    ) -> None:
+        self.provider = provider
+        self.retry_after_sec = max(1, int(retry_after_sec))
+        self.reset_at_iso = reset_at_iso
+        super().__init__(
+            message or f"{provider} rate limit reached — retry in {self.retry_after_sec}s"
+        )
+
+
 def validate_month(month: str) -> str:
     """Validate YYYY-MM month string."""
     if not MONTH_RE.match(month):
@@ -77,6 +98,10 @@ def validate_venue_symbol(symbol: str, venue: str = VENUE_BINANCE_SPOT) -> str:
     if venue == VENUE_MT5:
         if not _MT5_SYMBOL_RE.match(normalized):
             raise ValueError(f"Invalid MT5 symbol '{symbol}'")
+        return normalized
+    if venue == VENUE_YAHOO:
+        if not _YAHOO_SYMBOL_RE.match(normalized):
+            raise ValueError(f"Invalid Yahoo symbol '{symbol}'")
         return normalized
     if not SYMBOL_RE.match(normalized):
         raise ValueError(f"Invalid venue symbol '{symbol}'")

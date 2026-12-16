@@ -4,7 +4,7 @@ export interface WatchlistSymbol {
   displayName?: string | null;
   assetClass?: string;
   category?: string;
-  market?: "spot" | "futures";
+  market?: "spot" | "futures" | "equities" | "forex" | "cfd";
   isActive?: boolean;
   tickSize?: number;
 }

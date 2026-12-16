@@ -106,6 +106,25 @@ function msUntilNextOpen(
   return null;
 }
 
+function resolveSessionSchedule(symbolInfo: Symbol): { windows: TradingHours[]; tz: string } {
+  const extra = symbolInfo as Record<string, unknown>;
+  const explicit = (extra.tradingHours ?? []) as TradingHours[];
+  const isIndia = symbolInfo.name.endsWith(".NS") || symbolInfo.name.endsWith(".BO");
+  const isEquities = symbolInfo.category?.toUpperCase() === "EQUITIES" || symbolInfo.market === "equities";
+  const tz = symbolInfo.sessionTimezone ?? (isIndia ? "Asia/Kolkata" : isEquities ? "America/New_York" : "UTC");
+
+  if (explicit.length > 0) return { windows: explicit, tz };
+  const start = symbolInfo.tradingHoursStart ?? (isEquities ? (isIndia ? "09:15" : "09:30") : null);
+  const end = symbolInfo.tradingHoursEnd ?? (isEquities ? (isIndia ? "15:30" : "16:00") : null);
+  if (start && end) {
+    return {
+      windows: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openTime: start, closeTime: end })),
+      tz,
+    };
+  }
+  return { windows: [], tz };
+}
+
 function formatCountdown(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000);
   const days = Math.floor(totalSeconds / 86400);
@@ -144,8 +163,7 @@ export function MarketClosedBanner({ symbolInfo }: Props) {
     if (!symbolInfo) return null;
     const category: string = symbolInfo.category ?? "";
     if (category.toUpperCase() === "CRYPTO") return null;
-    const windows = ((symbolInfo as Record<string, unknown>).tradingHours ?? []) as TradingHours[];
-    const tz = ((symbolInfo as Record<string, unknown>).sessionTimezone as string | undefined) ?? "UTC";
+    const { windows, tz } = resolveSessionSchedule(symbolInfo);
     return msUntilNextOpen(windows, tz, category, new Date(minuteKey * 60_000));
   }, [minuteKey, symbolInfo]);
 
@@ -163,10 +181,7 @@ export function MarketClosedBanner({ symbolInfo }: Props) {
   // flash on page load and after tab resume.
   if (!symbolTick && Date.now() - mountedAt < STARTUP_HOLDOFF_MS) return null;
 
-  const tradingHours = ((symbolInfo as Record<string, unknown>).tradingHours ??
-    []) as TradingHours[];
-  const tz: string =
-    ((symbolInfo as Record<string, unknown>).sessionTimezone as string | undefined) ?? "UTC";
+  const { windows: tradingHours, tz } = resolveSessionSchedule(symbolInfo);
 
   const isOpen =
     tradingHours.length > 0 ? isInWindow(tradingHours, tz, now) : isForexDefaultOpen(now);

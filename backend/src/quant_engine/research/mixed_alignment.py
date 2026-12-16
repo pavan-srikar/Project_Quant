@@ -66,6 +66,16 @@ def _load_asset_session_df(
             start_ms=int(start_ts.timestamp() * 1000) if start_ts else None,
             end_ms=int(end_ts.timestamp() * 1000) if end_ts else None,
         )
+    if df.is_empty() and allow_rest_fallback and spec.venue == "yahoo":
+        from quant_engine.data.yahoo_data import fetch_yahoo_bars
+
+        y_res = fetch_yahoo_bars(
+            spec.venue_symbol,
+            interval="1d",
+            start_ms=int(start_ts.timestamp() * 1000) if start_ts else None,
+            end_ms=int(end_ts.timestamp() * 1000) if end_ts else None,
+        )
+        df = y_res.df
     if df.is_empty():
         raise ValueError(f"No daily candles available for {spec.venue}:{spec.venue_symbol}")
 

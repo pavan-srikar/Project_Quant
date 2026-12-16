@@ -2,6 +2,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import type { MarketDataCandlesPayload } from "../api/market-data";
 import type { Candle, Symbol } from "../schemas";
+import { useFeedStatusStore } from "../stores/feedStatusStore";
 import { queryKeys } from "./keys";
 
 export function useSymbols() {
@@ -52,14 +53,15 @@ export function useCandles(
   replayVersion?: number,
   targetTimeSec?: number,
 ) {
+  const alpacaFeedMode = useFeedStatusStore((s) => s.alpacaFeedMode);
   return useQuery<MarketDataCandlesPayload, Error, Candle[]>({
-    // Include replayVersion and targetTimeSec in the query key so React Query
-    // caches and partitions target historical ranges cleanly.
+    // Include replayVersion, targetTimeSec, and alpacaFeedMode cleanly in the query key.
     queryKey: [
       ...queryKeys.market.candles(symbol, timeframe),
       limit ?? "auto",
       replayVersion ?? 0,
       targetTimeSec ?? 0,
+      alpacaFeedMode,
     ],
     queryFn: () =>
       api.getCandlesWithMeta(
@@ -79,7 +81,12 @@ export function useCandles(
     // data does not persist.
     placeholderData: (prev, prevQuery) => {
       const prevKey = prevQuery?.queryKey;
-      if (prevKey && prevKey[1] === symbol && prevKey[2] === timeframe) {
+      if (
+        prevKey &&
+        prevKey[1] === symbol &&
+        prevKey[2] === timeframe &&
+        prevKey[6] === alpacaFeedMode
+      ) {
         return prev;
       }
       return undefined;
@@ -105,15 +112,9 @@ export function prefetchCandles(
   timeframe: string,
   limit: number = 2_000,
 ) {
+  const alpacaFeedMode = useFeedStatusStore.getState().alpacaFeedMode;
   return queryClient.prefetchQuery({
-    queryKey: [
-      "candles",
-      symbol,
-      timeframe,
-      limit,
-      0,
-      0,
-    ],
+    queryKey: ["candles", symbol, timeframe, limit, 0, 0, alpacaFeedMode],
     queryFn: () =>
       api.getCandlesWithMeta(
         symbol,

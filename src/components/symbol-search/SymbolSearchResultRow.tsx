@@ -42,7 +42,14 @@ export function SymbolSearchResultRow({
           <div className="flex items-center gap-2">
             <span className="font-bold text-sm text-neutral-100">{item.symbol}</span>
             <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#2a2e39] text-neutral-400">
-              BINANCE
+              {item.exchange ||
+                (item.venue === "alpaca_stocks"
+                  ? "ALPACA"
+                  : item.venue === "mt5"
+                    ? "MT5"
+                    : item.venue === "yahoo"
+                      ? "YAHOO"
+                      : "BINANCE")}
             </span>
             {item.market === "futures" && (
               <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#f0b90b]/15 text-[#f0b90b] border border-[#f0b90b]/30">

@@ -11,59 +11,18 @@ import type {
   Symbol,
 } from "../schemas.ts";
 import type { MarketDataCandlesPayload, MarketDataTick } from "./market-data.ts";
+import { useFeedStatusStore } from "../stores/feedStatusStore.ts";
+import {
+  mapInstrumentToSymbol,
+  type BackendInstrumentDto,
+} from "./instrumentMapper.ts";
 import { hydrateAndBindWatchlistSync } from "./migrateLocalState.ts";
 import { request } from "./request.ts";
 import { createShortTtlFetcher } from "./shortTtlCache.ts";
 
-export interface BackendInstrumentDto {
-  id: string;
-  display_symbol: string;
-  venue: string;
-  venue_symbol: string;
-  asset_class: string;
-  base_asset: string;
-  quote_asset: string;
-  tick_size: number;
-  step_size: number;
-  min_notional: number;
-  taker_fee_bps: number;
-  timezone?: string;
-  is_active: boolean;
-  extra_json?: Record<string, unknown>;
-}
+export { mapInstrumentToSymbol, type BackendInstrumentDto };
 
 const DEFAULT_PAPER_ACCOUNT_ID = "00000000-0000-0000-0000-000000000001";
-
-/** Map snake_case /api/instruments DTO to frontend Symbol preserving display name (e.g. BTCUSD). */
-export function mapInstrumentToSymbol(dto: BackendInstrumentDto): Symbol {
-  const extra = dto.extra_json ?? {};
-  const market = extra.market === "futures" ? "futures" : "spot";
-  const displayName =
-    typeof extra.displayName === "string" ? extra.displayName : dto.display_symbol;
-
-  return {
-    id: dto.id,
-    name: dto.display_symbol,
-    displayName,
-    category: "CRYPTO",
-    market,
-    contractSize: 1,
-    tickSize: dto.tick_size,
-    tickValue: dto.tick_size,
-    stepSize: dto.step_size,
-    minNotional: dto.min_notional,
-    venue: dto.venue,
-    instrumentId: dto.id,
-    marginPercent: 100,
-    maxLeverage: 1,
-    commission: dto.taker_fee_bps / 10_000,
-    swapLong: 0,
-    swapShort: 0,
-    tradingHoursStart: null,
-    tradingHoursEnd: null,
-    isActive: dto.is_active,
-  };
-}
 
 const API_USER = {
   id: "local-trader",
@@ -153,7 +112,10 @@ export const backendApi = {
     symbol: string;
     displayName?: string;
     tickSize?: number;
-    market?: "spot" | "futures";
+    market?: "spot" | "futures" | "equities" | "forex" | "cfd";
+    venue?: string;
+    assetClass?: string;
+    timezone?: string;
   }): Promise<Symbol> => {
     symbolsRead.invalidate();
     const dto = await request<BackendInstrumentDto>("/instruments/register", {
@@ -181,21 +143,31 @@ export const backendApi = {
     return res.candles;
   },
 
-  getCandlesWithMeta: (
+  getCandlesWithMeta: async (
     symbol: string,
     timeframe: string,
     limit?: number,
     range?: { fromMs: number; toMs: number },
     targetTimeSec?: number,
   ): Promise<MarketDataCandlesPayload> => {
-    const params = new URLSearchParams({ symbol, interval: timeframe });
+    const feedMode = useFeedStatusStore.getState().alpacaFeedMode;
+    const params = new URLSearchParams({ symbol, interval: timeframe, alpaca_feed: feedMode });
     if (limit != null) params.set("limit", String(limit));
     if (range) {
       params.set("start_ms", String(range.fromMs));
       params.set("end_ms", String(range.toMs));
     }
     if (targetTimeSec != null) params.set("target_time_sec", String(targetTimeSec));
-    return request<MarketDataCandlesPayload>(`/market/candles?${params.toString()}`);
+    const res = await request<MarketDataCandlesPayload>(`/market/candles?${params.toString()}`);
+    if (res.metadata?.provider) {
+      useFeedStatusStore.getState().setSymbolFeed(symbol, {
+        provider: res.metadata.provider,
+        feedLabel: res.metadata.feedLabel ?? res.metadata.provider,
+        delayedMinutes: res.metadata.delayedMinutes ?? 0,
+        depthNote: res.metadata.depthNote ?? null,
+      });
+    }
+    return res;
   },
 
   getTick: (symbol: string) => request<MarketDataTick | null>(`/market-data/ticks/${symbol}`),

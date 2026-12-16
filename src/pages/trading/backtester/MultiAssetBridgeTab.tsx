@@ -12,8 +12,7 @@ import { toast } from "../../../services/toast.ts";
 export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string }) {
   const [sessions, setSessions] = useState<SessionStatusDto | null>(null);
   const [eqSymbol, setEqSymbol] = useState("NVDA");
-  const [feed, setFeed] = useState<"iex" | "sip">("iex");
-  const [paidSip, setPaidSip] = useState(false);
+  const [feedMode, setFeedMode] = useState<"iex" | "sip_delayed" | "sip_paid">("iex");
   const [feedNote, setFeedNote] = useState<string>("");
 
   const [mt5Url, setMt5Url] = useState("http://127.0.0.1:9001");
@@ -32,8 +31,11 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
   }, []);
 
   const handleCheckFeed = async () => {
+    const feed = feedMode === "iex" ? "iex" : "sip";
+    const paidSip = feedMode === "sip_paid";
+    const allowDelayed = feedMode === "sip_delayed";
     try {
-      const res = await multiAssetApi.checkAlpacaFeed(feed, paidSip);
+      const res = await multiAssetApi.checkAlpacaFeed(feed, paidSip, allowDelayed);
       setFeedNote(`${res.reason} — ${res.coverage_note}`);
       if (!res.permitted) toast.warning("Alpaca Feed Blocked", res.reason);
       else toast.success("Alpaca Policy Verified", res.reason);
@@ -43,6 +45,9 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
   };
 
   const handleIngestAlpaca = async () => {
+    const feed = feedMode === "iex" ? "iex" : "sip";
+    const paidSip = feedMode === "sip_paid";
+    const allowDelayed = feedMode === "sip_delayed";
     try {
       const res = await multiAssetApi.ingestAlpaca({
         symbol: eqSymbol.trim().toUpperCase(),
@@ -52,6 +57,7 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
         feed,
         adjustment: "split",
         has_paid_sip: paidSip,
+        allow_delayed_sip: allowDelayed,
       });
       toast.success("Alpaca Ingested", `${res.symbol} (${res.feed}): ${res.bars_written} bars`);
     } catch (err) {
@@ -152,17 +158,14 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
               className="h-7 w-20 px-2 rounded bg-secondary border border-border font-mono uppercase"
             />
             <select
-              value={feed}
-              onChange={(e) => setFeed(e.target.value as "iex" | "sip")}
+              value={feedMode}
+              onChange={(e) => setFeedMode(e.target.value as "iex" | "sip_delayed" | "sip_paid")}
               className="h-7 px-2 rounded bg-secondary border border-border"
             >
-              <option value="iex">IEX (Free Tier)</option>
-              <option value="sip">SIP (Paid Consolidated)</option>
+              <option value="iex">Live (IEX Free)</option>
+              <option value="sip_delayed">Full History (SIP · 15m Delay)</option>
+              <option value="sip_paid">SIP (Paid Subscription)</option>
             </select>
-            <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
-              <input type="checkbox" checked={paidSip} onChange={(e) => setPaidSip(e.target.checked)} />
-              Paid SIP
-            </label>
           </div>
           <div className="flex flex-wrap gap-1.5">
             <Button size="sm" variant="outline" onClick={handleCheckFeed} className="h-7 text-[11px]">

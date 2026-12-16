@@ -1,9 +1,10 @@
 import type { Symbol as TradingSymbol } from "../../schemas.ts";
 
 export type Market = "spot" | "futures";
+export type AnyMarket = Market | "equities" | "forex" | "cfd";
 
 export interface BinanceSearchResult {
-  symbol: string; // e.g. "DOGEUSD" (spot) or "AGTUSDT" (futures)
+  symbol: string; // e.g. "DOGEUSD" (spot), "AGTUSDT" (futures), "RELIANCE.NS", "EURUSD"
   binancePair: string; // e.g. "DOGEUSDT"
   baseAsset: string; // e.g. "DOGE"
   displayName: string; // e.g. "Dogecoin"
@@ -12,7 +13,9 @@ export interface BinanceSearchResult {
   volume24h: number;
   tickSize: number;
   category?: string; // instrument class; Binance-sourced rows default to CRYPTO
-  market?: Market; // defaults to "spot" for legacy rows
+  market?: AnyMarket; // defaults to "spot" for legacy rows
+  venue?: string;
+  exchange?: string;
 }
 
 export interface RawTickerRow {
@@ -84,19 +87,29 @@ export function createSymbolDefinition(
   name: string,
   displayName: string,
   tickSize = 0.01,
-  market: Market = "spot",
+  market: AnyMarket = "spot",
+  venue?: string,
 ): TradingSymbol {
+  const cat =
+    market === "equities"
+      ? "EQUITIES"
+      : market === "forex"
+        ? "FOREX"
+        : market === "cfd"
+          ? "FUTURES"
+          : "CRYPTO";
   return {
     id: name,
     name,
     displayName,
-    category: "CRYPTO",
-    market,
+    category: cat,
+    market: market === "futures" ? "futures" : market === "spot" ? "spot" : market,
+    venue,
     contractSize: 1,
     tickSize,
     tickValue: tickSize,
-    marginPercent: market === "spot" ? 100 : 1,
-    maxLeverage: market === "spot" ? 1 : 100,
+    marginPercent: market === "spot" || market === "equities" ? 100 : 1,
+    maxLeverage: market === "spot" || market === "equities" ? 1 : 100,
     commission: 0,
     swapLong: 0,
     swapShort: 0,

@@ -15,6 +15,7 @@ export interface ToolbarSymbolItem {
   baseCurrency?: string;
   quoteCurrency?: string;
   category?: string;
+  venue?: string;
   isActive?: boolean;
 }
 

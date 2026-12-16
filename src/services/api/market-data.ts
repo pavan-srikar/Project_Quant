@@ -37,6 +37,10 @@ export interface MarketDataCandleMetadata {
   historicalCoverageStart: number | null;
   isPartial: boolean;
   backfillQueued: boolean;
+  provider?: string;
+  feedLabel?: string;
+  delayedMinutes?: number;
+  depthNote?: string | null;
 }
 
 export interface MarketDataCandlesPayload {

@@ -11,7 +11,7 @@ src/
 ├── pages/
 │   ├── trading-page/                 # Master page layout coordinator (<280 lines each)
 │   │   ├── TradingPage.tsx           # Assembles header, main center view, and right sidebar
-│   │   ├── TradingPageHeader.tsx     # Brand header wrapper + MarketClosedBanner
+│   │   ├── TradingPageHeader.tsx     # Brand header wrapper, MarketClosedBanner & FeedStatusBanner (HTTP 429 countdown + delay pill)
 │   │   ├── TradingMainArea.tsx       # Center area hosting tool rail, chart, bottom indicators
 │   │   ├── TradingCenterView.tsx     # Main chart canvas and bottom indicator splitters
 │   │   ├── TradingRightPanel.tsx     # Right sidebar switching: Watchlist / Order / DOM / AI Trader
@@ -43,6 +43,7 @@ src/
 │       │   ├── PineScriptImportModal.tsx # Backward-compatible facade for Pine imports
 │       │   ├── PluginsDropdown.tsx   # Toggles crosshair, session, session-breaks, bands, tooltip, delta-tooltip
 │       │   ├── RightPanelSelector.tsx# Switches right sidebar (Watchlist, Order, DOM, AI Trader)
+│       │   ├── AlpacaFeedSwitch.tsx  # Live (IEX) vs SIP (15m Delay) toggle & delay pill for US equities
 │       │   ├── LivePriceBadge.tsx    # Live price ticker badge with 24h % change
 │       │   └── types.ts              # Shared toolbar symbol & option types
 │       ├── drawing-rail/             # Left vertical tool rail (<200 lines each)
@@ -139,10 +140,11 @@ The terminal utilizes a three-column CSS flex layout:
 - Any alphanumeric key outside `INPUT`/`TEXTAREA`/`contentEditable` opens symbol search seeded with that character; `/` opens it blank.
 - Ctrl/Meta/Alt combinations are ignored.
 
-### Market Status Banner (`MarketClosedBanner.tsx`)
-- Crypto symbols never show the banner; forex uses configured `tradingHours`/`sessionTimezone` or the default Sun 22:00 → Fri 22:00 UTC week.
-- A recent tick (< 3 min) hides the banner; an empty tick store gets a 10 s startup holdoff before schedule logic kicks in.
+### Market Status Banner & Feed Alerts (`MarketClosedBanner.tsx`, `FeedStatusBanner.tsx`)
+- Crypto symbols never show the closed banner; equities use `tradingHoursStart`/`tradingHoursEnd` + `sessionTimezone` (NSE `.NS`/`.BO` `09:15–15:30 Asia/Kolkata` and US equities `09:30–16:00 America/New_York`), and forex falls back to the default Sun 22:00 → Fri 22:00 UTC week.
+- A recent tick (< 3 min) hides the closed banner; an empty tick store gets a 10 s startup holdoff before schedule logic kicks in.
 - The next-open scan (up to 7 days minute-by-minute) is memoised to once per minute and reuses a cached `Intl.DateTimeFormat` per timezone — it must not rerun on every 1 s countdown tick.
+- `FeedStatusBanner.tsx` renders a live-ticking red alert banner on HTTP `429` (`resets in Xh Ym Zs`) from Alpaca or Yahoo, plus an amber delay/depth banner (`Data delayed by X min` / Yahoo interval depth limits).
 
 ### Combined Symbol & Chart Visualization Capsule (`SymbolAndChartTypeCapsule.tsx`)
 Inspired by TradingView's compact header layout, the symbol search trigger and the chart type visualization selector are unified into a single rounded pill:

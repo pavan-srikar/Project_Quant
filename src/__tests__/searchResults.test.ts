@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCombinedResults,
+  buildMultiAssetResults,
   filterSearchResults,
+  resolveRemoteSearchQuery,
 } from "../components/symbol-search/searchResults.ts";
 import type { BinanceSearchResult } from "../services/market-data/binance.ts";
 import type { Symbol as TradingSymbol } from "../services/schemas.ts";
@@ -148,5 +150,78 @@ describe("filterSearchResults", () => {
 
   it("returns an empty list when the watchlist category has no matches", () => {
     expect(filterSearchResults(combined, "btc", "watchlist", ["ETHUSDT"])).toEqual([]);
+  });
+});
+
+describe("resolveRemoteSearchQuery", () => {
+  it("never triggers Yahoo multi-asset search on crypto or watchlist tabs", () => {
+    expect(resolveRemoteSearchQuery("tata", "crypto")).toBe("");
+    expect(resolveRemoteSearchQuery("BTC", "watchlist")).toBe("");
+  });
+
+  it("seeds default equity/forex queries on empty input and forwards >=2-char queries", () => {
+    expect(resolveRemoteSearchQuery("", "all")).toBe("");
+    expect(resolveRemoteSearchQuery("t", "all")).toBe("");
+    expect(resolveRemoteSearchQuery("tata", "all")).toBe("tata");
+    expect(resolveRemoteSearchQuery("", "equities")).toBe("RELIANCE");
+    expect(resolveRemoteSearchQuery("", "forex")).toBe("EURUSD");
+    expect(resolveRemoteSearchQuery("  nvda ", "equities")).toBe("nvda");
+  });
+});
+
+describe("multi-asset filtering & All-tab mixing", () => {
+  it("keeps Yahoo alias/slash FX pairs (usdinr -> INR=X, google -> GOOG) and ^ indices in equities", () => {
+    const remote = buildMultiAssetResults([], [
+      {
+        symbol: "INR=X",
+        displayName: "USD/INR",
+        exchange: "CCY",
+        assetClass: "forex",
+        venue: "yahoo",
+        tickSize: 0.0001,
+      },
+      {
+        symbol: "GOOG",
+        displayName: "Alphabet Inc.",
+        exchange: "NASDAQ",
+        assetClass: "equities",
+        venue: "alpaca_stocks",
+        tickSize: 0.01,
+      },
+      {
+        symbol: "^NSEI",
+        displayName: "NIFTY 50",
+        exchange: "NSE",
+        assetClass: "cfd",
+        venue: "yahoo",
+        tickSize: 0.01,
+      },
+    ]);
+
+    expect(filterSearchResults(remote, "usdinr", "forex", []).map((r) => r.symbol)).toEqual(["INR=X"]);
+    expect(filterSearchResults(remote, "google", "equities", [], true).map((r) => r.symbol)).toEqual([
+      "GOOG",
+      "^NSEI",
+    ]);
+    expect(filterSearchResults(remote, "nifty", "equities", [], false).map((r) => r.symbol)).toEqual([
+      "^NSEI",
+    ]);
+  });
+
+  it("does not crowd out remote multi-asset matches under All when >80 crypto symbols match", () => {
+    const manyCrypto = Array.from({ length: 100 }, (_, i) => ticker(`C${i}USD`, `C${i}`));
+    const remote = buildMultiAssetResults([], [
+      {
+        symbol: "AUDUSD=X",
+        displayName: "AUD/USD",
+        exchange: "CCY",
+        assetClass: "forex",
+        venue: "yahoo",
+        tickSize: 0.0001,
+      },
+    ]);
+    const out = filterSearchResults([...manyCrypto, ...remote], "USD", "all", [], true);
+    expect(out).toHaveLength(80);
+    expect(out.some((r) => r.symbol === "AUDUSD=X")).toBe(true);
   });
 });

@@ -1,4 +1,5 @@
 /** Thin HTTP client for the PropSim API */
+import { useFeedStatusStore } from "../stores/feedStatusStore.ts";
 import { toast as globalToast } from "../toast.ts";
 
 /** API base URL — uses VITE_API_URL env var (for direct gateway access) or /api (nginx proxy) */
@@ -61,17 +62,42 @@ async function tryTokenRefresh(): Promise<string | null> {
 async function resolveResponse<T>(res: Response): Promise<T> {
   const json = await res.json().catch(() => null);
   if (!res.ok) {
+    if (res.status === 429) {
+      const rl = (json?.detail && typeof json.detail === "object" ? json.detail : json) as Record<
+        string,
+        unknown
+      > | null;
+      const retryHdr = Number(res.headers.get("retry-after") || "0");
+      const retrySec = Number(rl?.retry_after_sec ?? (retryHdr > 0 ? retryHdr : 60));
+      const resetIso = typeof rl?.reset_at_iso === "string" ? rl.reset_at_iso : null;
+      const resetMs = resetIso ? Date.parse(resetIso) : Date.now() + retrySec * 1000;
+      const provider = typeof rl?.provider === "string" ? rl.provider : "Market Data";
+      const rlMsg =
+        typeof rl?.message === "string"
+          ? rl.message
+          : `${provider} rate limit exceeded — retry in ${retrySec}s`;
+      useFeedStatusStore.getState().setRateLimit({
+        provider,
+        retryAfterSec: retrySec,
+        resetAtMs: Number.isFinite(resetMs) ? resetMs : Date.now() + retrySec * 1000,
+        message: rlMsg,
+      });
+    }
     const err = json?.error || {};
-    const code = err.code || "UNKNOWN";
+    const detail = json?.detail;
+    const detailMsg =
+      typeof detail === "string"
+        ? detail
+        : detail && typeof detail === "object" && typeof detail.message === "string"
+          ? detail.message
+          : undefined;
+    const code = err.code || (res.status === 429 ? "RATE_LIMIT" : "UNKNOWN");
     if (code === "DEMO_READ_ONLY") {
       globalToast.warning("Demo Mode", "This action is disabled in the read-only demo");
     }
-    // Zod validation errors bury field-level messages in details.validation.fieldErrors.
-    // Surface the first field message so the user sees something actionable
-    // (e.g. "Invalid email address") instead of the generic "Request validation failed."
     const fieldErrors = (err.details?.validation?.fieldErrors ?? {}) as Record<string, string[]>;
     const firstFieldMessage = Object.values(fieldErrors).flat()[0];
-    const message = firstFieldMessage || err.message || res.statusText;
+    const message = firstFieldMessage || detailMsg || err.message || res.statusText;
     throw new ApiError(res.status, code, message, err.details);
   }
   return json?.data ?? json;

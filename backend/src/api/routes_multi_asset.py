@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from dataclasses import asdict
 from datetime import UTC
 from decimal import Decimal
@@ -11,6 +13,7 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from api.multi_asset_market import raise_rate_limit_http, resolve_alpaca_credentials
 from api.routes_multi_asset_schemas import AlpacaIngestRequest, CorporateActionsRequest
 from quant_engine.data.alpaca_data import (
     AlpacaFeedError,
@@ -19,16 +22,25 @@ from quant_engine.data.alpaca_data import (
     write_venue_monthly_parquets,
 )
 from quant_engine.data.calendars import session_status_summary
-from quant_engine.data.contracts import VENUE_ALPACA_STOCKS, validate_venue_symbol
+from quant_engine.data.contracts import (
+    VENUE_ALPACA_STOCKS,
+    RateLimitExceededError,
+    validate_venue_symbol,
+)
 from quant_engine.data.corporate_actions import (
     DividendAction,
     SplitAction,
     load_corporate_actions,
     save_corporate_actions,
 )
-from quant_engine.db.models import Instrument
+from quant_engine.data.yahoo_data import yahoo_search
+from quant_engine.db.models import BrokerCredentialRow, Instrument
 
 router = APIRouter(prefix="/api/multi-asset", tags=["multi-asset"])
+
+_SEARCH_CACHE_TTL_SEC = 60.0
+_search_cache_lock = threading.Lock()
+_search_cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
 
 
 def _sf(request: Request) -> Any:
@@ -45,23 +57,105 @@ def _alpaca_transport(request: Request) -> httpx.BaseTransport | None:
 
 
 @router.get("/sessions")
-def get_sessions_status() -> dict[str, Any]:
+def get_sessions_status(request: Request) -> dict[str, Any]:
+    with _sf(request)() as session:
+        key, sec = resolve_alpaca_credentials(session)
     return {
         **session_status_summary(),
+        "alpaca_configured": bool(key and sec),
         "alpaca_feeds": {
-            "iex": asdict(verify_alpaca_feed_policy("iex")),
-            "sip": asdict(verify_alpaca_feed_policy("sip")),
+            "iex": asdict(verify_alpaca_feed_policy("iex", api_key=key, api_secret=sec)),
+            "sip": asdict(
+                verify_alpaca_feed_policy(
+                    "sip", allow_delayed_sip=True, api_key=key, api_secret=sec
+                )
+            ),
         },
     }
 
 
+@router.get("/search")
+def search_multi_asset(
+    request: Request, q: str = Query(..., min_length=1, max_length=32)
+) -> dict[str, Any]:
+    transport = getattr(request.app.state, "yahoo_transport", None)
+    with _sf(request)() as session:
+        key, sec = resolve_alpaca_credentials(session)
+        has_alpaca = bool(key and sec)
+        mt5_creds = (
+            session.query(BrokerCredentialRow).filter(BrokerCredentialRow.venue == "mt5").first()
+        )
+        has_mt5 = mt5_creds is not None
+    cache_key = q.strip().upper()
+    cached_items: list[dict[str, Any]] | None = None
+    if transport is None and cache_key:
+        with _search_cache_lock:
+            cached = _search_cache.get(cache_key)
+            if cached is not None and (time.monotonic() - cached[0]) < _SEARCH_CACHE_TTL_SEC:
+                cached_items = cached[1]
+    if cached_items is not None:
+        items = cached_items
+    else:
+        items = []
+        try:
+            items = yahoo_search(q, limit=20, transport=transport)
+            if not items and transport is None:
+                tokens = [t for t in q.strip().split() if len(t) >= 3]
+                if len(tokens) > 1:
+                    items = yahoo_search(tokens[0], limit=20, transport=transport)
+            if transport is None and cache_key and items:
+                with _search_cache_lock:
+                    if len(_search_cache) >= 256:
+                        _search_cache.clear()
+                    _search_cache[cache_key] = (time.monotonic(), items)
+        except RateLimitExceededError as exc:
+            raise_rate_limit_http(exc)
+        except Exception:
+            items = []
+
+    results = []
+    for item in items:
+        sym = str(item["symbol"]).upper()
+        ac = str(item["assetClass"])
+        if ac == "forex":
+            venue = "mt5" if has_mt5 else "yahoo"
+            app_sym = sym.removesuffix("=X") if has_mt5 else sym
+        elif ac == "equities" and "." not in sym and not sym.startswith("^") and has_alpaca:
+            venue = "alpaca_stocks"
+            app_sym = sym
+        else:
+            venue = "yahoo"
+            app_sym = sym
+        results.append(
+            {
+                "symbol": app_sym,
+                "displayName": item["displayName"],
+                "exchange": item["exchange"],
+                "assetClass": ac,
+                "venue": venue,
+                "tickSize": 0.0001 if ac == "forex" else 0.01,
+            }
+        )
+    return {"results": results}
+
+
 @router.get("/alpaca/feed-check")
 def check_alpaca_feed(
+    request: Request,
     feed: str = Query(default="iex"),
     has_paid_sip: bool = Query(default=False),
+    allow_delayed_sip: bool = Query(default=False),
 ) -> dict[str, Any]:
+    with _sf(request)() as session:
+        key, sec = resolve_alpaca_credentials(session)
     try:
-        policy = verify_alpaca_feed_policy(feed, has_paid_sip=has_paid_sip)
+        policy = verify_alpaca_feed_policy(
+            feed,
+            has_paid_sip=has_paid_sip,
+            allow_delayed_sip=allow_delayed_sip,
+            api_key=key,
+            api_secret=sec,
+        )
     except AlpacaFeedError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return asdict(policy)
@@ -73,13 +167,18 @@ def ingest_alpaca_symbol(body: AlpacaIngestRequest, request: Request) -> dict[st
     end_ts = body.end.astimezone(UTC) if body.end.tzinfo else body.end.replace(tzinfo=UTC)
     if end_ts <= start_ts:
         raise HTTPException(status_code=400, detail="end must be after start")
+    with _sf(request)() as session:
+        stored_k, stored_s = resolve_alpaca_credentials(session)
+    use_key = body.api_key if body.api_key is not None else stored_k
+    use_sec = body.api_secret if body.api_secret is not None else stored_s
     try:
         sym = validate_venue_symbol(body.symbol, venue=VENUE_ALPACA_STOCKS)
         policy = verify_alpaca_feed_policy(
             body.feed,
             has_paid_sip=body.has_paid_sip,
-            api_key=body.api_key,
-            api_secret=body.api_secret,
+            allow_delayed_sip=body.allow_delayed_sip,
+            api_key=use_key,
+            api_secret=use_sec,
         )
         df = fetch_alpaca_bars(
             sym,
@@ -89,10 +188,13 @@ def ingest_alpaca_symbol(body: AlpacaIngestRequest, request: Request) -> dict[st
             feed=body.feed,
             adjustment=body.adjustment,
             has_paid_sip=body.has_paid_sip,
-            api_key=body.api_key,
-            api_secret=body.api_secret,
+            allow_delayed_sip=body.allow_delayed_sip,
+            api_key=use_key,
+            api_secret=use_sec,
             transport=_alpaca_transport(request),
         )
+    except RateLimitExceededError as exc:
+        raise_rate_limit_http(exc)
     except (AlpacaFeedError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except httpx.HTTPError as exc:

@@ -9,7 +9,6 @@ from typing import Any
 
 import polars as pl
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -21,23 +20,16 @@ from api.market_cache import (
     serialize_candle_rows,
 )
 from api.market_cache import instrument_to_dict as _instrument_to_dict
+from api.multi_asset_market import infer_non_binance_route, load_multi_asset_candles
+from api.routes_multi_asset_schemas import (
+    CandleQueryBody,
+    RegisterInstrumentBody,
+    resolve_registration_spec,
+)
 from quant_engine.data import fetch_rest_candles, validate_timeframe
-from quant_engine.data.corporate_actions import apply_corporate_actions, load_corporate_actions
 from quant_engine.db.models import Instrument
 
 router = APIRouter(prefix="/api", tags=["market"])
-
-
-class CandleQueryBody(BaseModel):
-    """POST body compatible with frontend marketdataApi.getCandlesWithMeta."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    timeframe: str = "1m"
-    limit: int | None = None
-    from_ms: int | None = Field(default=None, alias="from")
-    to_ms: int | None = Field(default=None, alias="to")
-    targetTime: int | None = None
 
 
 def _session_factory(request: Request) -> sessionmaker[Session]:
@@ -102,6 +94,7 @@ def _query_candles_payload(
     limit: int | None = None,
     start_ms: int | None = None,
     end_ms: int | None = None,
+    alpaca_feed: str = "iex",
 ) -> dict[str, Any]:
     try:
         tf = validate_timeframe(interval)
@@ -111,13 +104,40 @@ def _query_candles_payload(
     factory = _session_factory(request)
     with factory() as session:
         inst = resolve_instrument(session, symbol)
+        non_bin = infer_non_binance_route(symbol, inst)
+        if non_bin is not None:
+            m_venue, m_sym, m_ac = non_bin
+            df, feed_meta = load_multi_asset_candles(
+                request,
+                session,
+                _data_dir(request),
+                venue=m_venue,
+                venue_symbol=m_sym,
+                asset_class=m_ac,
+                interval=tf,
+                limit=limit,
+                start_ms=start_ms,
+                end_ms=end_ms,
+                alpaca_feed=alpaca_feed,
+            )
+            if limit is not None and limit > 0 and df.height > limit:
+                df = df.tail(limit)
+            candles = serialize_candle_rows(df)
+            return {
+                "candles": candles,
+                "metadata": {
+                    "isPartial": False,
+                    "backfillQueued": False,
+                    "historicalCoverageStart": candles[0]["time"] if candles else None,
+                    **feed_meta,
+                },
+            }
+
         upper = symbol.strip().upper()
         if inst is not None:
-            venue = inst.venue
-            venue_symbol = inst.venue_symbol
+            venue, venue_symbol = inst.venue, inst.venue_symbol
         elif upper.endswith("USDT"):
-            venue = "binance_futures"
-            venue_symbol = upper
+            venue, venue_symbol = "binance_futures", upper
         else:
             venue = "binance_spot"
             venue_symbol = f"{upper}T" if upper.endswith("USD") else upper
@@ -126,10 +146,6 @@ def _query_candles_payload(
     end_ts = datetime.fromtimestamp(end_ms / 1000.0, tz=UTC) if end_ms is not None else None
 
     df = cached_load_candles(_data_dir(request), venue_symbol, interval=tf, venue=venue)
-    if inst is not None and inst.asset_class == "equities":
-        splits, divs = load_corporate_actions(_data_dir(request), venue_symbol)
-        if splits or divs:
-            df = apply_corporate_actions(df, splits, divs, mode="split_and_dividend")
     last_parquet_ms = int(df.tail(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
     if start_ts is not None:
         df = df.filter(pl.col("ts") >= start_ts)
@@ -193,12 +209,19 @@ def get_market_candles(
     start_ms: int | None = Query(default=None),
     end_ms: int | None = Query(default=None),
     target_time_sec: int | None = Query(default=None),
+    alpaca_feed: str = Query(default="iex"),
 ) -> dict[str, Any]:
     effective_end_ms = end_ms
     if effective_end_ms is None and target_time_sec is not None:
         effective_end_ms = target_time_sec * 1000
     return _query_candles_payload(
-        request, symbol, interval, limit=limit, start_ms=start_ms, end_ms=effective_end_ms
+        request,
+        symbol,
+        interval,
+        limit=limit,
+        start_ms=start_ms,
+        end_ms=effective_end_ms,
+        alpaca_feed=alpaca_feed,
     )
 
 
@@ -216,49 +239,41 @@ def post_market_data_candles(
         limit=body.limit,
         start_ms=body.from_ms,
         end_ms=effective_end_ms,
+        alpaca_feed=body.alpacaFeed,
     )
-
-
-class RegisterInstrumentBody(BaseModel):
-    symbol: str = Field(..., min_length=1, max_length=32)
-    displayName: str | None = None
-    tickSize: float = 0.01
-    market: str = "spot"
 
 
 @router.post("/instruments/register")
 def register_instrument(body: RegisterInstrumentBody, request: Request) -> dict[str, Any]:
     display_sym = body.symbol.strip().upper()
-    venue = "binance_spot" if body.market == "spot" else "binance_futures"
-    venue_sym = (
-        f"{display_sym}T"
-        if display_sym.endswith("USD") and not display_sym.endswith("USDT")
-        else display_sym
+    venue, venue_sym, asset_class, base, quote_ccy, fee_bps, tz = resolve_registration_spec(
+        display_sym,
+        body.market,
+        venue=body.venue,
+        asset_class=body.assetClass,
+        timezone=body.timezone,
     )
     inst_id = f"{venue}:{venue_sym}"
     factory = _session_factory(request)
     with factory() as session:
         existing = session.get(Instrument, inst_id)
         if existing is None:
-            base = venue_sym[:-4] if venue_sym.endswith("USDT") else venue_sym
             existing = Instrument(
                 id=inst_id,
                 display_symbol=display_sym,
                 venue=venue,
                 venue_symbol=venue_sym,
-                asset_class="crypto",
+                asset_class=asset_class,
                 base_asset=base,
-                quote_asset="USDT",
+                quote_asset=quote_ccy,
                 tick_size=Decimal(str(body.tickSize)),
-                step_size=Decimal("0.0001"),
-                min_notional=Decimal("10.0"),
-                taker_fee_bps=Decimal("10"),
+                step_size=Decimal("1" if asset_class == "equities" else "0.0001"),
+                min_notional=Decimal("1.0" if asset_class != "crypto" else "10.0"),
+                taker_fee_bps=fee_bps,
+                timezone=tz,
                 is_active=True,
                 is_custom=True,
-                extra_json={
-                    "displayName": body.displayName or display_sym,
-                    "market": body.market,
-                },
+                extra_json={"displayName": body.displayName or display_sym, "market": body.market},
             )
             session.add(existing)
             session.commit()

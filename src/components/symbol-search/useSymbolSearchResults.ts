@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getBinanceTickers,
@@ -8,12 +8,18 @@ import {
   type BinanceSearchResult,
 } from "../../services/market-data/binance.ts";
 import { api } from "../../services/api.ts";
+import { multiAssetApi } from "../../services/api/multiAssetClient.ts";
 import { queryKeys } from "../../services/queries.ts";
 import { useTradingStore } from "../../services/store.tsx";
 import type { Symbol as TradingSymbol } from "../../services/schemas.ts";
 import { toast } from "../../services/toast.ts";
 import type { SearchCategory } from "./types.ts";
-import { buildCombinedResults, filterSearchResults } from "./searchResults.ts";
+import {
+  buildCombinedResults,
+  buildMultiAssetResults,
+  filterSearchResults,
+  resolveRemoteSearchQuery,
+} from "./searchResults.ts";
 
 export interface UseSymbolSearchResultsParams {
   isOpen: boolean;
@@ -34,7 +40,14 @@ export function useSymbolSearchResults({
 }: UseSymbolSearchResultsParams) {
   const queryClient = useQueryClient();
   const [tickers, setTickers] = useState<BinanceSearchResult[]>(getCachedTickers);
+  type RemoteItem = Awaited<ReturnType<typeof multiAssetApi.searchMultiAsset>>["results"][number];
+  const [remoteState, setRemoteState] = useState<{ query: string; results: RemoteItem[] }>({
+    query: "",
+    results: [],
+  });
   const [loading, setLoading] = useState(false);
+  const [remoteLoading, setRemoteLoading] = useState(false);
+  const remoteCacheRef = useRef<Map<string, { ts: number; results: RemoteItem[] }>>(new Map());
 
   const symbols = useTradingStore((s) => s.symbols);
   const loadSymbols = useTradingStore((s) => s.loadSymbols);
@@ -67,29 +80,92 @@ export function useSymbolSearchResults({
     };
   }, [isOpen]);
 
+  const activeRemoteQuery = useMemo(
+    () => (isOpen ? resolveRemoteSearchQuery(query, category) : ""),
+    [isOpen, query, category],
+  );
+
+  // Fetch remote India/US stocks & Forex matches via backend Yahoo/MT5/Alpaca search
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!activeRemoteQuery) {
+      setRemoteState({ query: "", results: [] });
+      setRemoteLoading(false);
+      return;
+    }
+    const cacheKey = activeRemoteQuery.toUpperCase();
+    const cached = remoteCacheRef.current.get(cacheKey);
+    if (cached && Date.now() - cached.ts < 60_000) {
+      setRemoteState({ query: cacheKey, results: cached.results });
+      setRemoteLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setRemoteLoading(true);
+    const tid = setTimeout(() => {
+      void multiAssetApi
+        .searchMultiAsset(activeRemoteQuery)
+        .then((res) => {
+          const results = res.results ?? [];
+          if (results.length > 0) {
+            remoteCacheRef.current.set(cacheKey, { ts: Date.now(), results });
+          }
+          if (!cancelled) {
+            setRemoteState({ query: cacheKey, results });
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setRemoteState({ query: cacheKey, results: [] });
+        })
+        .finally(() => {
+          if (!cancelled) setRemoteLoading(false);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(tid);
+    };
+  }, [isOpen, activeRemoteQuery]);
+
   // Filtered results list
+  const remoteQueryMatched =
+    Boolean(activeRemoteQuery) && remoteState.query === activeRemoteQuery.toUpperCase();
   const filteredResults = useMemo(
     () =>
       filterSearchResults(
-        buildCombinedResults(symbols, tickers),
+        [
+          ...buildCombinedResults(symbols, tickers),
+          ...buildMultiAssetResults(symbols, remoteQueryMatched ? remoteState.results : []),
+        ],
         query,
         category,
         watchlistSymbols,
+        remoteQueryMatched,
       ),
-    [query, category, symbols, tickers, watchlistSymbols],
+    [query, category, symbols, tickers, remoteState.results, remoteQueryMatched, watchlistSymbols],
   );
 
   // Handle selection
   const handleSelect = useCallback(
     (item: BinanceSearchResult) => {
       // 1. Register symbol in backend instrument registry
-      const def = createSymbolDefinition(item.symbol, item.displayName, item.tickSize, item.market ?? "spot");
+      const mkt = item.market ?? "spot";
+      const def = createSymbolDefinition(
+        item.symbol,
+        item.displayName,
+        item.tickSize,
+        mkt,
+        item.venue,
+      );
       void api
         .registerInstrument({
           symbol: item.symbol,
           displayName: item.displayName,
           tickSize: item.tickSize,
-          market: item.market ?? "spot",
+          market: mkt,
+          venue: item.venue,
+          assetClass:
+            mkt === "equities" || mkt === "forex" || mkt === "cfd" ? mkt : "crypto",
         })
         .catch(() => {});
 
@@ -143,7 +219,7 @@ export function useSymbolSearchResults({
 
   return {
     tickers,
-    loading,
+    loading: loading || remoteLoading,
     filteredResults,
     handleSelect,
     activeWatchlist,

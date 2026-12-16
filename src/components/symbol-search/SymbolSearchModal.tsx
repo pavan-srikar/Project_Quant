@@ -114,7 +114,7 @@ export function SymbolSearchModal({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            placeholder="Search crypto symbols (e.g. BTC, ETH, SOL)..."
+            placeholder="Search crypto symbols, Indian/US stocks (RELIANCE.NS, NVDA) or Forex (EURUSD)..."
             className="flex-1 bg-transparent border-0 outline-none text-foreground placeholder:text-muted-foreground text-sm font-medium"
             autoFocus
           />
@@ -152,7 +152,7 @@ export function SymbolSearchModal({
           {loading && filteredResults.length === 0 && (
             <div className="py-12 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
               <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-              <span>Fetching market data from Binance...</span>
+              <span>Searching markets...</span>
             </div>
           )}
 

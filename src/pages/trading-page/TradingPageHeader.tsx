@@ -7,6 +7,7 @@ import type {
   MagnetMode,
   Timeframe,
 } from "../trading/constants.ts";
+import { FeedStatusBanner } from "../trading/FeedStatusBanner.tsx";
 import { MarketClosedBanner } from "../trading/MarketClosedBanner.tsx";
 
 export interface TradingPageHeaderProps {
@@ -118,6 +119,7 @@ export function TradingPageHeader({
         onChartTypeChange={onChartTypeChange}
       />
       <MarketClosedBanner symbolInfo={symbolInfo} />
+      <FeedStatusBanner selectedSymbol={selectedSymbol} />
     </>
   );
 }

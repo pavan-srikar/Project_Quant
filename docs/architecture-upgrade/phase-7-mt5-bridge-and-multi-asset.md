@@ -52,3 +52,18 @@
 - `MetaTrader5` terminal execution runs on a Windows host running `mt5_bridge/app.py`; on Linux hosts `RealMT5Gateway` explicitly raises `MT5UnavailableError` and offline CI tests validate bridge auth, bar/spec parsing, Risk Guard, and Kill-All via `FakeMT5Gateway` + `httpx.MockTransport`.
 - Live Alpaca v2 network requests require valid `APCA_API_KEY_ID` / `APCA_API_SECRET_KEY` environment keys (`feed='iex'` free tier vs paid `'sip'`); offline tests verify payloads deterministically via `httpx.MockTransport`.
 - Optional future cleanups noted in `upgrade-plan.md` (`src/lib/pinescript/` retirement & `desktop/` Electron shell) are intentionally left untouched so existing chart indicators keep working seamlessly.
+
+---
+
+## 4. Phase 7b — Key-Free Yahoo Finance, MT5 → Yahoo Forex Priority, Stored Alpaca Keys & Rate-Limit Countdown UI
+
+1. **Key-Free Yahoo Finance Provider (`backend/src/quant_engine/data/yahoo_data.py`, `yahoo_cleaner.py`)**:
+   - Ported `wickline`'s key-free Yahoo Finance v8/v1 search & chart loaders supporting Indian stocks (`RELIANCE.NS`, `TCS.NS`), US/global equities, indices (`^NSEI`), futures (`GC=F`), and Forex (`EURUSD=X`, `USDINR=X`).
+   - Preserves `cleanup_yahoo_bars` cleaning 0-volume close-print edge cases, daily FX `close == open` / intraday dashes, `4h` resampling from Yahoo `1h` bars, and Yahoo lookback depth notices (`1m: 7d–30d, 1h: 2y max on Yahoo`).
+   - Integrated `spec.venue == "yahoo"` fallback into `mixed_alignment.py` (`_load_asset_session_df`) so mixed-calendar portfolio portfolios align Yahoo/India/FX series with crypto cleanly.
+2. **Forex Routing Priority & Stored Alpaca Credentials (`backend/src/api/multi_asset_helpers.py`, `multi_asset_market.py`, `alpaca_data.py`)**:
+   - **Forex (`MT5` first → Yahoo fallback)**: `load_multi_asset_candles` tries live/Parquet `mt5` bridge bars first for FX pairs and falls back seamlessly to Yahoo Finance (`=X`) when MT5 is unconfigured/offline.
+   - **Stored Encrypted Alpaca Keys & Delayed SIP**: `resolve_alpaca_credentials` resolves `APCA_API_KEY_ID`/`APCA_API_SECRET_KEY` env vars or decrypts Fernet-encrypted `broker_credentials` (`venue="alpaca_stocks"`) stored in Postgres. Free Basic accounts can toggle `Live (IEX)` vs `SIP (15m Delay)` (`allow_delayed_sip=True` clamping `end <= now - 16m`, returning `delayed_minutes=15`), with automatic fallback to Yahoo if Alpaca returns sparse bars.
+3. **Structured HTTP `429` Rate-Limit Countdown & Multi-Asset Search UI**:
+   - Upstream HTTP `429` responses from Alpaca (`X-RateLimit-Reset` / `Retry-After`) and Yahoo raise `RateLimitExceededError`, serialized cleanly by FastAPI (`detail: { error: "rate_limit", provider, retry_after_sec, reset_at_iso, message }`).
+   - Frontend `request.ts` intercepts `429` and updates `useFeedStatusStore`, displaying a dismissible red countdown banner (`FeedStatusBanner.tsx`, `Xh Ym Zs`) alongside an amber delay/depth pill, a toolbar `AlpacaFeedSwitch.tsx` toggle on US equities, Equities/Forex market hours in `MarketClosedBanner.tsx`, and debounced Yahoo search tabs (`Stocks / India`, `Forex`) in `SymbolSearchModal.tsx`.

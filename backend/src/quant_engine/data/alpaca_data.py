@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
@@ -14,6 +14,7 @@ import polars as pl
 from quant_engine.data.contracts import (
     CANDLE_COLUMNS,
     VENUE_ALPACA_STOCKS,
+    RateLimitExceededError,
     empty_candles_df,
     raw_month_parquet_path,
     validate_timeframe,
@@ -48,16 +49,18 @@ class AlpacaFeedPolicy:
     auctions_included: bool
     permitted: bool
     reason: str
+    delayed_minutes: int = 0
 
 
 def verify_alpaca_feed_policy(
     feed: str,
     *,
     has_paid_sip: bool = False,
+    allow_delayed_sip: bool = False,
     api_key: str | None = None,
     api_secret: str | None = None,
 ) -> AlpacaFeedPolicy:
-    """Verify Alpaca IEX (free tier) vs SIP (paid consolidated tape) policy before ingestion."""
+    """Verify Alpaca IEX (free live) vs SIP (paid live or 15m-delayed free) policy."""
     normalized = feed.strip().lower()
     if normalized not in ("iex", "sip"):
         raise AlpacaFeedError(f"Unsupported Alpaca feed '{feed}'; expected 'iex' or 'sip'")
@@ -81,21 +84,53 @@ def verify_alpaca_feed_policy(
             reason="Verified free-tier IEX policy"
             if has_keys
             else "IEX policy verified (API keys required for live fetch)",
+            delayed_minutes=0,
+        )
+
+    if has_paid_sip:
+        return AlpacaFeedPolicy(
+            feed="sip",
+            tier_required="market_data_plus",
+            coverage_note="Full consolidated US SIP tape across all exchanges including auctions.",
+            auctions_included=True,
+            permitted=True,
+            reason="SIP enabled via paid Market Data Plus flag",
+            delayed_minutes=0,
         )
 
     return AlpacaFeedPolicy(
         feed="sip",
-        tier_required="market_data_plus",
-        coverage_note="Full consolidated US SIP tape across all exchanges including auctions.",
-        auctions_included=True,
-        permitted=has_paid_sip,
-        reason=(
-            "SIP enabled via paid Market Data Plus flag"
-            if has_paid_sip
-            else "SIP requires paid Alpaca Market Data Plus subscription "
-            "(free keys return HTTP 403); use feed='iex' or enable paid SIP."
+        tier_required="free_delayed" if allow_delayed_sip else "market_data_plus",
+        coverage_note=(
+            "Full consolidated US SIP tape across all exchanges "
+            "(15-min mandatory delay on free Basic plan)."
+            if allow_delayed_sip
+            else "Full consolidated US SIP tape across all exchanges including auctions."
         ),
+        auctions_included=True,
+        permitted=allow_delayed_sip,
+        reason=(
+            "Free-tier SIP permitted with mandatory 15-minute delay (end clamped to now-16m)"
+            if allow_delayed_sip
+            else "SIP requires paid Alpaca Market Data Plus subscription "
+            "(free keys return HTTP 403 for live); use feed='iex' or enable 15m-delayed SIP."
+        ),
+        delayed_minutes=15 if allow_delayed_sip else 0,
     )
+
+
+def _alpaca_retry_reset(headers: httpx.Headers) -> tuple[int, str | None]:
+    reset_hdr = headers.get("x-ratelimit-reset")
+    retry_hdr = headers.get("retry-after")
+    now_s = int(datetime.now(tz=UTC).timestamp())
+    if reset_hdr and reset_hdr.strip().isdigit():
+        reset_epoch = int(reset_hdr.strip())
+        reset_dt = datetime.fromtimestamp(reset_epoch, tz=UTC)
+        return max(1, reset_epoch - now_s), reset_dt.isoformat()
+    if retry_hdr and retry_hdr.strip().isdigit():
+        sec = max(1, int(retry_hdr.strip()))
+        return sec, datetime.fromtimestamp(now_s + sec, tz=UTC).isoformat()
+    return 60, datetime.fromtimestamp(now_s + 60, tz=UTC).isoformat()
 
 
 def _alpaca_headers(api_key: str | None, api_secret: str | None) -> dict[str, str]:
@@ -117,13 +152,18 @@ def fetch_alpaca_bars(
     feed: AlpacaFeed = "iex",
     adjustment: Literal["raw", "split", "dividend", "all"] = "split",
     has_paid_sip: bool = False,
+    allow_delayed_sip: bool = False,
     api_key: str | None = None,
     api_secret: str | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> pl.DataFrame:
     """Fetch real US equities/ETFs bars from Alpaca Data API v2."""
     policy = verify_alpaca_feed_policy(
-        feed, has_paid_sip=has_paid_sip, api_key=api_key, api_secret=api_secret
+        feed,
+        has_paid_sip=has_paid_sip,
+        allow_delayed_sip=allow_delayed_sip,
+        api_key=api_key,
+        api_secret=api_secret,
     )
     if not policy.permitted:
         raise AlpacaFeedError(policy.reason)
@@ -133,10 +173,17 @@ def fetch_alpaca_bars(
     alpaca_tf = _ALPACA_TIMEFRAME_MAP[tf]
     headers = _alpaca_headers(api_key, api_secret)
 
-    start_iso = (
-        start_ts.astimezone(UTC) if start_ts.tzinfo else start_ts.replace(tzinfo=UTC)
-    ).isoformat()
-    end_iso = (end_ts.astimezone(UTC) if end_ts.tzinfo else end_ts.replace(tzinfo=UTC)).isoformat()
+    eff_start = start_ts.astimezone(UTC) if start_ts.tzinfo else start_ts.replace(tzinfo=UTC)
+    eff_end = end_ts.astimezone(UTC) if end_ts.tzinfo else end_ts.replace(tzinfo=UTC)
+    if policy.feed == "sip" and not has_paid_sip:
+        # Free-tier Basic SIP disallows latest 15 minutes; clamp to now - 16 minutes cleanly.
+        delayed_cap = datetime.now(tz=UTC) - timedelta(minutes=16)
+        eff_end = min(eff_end, delayed_cap)
+        if eff_end <= eff_start:
+            return empty_candles_df()
+
+    start_iso = eff_start.isoformat()
+    end_iso = eff_end.isoformat()
 
     bars: list[dict[str, Any]] = []
     page_token: str | None = None
@@ -155,10 +202,21 @@ def fetch_alpaca_bars(
             if page_token:
                 params["page_token"] = page_token
             resp = client.get(f"/v2/stocks/{sym}/bars", params=params)
+            if resp.status_code == 429:
+                retry_sec, reset_iso = _alpaca_retry_reset(resp.headers)
+                raise RateLimitExceededError(
+                    "alpaca",
+                    retry_after_sec=retry_sec,
+                    reset_at_iso=reset_iso,
+                    message=(
+                        "Alpaca free-tier rate limit reached (200 req/min) — "
+                        f"resets in {retry_sec}s"
+                    ),
+                )
             if resp.status_code == 403 and policy.feed == "sip":
                 raise AlpacaFeedError(
-                    "Alpaca returned 403 Forbidden for SIP feed; "
-                    "free-tier accounts must use feed='iex'"
+                    "Alpaca returned 403 Forbidden for live SIP feed; "
+                    "use feed='iex' (live) or 15m-delayed SIP."
                 )
             resp.raise_for_status()
             payload = dict(resp.json())

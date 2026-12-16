@@ -9,11 +9,11 @@ This document details the symbol discovery, search query filtering, and custom w
 ```
 src/
 ├── components/symbol-search/
-│   ├── SymbolSearchModal.tsx       # Dialog coordinator with keyboard navigation
-│   ├── SymbolSearchResultRow.tsx   # Result row with BINANCE badge, price, 24h % & watchlist toggle
-│   ├── CategoryFilterBar.tsx       # Category tabs (All, Crypto, Watchlist)
-│   ├── searchResults.ts            # Pure build/dedupe/category/query filter (unit-tested)
-│   ├── useSymbolSearchResults.ts   # Hook wiring searchResults.ts + Binance 24h ticker fetch on open
+│   ├── SymbolSearchModal.tsx       # Dialog coordinator with keyboard navigation & debounced Yahoo remote lookup
+│   ├── SymbolSearchResultRow.tsx   # Result row with venue/exchange badge (BINANCE, YAHOO, ALPACA, MT5, PERP), price, 24h % & watchlist toggle
+│   ├── CategoryFilterBar.tsx       # Category tabs (All, Crypto, Stocks / India, Forex, Watchlist)
+│   ├── searchResults.ts            # Pure buildCombinedResults (crypto), buildMultiAssetResults (India/US/FX) & filterSearchResults
+│   ├── useSymbolSearchResults.ts   # Hook wiring searchResults.ts, Binance 24h tickers & /api/multi-asset/search
 │   └── types.ts                    # Search item interfaces and query contracts
 ├── pages/trading/watchlist/
 │   ├── WatchlistPanel.tsx          # Master watchlist sidebar coordinator & Add Symbol trigger
@@ -64,6 +64,7 @@ Users can create multiple named watchlists (e.g., "Main", "Favorites", "DeFi"):
 `useSymbolSearchResults` delegates all list building to pure helpers so the behaviour is deterministic and unit-tested:
 
 - **Build & dedupe (`buildCombinedResults`)**: registered/local **crypto** symbols come first, then Binance tickers; a ticker is dropped when its symbol is already loaded. Non-crypto catalog symbols (forex/futures/equities) are excluded so no phantom `EURUSDT` pair is fabricated. Local rows borrow the matching ticker's price/change and derive `baseAsset` by stripping a trailing `USD`/`USDT`. Each row carries `market` (`spot` or `futures`); futures rows keep the raw pair name (`AGTUSDT`) and show a `PERP` badge, spot rows use the USD alias (`BTCUSD`).
-- **Filter (`filterSearchResults`)**: the `watchlist` category restricts results to the active list's symbols; `crypto` keeps rows whose `category` is `CRYPTO` (Binance rows default to it); the query is trimmed, uppercased and matched against `symbol`, `baseAsset`, and `displayName`; the output is capped at 80 rows.
+- **Remote multi-asset lookup gating (`resolveRemoteSearchQuery`)**: `useSymbolSearchResults` only queries `/api/multi-asset/search` (Yahoo/Alpaca/MT5) when `category` is `all`, `equities`, or `forex` (never on `crypto` or `watchlist`), with a 250ms debounce, loading indicator (`remoteLoading`), and a 60s client-side query cache. On the backend, multi-word queries that return no Yahoo results fall back to the first 3+ char token (helping tolerate typos like `"hdfc bacnk"`).
+- **Filter (`filterSearchResults`)**: the `watchlist` category restricts results to the active list's symbols; `crypto` keeps rows whose `category` is `CRYPTO` (Binance rows default to it); `equities` keeps `EQUITIES` plus `^`-prefixed indices; `forex` keeps `FOREX`. Query matching normalizes spaces/slashes/hyphens/equals (so `usdinr` matches `USD/INR`, `hdfcbank` matches `HDFC BANK`) and supports multi-word tokens while preserving active-query remote Yahoo matches (`isRemote`). Under `all`, remote multi-asset matches reserve up to 30 slots so >80 crypto matches never crowd out stocks or forex; total output is capped at 80 rows.
 - Selecting a futures row registers a `Symbol` with `market: "futures"`; the chart/repository then routes its candles and prices to `fapi.binance.com`.
 - Adding an already-present symbol is a no-op in the store and no longer shows a misleading "Added" toast.

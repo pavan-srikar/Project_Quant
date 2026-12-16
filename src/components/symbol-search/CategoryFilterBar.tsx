@@ -1,4 +1,4 @@
-import { Sparkles, Star } from "lucide-react";
+import { Building2, Globe, Sparkles, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SearchCategory } from "./types";
 
@@ -9,14 +9,14 @@ export interface CategoryFilterBarProps {
 
 export function CategoryFilterBar({ category, onSelectCategory }: CategoryFilterBarProps) {
   return (
-    <div className="flex items-center gap-2 px-4 py-2 border-b border-[#2a2e39] bg-[#131722] text-xs font-semibold">
+    <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-border bg-card text-xs font-semibold">
       <button
         onClick={() => onSelectCategory("all")}
         className={cn(
           "px-3 py-1 rounded-md transition-colors",
           category === "all"
-            ? "bg-[#2962ff] text-white"
-            : "text-neutral-400 hover:text-neutral-200 hover:bg-[#1e222d]",
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground hover:text-foreground hover:bg-secondary",
         )}
       >
         All
@@ -26,20 +26,44 @@ export function CategoryFilterBar({ category, onSelectCategory }: CategoryFilter
         className={cn(
           "px-3 py-1 rounded-md transition-colors flex items-center gap-1",
           category === "crypto"
-            ? "bg-[#2962ff] text-white"
-            : "text-neutral-400 hover:text-neutral-200 hover:bg-[#1e222d]",
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground hover:text-foreground hover:bg-secondary",
         )}
       >
         <Sparkles className="h-3 w-3" />
         Crypto
       </button>
       <button
+        onClick={() => onSelectCategory("equities")}
+        className={cn(
+          "px-3 py-1 rounded-md transition-colors flex items-center gap-1",
+          category === "equities"
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground hover:text-foreground hover:bg-secondary",
+        )}
+      >
+        <Building2 className="h-3 w-3" />
+        Stocks / India
+      </button>
+      <button
+        onClick={() => onSelectCategory("forex")}
+        className={cn(
+          "px-3 py-1 rounded-md transition-colors flex items-center gap-1",
+          category === "forex"
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground hover:text-foreground hover:bg-secondary",
+        )}
+      >
+        <Globe className="h-3 w-3" />
+        Forex
+      </button>
+      <button
         onClick={() => onSelectCategory("watchlist")}
         className={cn(
           "px-3 py-1 rounded-md transition-colors flex items-center gap-1",
           category === "watchlist"
-            ? "bg-[#2962ff] text-white"
-            : "text-neutral-400 hover:text-neutral-200 hover:bg-[#1e222d]",
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground hover:text-foreground hover:bg-secondary",
         )}
       >
         <Star className="h-3 w-3" />

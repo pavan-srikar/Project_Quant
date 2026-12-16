@@ -51,7 +51,7 @@ export interface Mt5SyncSymbolResponseDto {
 export const multiAssetApi = {
   getSessions: () => request<SessionStatusDto>("/multi-asset/sessions"),
 
-  checkAlpacaFeed: (feed: "iex" | "sip", hasPaidSip = false) =>
+  checkAlpacaFeed: (feed: "iex" | "sip", hasPaidSip = false, allowDelayedSip = false) =>
     request<{
       feed: string;
       tier_required: string;
@@ -59,7 +59,22 @@ export const multiAssetApi = {
       auctions_included: boolean;
       permitted: boolean;
       reason: string;
-    }>(`/multi-asset/alpaca/feed-check?feed=${feed}&has_paid_sip=${hasPaidSip}`),
+      delayed_minutes?: number;
+    }>(
+      `/multi-asset/alpaca/feed-check?feed=${feed}&has_paid_sip=${hasPaidSip}&allow_delayed_sip=${allowDelayedSip}`,
+    ),
+
+  searchMultiAsset: (q: string) =>
+    request<{
+      results: Array<{
+        symbol: string;
+        displayName: string;
+        exchange: string;
+        assetClass: "equities" | "forex" | "cfd";
+        venue: "alpaca_stocks" | "yahoo" | "mt5";
+        tickSize: number;
+      }>;
+    }>(`/multi-asset/search?q=${encodeURIComponent(q)}`),
 
   ingestAlpaca: (body: {
     symbol: string;
@@ -69,6 +84,7 @@ export const multiAssetApi = {
     feed: "iex" | "sip";
     adjustment?: "raw" | "split" | "dividend" | "all";
     has_paid_sip?: boolean;
+    allow_delayed_sip?: boolean;
   }) =>
     request<AlpacaIngestResponseDto>("/multi-asset/alpaca/ingest", {
       method: "POST",

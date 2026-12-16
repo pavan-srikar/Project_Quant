@@ -1,4 +1,4 @@
-export type SearchCategory = "all" | "crypto" | "watchlist";
+export type SearchCategory = "all" | "crypto" | "equities" | "forex" | "watchlist";
 
 export interface SymbolSearchModalProps {
   isOpen: boolean;
