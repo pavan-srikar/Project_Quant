@@ -3,48 +3,33 @@ import type { CandlestickData, IPriceLine, ISeriesApi, Time } from "lightweight-
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { useChartPreferences } from "../../../hooks/useChartPreferences.ts";
 import type { Order, Position, Symbol } from "../../../services/schemas.ts";
-import { useTradingStore } from "../../../services/stores/useTradingStore.ts";
+import { useTradingStore } from "../../../services/store.tsx";
+import { useFeedStatusStore } from "../../../services/stores/feedStatusStore.ts";
 import type { DrawingLine, Timeframe } from "../constants.ts";
-import {
-  frameHistoricalViewport, frameLatestCandles,
-  getChartPriceRange, setChartPriceRange, type ChartTimeScaleState,
-} from "./chartFraming.ts";
+import { getMarketSessionState } from "../marketSession.ts";
+import { frameHistoricalViewport, frameLatestCandles, getChartPriceRange, setChartPriceRange, type ChartTimeScaleState } from "./chartFraming.ts";
 import { addOrderOverlay, addPositionOverlay, clearPriceLines } from "./chartOverlays.ts";
 import { removePriceLineSafe } from "./bidAskLines.ts";
-import {
-  applyBidAskLines, applyServerCandle, applyTick,
-  reapplyLive, replayBufferedLive, scheduleStaleRefetch,
-} from "./realtimeFeed.ts";
-import type {
-  ChartColors, LiveCandleData, OhlcvLegend, OverlayOpts,
-  ReplayTradeEvent, RtCtx, TickData,
-} from "./types.ts";
+import { syncSeriesDataWithLocks } from "./chartDataSync.ts";
+import { applyBidAskLines, applyServerCandle, applyTick, reapplyLive, replayBufferedLive, scheduleStaleRefetch } from "./realtimeFeed.ts";
+import type { ChartColors, LiveCandleData, OhlcvLegend, OverlayOpts, ReplayTradeEvent, RtCtx, TickData } from "./types.ts";
 import { useCandleCountdown } from "./useCandleCountdown.ts";
 import { resolvePreservedTimeScale } from "./useChartStateRefs.ts";
-import { legendFromSeries } from "./useChartDataPipeline.ts";
 import { useLineCrossAlerts } from "./useLineCrossAlerts.ts";
 import { useReplayMarkers } from "./useReplayMarkers.ts";
 import { useStalenessWatchdog } from "./useStalenessWatchdog.ts";
 
 export interface RealtimeEffectsParams {
-  chartRef: RefObject<any>;
-  candleSeriesRef: RefObject<ISeriesApi<"Candlestick"> | null>;
-  volumeSeriesRef: RefObject<ISeriesApi<"Histogram"> | null>;
-  chartData: CandlestickData<Time>[];
-  volumeData: any[];
-  selectedSymbol: string;
-  timeframe: Timeframe;
-  makeRtCtx: (series: ISeriesApi<"Candlestick">) => RtCtx;
-  lastLoadKeyRef: RefObject<string>;
-  lastLoadedSeriesRef: RefObject<ISeriesApi<"Candlestick"> | null>;
-  lastCandleRef: RefObject<CandlestickData<Time> | null>;
+  chartRef: RefObject<any>; candleSeriesRef: RefObject<ISeriesApi<"Candlestick"> | null>; volumeSeriesRef: RefObject<ISeriesApi<"Histogram"> | null>;
+  chartData: CandlestickData<Time>[]; volumeData: any[]; selectedSymbol: string; timeframe: Timeframe; makeRtCtx: (series: ISeriesApi<"Candlestick">) => RtCtx;
+  lastLoadKeyRef: RefObject<string>; lastLoadedSeriesRef: RefObject<ISeriesApi<"Candlestick"> | null>; lastCandleRef: RefObject<CandlestickData<Time> | null>;
   latestLiveCandleRef: RefObject<LiveCandleData | undefined>;
   liveCandleTsRef: RefObject<number>;
   lastGapRefetchAtRef: RefObject<number>;
-  initialLoadCompleteRef: RefObject<boolean>;
-  hasUserPannedOrZoomedRef: RefObject<boolean>;
-  isScrolledBackRef?: RefObject<boolean>;
-  needsTfReframeRef?: RefObject<boolean>;
+  initialLoadCompleteRef: RefObject<boolean>; hasUserPannedOrZoomedRef: RefObject<boolean>;
+  isApplyingHistoryRef?: RefObject<boolean>; isPointerDownRef?: RefObject<boolean>;
+  deferredDataSyncRef?: RefObject<boolean>; deferredSyncSeq?: number;
+  isScrolledBackRef?: RefObject<boolean>; needsTfReframeRef?: RefObject<boolean>;
   isChangingTfRef?: RefObject<boolean>;
   pendingHistoricalTargetRef?: RefObject<{ centerTime: number; barCount: number; targetSymbol: string } | null>;
   lastVisibleTimeRangeRef?: RefObject<{ from: number; to: number; centerTime?: number; barCount?: number } | null>;
@@ -65,7 +50,7 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     chartRef, candleSeriesRef, volumeSeriesRef, chartData, volumeData,
     selectedSymbol, timeframe, makeRtCtx, lastLoadKeyRef, lastLoadedSeriesRef,
     lastCandleRef, latestLiveCandleRef, liveCandleTsRef, lastGapRefetchAtRef,
-    initialLoadCompleteRef, hasUserPannedOrZoomedRef,
+    initialLoadCompleteRef, hasUserPannedOrZoomedRef, isApplyingHistoryRef, isPointerDownRef, deferredDataSyncRef, deferredSyncSeq,
     isScrolledBackRef, needsTfReframeRef, isChangingTfRef, pendingHistoricalTargetRef,
     lastVisibleTimeRangeRef, preservedPriceRangeRef, preservedTimeScaleRef, setLegend, liveCandle, tick, drawingsRef,
     pipDigits, isReplaying, queryClient, chartPrefs, priceLineRef,
@@ -74,6 +59,8 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
   } = params;
 
   const lastSetDataKeyRef = useRef<string>("");
+  const prevFirstTimeRef = useRef<{ key: string; time: number; lastTime?: number; length?: number }>({ key: "", time: 0 });
+  const historyApplySeqRef = useRef<number>(0);
 
   // 1. Keep latest live candle in a ref (avoids stale closure in setData effect)
   useEffect(() => {
@@ -150,23 +137,25 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     // Pre-apply preserved barSpacing and rightOffset BEFORE setting data
     const ts = chartRef.current?.timeScale();
     if (ts && preservedTimeScale && preservedTimeScale.barSpacing > 0) {
-      try {
-        ts.applyOptions({
-          barSpacing: preservedTimeScale.barSpacing,
-          rightOffset: preservedTimeScale.rightOffset ?? 6,
-        });
-      } catch {}
+      try { ts.applyOptions({ barSpacing: preservedTimeScale.barSpacing, rightOffset: preservedTimeScale.rightOffset ?? 6 }); } catch {}
     }
 
+    // Defer history setData while pointer is held down so lightweight-charts' active drag
+    // rightOffset anchor cannot teleport the viewport +1000 bars on the next mousemove.
+    if (!shouldReframe && isPointerDownRef?.current) {
+      if (deferredDataSyncRef) deferredDataSyncRef.current = true;
+      if (isChangingTfRef) isChangingTfRef.current = false;
+      return;
+    }
     const firstTime = (chartData[0] as any)?.time ?? 0;
     const lastTime = (chartData[chartData.length - 1] as any)?.time ?? 0;
     const chartDataKey = `${loadKey}:${chartData.length}:${firstTime}:${lastTime}`;
-    if (isNewChart || lastSetDataKeyRef.current !== chartDataKey) {
-      series.setData(chartData);
-      volumeSeriesRef.current?.setData(volumeData);
-      lastSetDataKeyRef.current = chartDataKey;
-      setLegend(legendFromSeries(chartData, volumeData));
-    }
+    syncSeriesDataWithLocks({
+      chart: chartRef.current, series, volumeSeries: volumeSeriesRef.current,
+      chartData, volumeData, loadKey, chartDataKey, timeframe, isNewChart, shouldReframe,
+      autoScalePref: chartPrefs.autoScale, lastSetDataKeyRef, prevFirstTimeRef,
+      isApplyingHistoryRef, historyApplySeqRef, setLegend,
+    });
     lastCandleRef.current = chartData[chartData.length - 1] ?? null;
     lastLoadKeyRef.current = loadKey;
     lastLoadedSeriesRef.current = series;
@@ -178,11 +167,11 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     }
 
     initialLoadCompleteRef.current = true;
-    if (needsTfReframeRef) needsTfReframeRef.current = false;
 
     const isLiveEdgeAnchor = isAnchorMatch && anchor && anchor.fromTime === 0;
     const isHistoricalData = chartData.length > 0 && (!anchor?.toTime || Number(chartData[0]!.time) <= anchor.toTime + 86400 * 30);
     if (isAnchorMatch && anchor && anchor.fromTime > 0 && isHistoricalData) {
+      if (needsTfReframeRef) needsTfReframeRef.current = false;
       frameHistoricalViewport(
         chartRef.current, chartData, anchor.centerTime, anchor.barCount || 80,
         chartPrefs.autoScale, { from: anchor.fromTime, to: anchor.toTime },
@@ -195,8 +184,9 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
       if (pendingHistoricalTargetRef) pendingHistoricalTargetRef.current = null;
       if (isScrolledBackRef) isScrolledBackRef.current = true;
     } else if (isAnchorMatch && anchor && anchor.fromTime > 0 && !isHistoricalData) {
-      // Historical query in-flight: do not reframe or clear anchor on stale live data
+      // Historical query in-flight: do not reframe, clear anchor, or clear needsTfReframeRef on stale live data
     } else if (target && !isLiveEdgeAnchor) {
+      if (needsTfReframeRef) needsTfReframeRef.current = false;
       if (isAnchorMatch) useTradingStore.getState().setChartViewportAnchor(null);
       frameHistoricalViewport(
         chartRef.current, chartData, target.centerTime, target.barCount,
@@ -205,6 +195,7 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
       );
       if (pendingHistoricalTargetRef) pendingHistoricalTargetRef.current = null;
     } else {
+      if (needsTfReframeRef) needsTfReframeRef.current = false;
       if (isAnchorMatch) useTradingStore.getState().setChartViewportAnchor(null);
       if (pendingHistoricalTargetRef) pendingHistoricalTargetRef.current = null;
       if (lastVisibleTimeRangeRef) lastVisibleTimeRangeRef.current = null;
@@ -231,7 +222,7 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     setLegend, initialLoadCompleteRef, hasUserPannedOrZoomedRef,
     chartRef, liveCandleTsRef, isChangingTfRef, isScrolledBackRef, needsTfReframeRef,
     pendingHistoricalTargetRef, lastVisibleTimeRangeRef, preservedPriceRangeRef,
-    preservedTimeScaleRef, chartPrefs.autoScale,
+    preservedTimeScaleRef, chartPrefs.autoScale, isApplyingHistoryRef, isPointerDownRef, deferredDataSyncRef, deferredSyncSeq,
   ]);
 
   // 3. Real-time candle updates: server-aggregated CandleUpdate
@@ -256,18 +247,26 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
   useStalenessWatchdog(isReplaying, timeframe, lastCandleRef, lastGapRefetchAtRef, queryClient, selectedSymbol);
 
   // 7. Live bid/ask price tracking lines
+  const feedInfo = useFeedStatusStore((s) => s.symbolFeeds[selectedSymbol.toUpperCase()]);
   useEffect(() => {
     const series = candleSeriesRef.current;
     if (!series) return;
     const lastBar = chartData[chartData.length - 1];
     const lastClose = Number(lastBar?.close) || 0;
     const isStale = Boolean(tick && lastClose > 0 && Math.abs(tick.bid - lastClose) / lastClose > 0.5);
+    const { marketOpen } = getMarketSessionState(selectedSymbol, feedInfo, symbolInfo);
     applyBidAskLines(
       isStale ? undefined : tick,
-      { showBidLine: chartPrefs.showBidLine, showAskLine: chartPrefs.showAskLine },
+      {
+        showBidLine: chartPrefs.showBidLine,
+        showAskLine: chartPrefs.showAskLine,
+        fallbackPrice: lastClose > 0 ? lastClose : undefined,
+        hideMidAxisLabel: !chartPrefs.showBidLine && !chartPrefs.showAskLine,
+        marketOpen,
+      },
       makeRtCtx(series),
     );
-  }, [tick, chartPrefs.showBidLine, chartPrefs.showAskLine, makeRtCtx, candleSeriesRef, chartData]);
+  }, [tick, selectedSymbol, feedInfo, symbolInfo, chartPrefs.showBidLine, chartPrefs.showAskLine, makeRtCtx, candleSeriesRef, chartData]);
 
   // 8. Position/order overlays
   useEffect(() => {
@@ -286,9 +285,7 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     chartPrefs.overlayPositionsOnChart, candleSeriesRef, priceLineRef, slTpLinesRef,
   ]);
 
-  // 9. Replay trade event markers
+  // 9. Replay trade event markers & 10. Candle close countdown timer
   useReplayMarkers(candleSeriesRef, replayTradeEvents, timeframe, chartEpoch);
-
-  // 10. Candle close countdown timer
-  useCandleCountdown(timeframe, setCountdown);
+  useCandleCountdown(timeframe, setCountdown, selectedSymbol, feedInfo, symbolInfo);
 }

@@ -6,6 +6,7 @@ import { CHART_COLORS, mergeChartColors } from "../constants.ts";
 import { DrawingToolRail } from "../DrawingToolRail.tsx";
 import { ChartLegendHeader } from "./ChartLegendHeader.tsx";
 import { PineTablesOverlay } from "./PineTablesOverlay.tsx";
+import { PriceAxisCountdown } from "./PriceAxisCountdown.tsx";
 import { ChartPanelDialogs } from "./ChartPanelDialogs.tsx";
 import { DragPriceTooltip } from "./DragPriceTooltip.tsx";
 import type { ChartPanelProps, OhlcvLegend, RtCtx } from "./types.ts";
@@ -124,6 +125,7 @@ export function ChartPanel({
     onAllCandlesChange,
     colors,
     timeframe,
+    selectedSymbol,
   });
 
   const { chartEpoch } = useChartLifecycle({
@@ -147,24 +149,10 @@ export function ChartPanel({
   });
 
   const { dragPrice, pineTables } = useChartOverlaysIntegration({
-    containerRef: refs.containerRef,
-    chartRef: refs.chartRef,
-    candleSeriesRef: refs.candleSeriesRef,
-    slTpLinesRef: refs.slTpLinesRef,
-    drawingTool,
-    onModifyPosition,
-    pipDigits,
-    symbolInfo,
-    chartEpoch,
-    chartPrefs,
-    accountId,
-    selectedSymbol,
-    positions,
-    tick,
-    accountEquity,
-    chartData,
-    activeIndicators,
-    isDark,
+    containerRef: refs.containerRef, chartRef: refs.chartRef, candleSeriesRef: refs.candleSeriesRef,
+    slTpLinesRef: refs.slTpLinesRef, drawingTool, onModifyPosition, pipDigits, symbolInfo,
+    chartEpoch, chartPrefs, accountId, selectedSymbol, positions, tick, accountEquity,
+    chartData, activeIndicators, isDark,
   });
 
   useBacktestMarkers(refs.candleSeriesRef, selectedSymbol, chartEpoch, backtestOverlay);
@@ -234,13 +222,12 @@ export function ChartPanel({
     <div className="relative w-full h-full">
       <ChartLegendHeader
         selectedSymbol={selectedSymbol}
+        symbolInfo={symbolInfo}
         timeframe={timeframe}
         legend={legend}
-        countdown={countdown}
         tick={tick}
         pipDigits={pipDigits}
         showOhlcLegend={chartPrefs.showOhlcLegend}
-        showCountdown={chartPrefs.showCountdown}
         overlayIndicators={indicatorState.overlayIndicators}
         indicatorSettings={indicatorState.indicatorSettings}
         onOpenIndicatorSettings={(type) => indicatorState.setIndicatorSettingsModalType(type)}
@@ -250,6 +237,13 @@ export function ChartPanel({
 
       <DragPriceTooltip dragPrice={dragPrice} pipDigits={pipDigits} />
       <PineTablesOverlay tables={pineTables} />
+      <PriceAxisCountdown
+        containerRef={refs.containerRef} chartRef={refs.chartRef} candleSeriesRef={refs.candleSeriesRef}
+        chartData={chartData} selectedSymbol={selectedSymbol} symbolInfo={symbolInfo}
+        tick={tick} pipDigits={pipDigits} countdown={countdown}
+        showCountdown={chartPrefs.showCountdown} showBidLine={chartPrefs.showBidLine}
+        showAskLine={chartPrefs.showAskLine} chartEpoch={chartEpoch}
+      />
 
       <ChartPanelDialogs
         selection={selectionState}

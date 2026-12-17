@@ -1,12 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
+import { renderHook } from "@testing-library/react";
 import { makeResolveCtx } from "../lib/chart-plugins/drawing-tools/coords.ts";
 import {
   FORWARD_LOAD_WINDOW,
+  fetchNewerRange,
   getSeriesOldestMs,
   isLoadForwardEligible,
   isLoadMoreEligible,
   makeHistoryLoader,
 } from "../pages/trading/chart/chartHistoryLoader.ts";
+import { syncSeriesDataWithLocks } from "../pages/trading/chart/chartDataSync.ts";
+import { useCandlesMerge } from "../pages/trading/chart/useCandlesMerge.ts";
+import { resolveCountdownAnchorPrice } from "../pages/trading/chart/useCandleCountdown.ts";
+import { CHART_COLORS } from "../pages/trading/constants.ts";
+import { api } from "../services/api.ts";
 import {
   findClosestCandleIndex,
   frameHistoricalViewport,
@@ -19,6 +26,7 @@ import { getChartPreferencesFromStorage } from "../hooks/useChartPreferences.ts"
 import { areCandlesConnecting, hasDiscontinuity } from "../services/market-data/candleRepository.ts";
 import { handlePriceScaleWheel } from "../pages/trading/chart/chartWheelHandler.ts";
 import { resolvePreservedTimeScale } from "../pages/trading/chart/useChartStateRefs.ts";
+import { hasForwardExtendedToLive } from "../pages/trading-page/useChartViewportController.ts";
 
 describe("Chart Performance & History Preserving Tests", () => {
   it("makeResolveCtx avoids calling series.data() when candles are provided", () => {
@@ -736,8 +744,8 @@ describe("Chart Performance & History Preserving Tests", () => {
     expect(setVisibleLogicalRangeSpy).toHaveBeenCalledWith({ from: -94, to: 1006 });
   });
 
-  it("isLoadForwardEligible streams missing forward gaps continuously once user interacted", () => {
-    expect(FORWARD_LOAD_WINDOW).toBeGreaterThanOrEqual(5000);
+  it("isLoadForwardEligible streams missing forward gaps with 1000-bar deduplicated requests", async () => {
+    expect(FORWARD_LOAD_WINDOW).toBe(1000);
     const mockSeries: any = {
       barsInLogicalRange: () => ({ barsAfter: 3 }),
     };
@@ -747,8 +755,11 @@ describe("Chart Performance & History Preserving Tests", () => {
       noMoreData: false,
       lastFetchedBeforeMs: 0,
       fetchFromMs: 0,
+      lastFetchedAfterMs: 0,
+      lastForwardAttemptAt: 0,
     };
-    const oldCandles = [{ time: Math.floor(Date.now() / 1000) - 86400 * 30 }];
+    const newestSec = Math.floor(Date.now() / 1000) - 86400 * 30;
+    const oldCandles = [{ time: newestSec }];
     const hasPannedRef = { current: true };
     const pointerReleasedRef = { current: false };
 
@@ -763,5 +774,384 @@ describe("Chart Performance & History Preserving Tests", () => {
         pointerReleasedRef,
       ),
     ).toBe(true);
+
+    // fetchNewerRange requests strictly newestMs + 1, passes limit=1000, ignores same-bar echoes, and blocks duplicate attempts during cooldown
+    const getCandlesSpy = vi
+      .spyOn(api, "getCandles")
+      .mockResolvedValueOnce([{ time: newestSec, open: 1, high: 1, low: 1, close: 1, volume: 1 }] as any)
+      .mockResolvedValueOnce([
+        { time: newestSec, open: 1, high: 1, low: 1, close: 1, volume: 1 },
+        { time: newestSec + 1800, open: 2, high: 2, low: 2, close: 2, volume: 2 },
+      ] as any);
+    const onLoaded = vi.fn();
+
+    fetchNewerRange("BTCUSD", "30m", newestSec * 1000, state, onLoaded);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(getCandlesSpy).toHaveBeenCalledWith(
+      "BTCUSD",
+      "30m",
+      1000,
+      expect.objectContaining({ fromMs: newestSec * 1000 + 1 }),
+    );
+    // Same-bar echo must NOT trigger onLoaded or re-arm forwardTimer
+    expect(onLoaded).not.toHaveBeenCalled();
+    // Immediate duplicate call with same newestMs is blocked by cooldown
+    expect(
+      isLoadForwardEligible(
+        state,
+        mockSeries,
+        { from: 0, to: 20 } as any,
+        "30m",
+        () => oldCandles,
+        hasPannedRef,
+        pointerReleasedRef,
+      ),
+    ).toBe(false);
+
+    // Once cooldown expires and strictly newer bar arrives, onLoaded receives only strictly newer bars
+    state.lastForwardAttemptAt = 0;
+    fetchNewerRange("BTCUSD", "30m", newestSec * 1000, state, onLoaded);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onLoaded).toHaveBeenCalledTimes(1);
+    expect(onLoaded.mock.calls[0]?.[0].map((b: any) => b.time)).toEqual([newestSec + 1800]);
+    getCandlesSpy.mockRestore();
+  });
+
+  it("hasForwardExtendedToLive never resets historicalTargetTime on stale 4h allCandles when switching to 30m", () => {
+    const nowSec = 1797489300; // Dec 2026
+    const mar5End = 1741161600; // 2025-03-05 08:00 UTC
+
+    // Stale 4h allCandles spanning Oct 2024 .. Dec 2026
+    const stale4h: any[] = Array.from({ length: 1200 }, (_, i) => ({
+      time: mar5End - 400 * 14400 + i * 14400,
+      open: 0.4,
+      high: 0.5,
+      low: 0.35,
+      close: 0.45,
+      volume: 1000,
+    }));
+    stale4h[stale4h.length - 1] = {
+      time: nowSec - 3600,
+      open: 0.1,
+      high: 0.11,
+      low: 0.09,
+      close: 0.1,
+      volume: 1000,
+    };
+
+    // Newly fetched 30m candles ending at Mar 5 2025 08:00
+    const candles30m: any[] = Array.from({ length: 1000 }, (_, i) => ({
+      time: mar5End - (999 - i) * 1800,
+      open: 0.4,
+      high: 0.5,
+      low: 0.35,
+      close: 0.45,
+      volume: 500,
+    }));
+
+    expect(hasForwardExtendedToLive(stale4h, candles30m, "30m", nowSec)).toBe(false);
+
+    // Genuine 30m forward extension reaching live edge SHOULD reset historicalTargetTime
+    const extended30m: any[] = [
+      ...candles30m,
+      ...Array.from({ length: 20 }, (_, i) => ({
+        time: mar5End + (i + 1) * 1800,
+        open: 0.4,
+        high: 0.5,
+        low: 0.35,
+        close: 0.45,
+        volume: 500,
+      })),
+    ];
+    // Still historical -> false
+    expect(hasForwardExtendedToLive(extended30m, candles30m, "30m", nowSec)).toBe(false);
+
+    // Once forward pagination reaches live edge at 30m cadence -> true
+    const live30mTail: any[] = Array.from({ length: 10 }, (_, i) => ({
+      time: nowSec - (9 - i) * 1800,
+      open: 0.1,
+      high: 0.11,
+      low: 0.09,
+      close: 0.1,
+      volume: 500,
+    }));
+    expect(
+      hasForwardExtendedToLive([...candles30m, ...live30mTail], candles30m, "30m", nowSec),
+    ).toBe(true);
+  });
+
+  it("frameHistoricalViewport locks last visible X-axis date, expands leftwards without clamping >=100 bars, and locks high/low price + zoom ratio", () => {
+    const setVisibleLogicalRangeSpy = vi.fn();
+    const applyTimeOptionsSpy = vi.fn();
+    const applyPriceOptionsSpy = vi.fn();
+    const mockChart: any = {
+      timeScale: () => ({
+        setVisibleLogicalRange: setVisibleLogicalRangeSpy,
+        applyOptions: applyTimeOptionsSpy,
+      }),
+      priceScale: () => ({ applyOptions: applyPriceOptionsSpy }),
+    };
+
+    const mar5End = 1741161600;
+    const candles30m = Array.from({ length: 1000 }, (_, i) => ({
+      time: mar5End - (999 - i) * 1800,
+    }));
+    const preservedTimeScale = {
+      barSpacing: 3.5,
+      rightOffset: 0,
+      visibleBars: 1100,
+      scrollPosition: 0,
+      lastVisibleTime: mar5End - 14400,
+      lastVisibleEndTime: mar5End,
+      rightMarginBars: 0,
+    };
+    const preservedPriceRange = { min: 0.05, max: 0.9 };
+
+    frameHistoricalViewport(
+      mockChart,
+      candles30m,
+      mar5End - 14400,
+      80,
+      false,
+      null,
+      preservedPriceRange,
+      preservedTimeScale,
+      null,
+      "30m",
+    );
+
+    // 30m bar ending at mar5End starts at mar5End - 1800 (index 998)
+    // to = 998 + 1 = 999; from = 999 - 1100 = -101 (unclamped leftward expansion)
+    expect(applyTimeOptionsSpy).toHaveBeenCalledWith({ barSpacing: 3.5, rightOffset: 0 });
+    expect(setVisibleLogicalRangeSpy).toHaveBeenCalledWith({ from: -101, to: 999 });
+    expect(applyPriceOptionsSpy).toHaveBeenCalledWith({ autoScale: false });
+  });
+
+  it("syncSeriesDataWithLocks shifts logicalRange synchronously on backward prepends and locks price range across pagination", () => {
+    const callOrder: string[] = [];
+    let currentRange = { from: 10, to: 90 };
+    const setVisibleLogicalRangeSpy = vi.fn((r) => {
+      callOrder.push(`range:${r.from}:${r.to}`);
+      currentRange = r;
+    });
+    const priceScaleApplySpy = vi.fn(() => {
+      callOrder.push("priceLock");
+    });
+    const setDataSpy = vi.fn(() => {
+      callOrder.push("setData");
+    });
+    const mockChart: any = {
+      timeScale: () => ({
+        getVisibleLogicalRange: () => currentRange,
+        setVisibleLogicalRange: setVisibleLogicalRangeSpy,
+      }),
+      priceScale: () => ({ applyOptions: priceScaleApplySpy }),
+      paneSize: () => ({ height: 500 }),
+    };
+    const mockSeries: any = {
+      setData: setDataSpy,
+      coordinateToPrice: (y: number) => (y < 250 ? 95000 : 85000),
+    };
+    const lastSetDataKeyRef = { current: "BTCUSD:1h:2:1000:4600" };
+    const prevFirstTimeRef = { current: { key: "BTCUSD:1h", time: 10000 } };
+    const isApplyingHistoryRef = { current: false };
+    const historyApplySeqRef = { current: 0 };
+
+    const prependedData: any[] = [
+      { time: 6400, open: 1, high: 2, low: 1, close: 2 },
+      { time: 8200, open: 1, high: 2, low: 1, close: 2 },
+      { time: 10000, open: 1, high: 2, low: 1, close: 2 },
+      { time: 13600, open: 1, high: 2, low: 1, close: 2 },
+    ];
+
+    syncSeriesDataWithLocks({
+      chart: mockChart,
+      series: mockSeries,
+      volumeSeries: null,
+      chartData: prependedData,
+      volumeData: [],
+      loadKey: "BTCUSD:1h",
+      chartDataKey: "BTCUSD:1h:4:6400:13600",
+      isNewChart: false,
+      shouldReframe: false,
+      autoScalePref: false,
+      lastSetDataKeyRef,
+      prevFirstTimeRef,
+      isApplyingHistoryRef,
+      historyApplySeqRef,
+      setLegend: vi.fn(),
+    });
+
+    expect(isApplyingHistoryRef.current).toBe(true);
+    expect(callOrder).toEqual(["setData", "range:12:92", "priceLock"]);
+    expect(setVisibleLogicalRangeSpy).toHaveBeenCalledWith({ from: 12, to: 92 });
+  });
+
+  it("syncSeriesDataWithLocks locks logicalRange in place on forward history appends to prevent right-edge teleport loops", () => {
+    const callOrder: string[] = [];
+    let currentRange = { from: 937, to: 1050 };
+    const setVisibleLogicalRangeSpy = vi.fn((r) => {
+      callOrder.push(`range:${r.from}:${r.to}`);
+      currentRange = r;
+    });
+    const setDataSpy = vi.fn(() => {
+      callOrder.push("setData");
+      // Simulate lightweight-charts shifting lr to stay anchored to array tail when bars are appended
+      currentRange = { from: 1936, to: 2049 };
+    });
+    const mockChart: any = {
+      timeScale: () => ({
+        getVisibleLogicalRange: () => currentRange,
+        setVisibleLogicalRange: setVisibleLogicalRangeSpy,
+      }),
+      priceScale: () => ({ applyOptions: vi.fn() }),
+      paneSize: () => ({ height: 500 }),
+    };
+    const mockSeries: any = {
+      setData: setDataSpy,
+      coordinateToPrice: (y: number) => (y < 250 ? 95000 : 85000),
+    };
+    const lastSetDataKeyRef = { current: "BTCUSD:30m:1000:1762317000:1764115200" };
+    const prevFirstTimeRef = {
+      current: { key: "BTCUSD:30m", time: 1762317000, lastTime: 1764115200, length: 1000 },
+    };
+    const isApplyingHistoryRef = { current: false };
+    const historyApplySeqRef = { current: 0 };
+
+    const appendedData: any[] = Array.from({ length: 2000 }, (_, i) => ({
+      time: 1762317000 + i * 1800,
+      open: 1,
+      high: 2,
+      low: 1,
+      close: 2,
+    }));
+
+    syncSeriesDataWithLocks({
+      chart: mockChart,
+      series: mockSeries,
+      volumeSeries: null,
+      chartData: appendedData,
+      volumeData: [],
+      loadKey: "BTCUSD:30m",
+      chartDataKey: "BTCUSD:30m:2000:1762317000:1765913400",
+      timeframe: "30m",
+      isNewChart: false,
+      shouldReframe: false,
+      autoScalePref: false,
+      lastSetDataKeyRef,
+      prevFirstTimeRef,
+      isApplyingHistoryRef,
+      historyApplySeqRef,
+      setLegend: vi.fn(),
+    });
+
+    expect(isApplyingHistoryRef.current).toBe(true);
+    expect(callOrder).toEqual(["setData", "range:937:1050"]);
+    expect(setVisibleLogicalRangeSpy).toHaveBeenCalledWith({ from: 937, to: 1050 });
+  });
+
+  it("isLoadForwardEligible blocks duplicate forward fetches while series data sync is deferred behind allCandles", () => {
+    const state = {
+      loading: false,
+      noMoreData: false,
+      lastFetchedBeforeMs: 0,
+      fetchFromMs: 0,
+      loadingForward: false,
+      lastFetchedAfterMs: 0,
+      lastForwardAttemptAt: 0,
+    };
+    const mockSeries: any = {
+      data: () => [{ time: 1762317000 }, { time: 1764115200 }],
+      barsInLogicalRange: () => ({ barsBefore: 0, barsAfter: 0 }),
+    };
+    const deferredAllCandles = () => [
+      { time: 1762317000 },
+      { time: 1764115200 },
+      { time: 1765913400 },
+    ];
+    expect(
+      isLoadForwardEligible(
+        state,
+        mockSeries,
+        { from: 0, to: 5 } as any,
+        "30m",
+        deferredAllCandles,
+        { current: true },
+        undefined,
+        undefined,
+        { current: true },
+      ),
+    ).toBe(false);
+  });
+
+  it("useCandlesMerge retains left-side historical candles when switching from historicalTargetTime to live, and clears across TF switches", () => {
+    const tfSec = 3600;
+    const baseTime = 1765584000; // Dec 2025
+    const histCandles: any[] = Array.from({ length: 10 }, (_, i) => ({
+      time: baseTime + i * tfSec,
+      open: 100,
+      high: 105,
+      low: 95,
+      close: 102,
+      volume: 10,
+    }));
+    const forwardExtra: any[] = Array.from({ length: 10 }, (_, i) => ({
+      time: baseTime + (10 + i) * tfSec,
+      open: 102,
+      high: 108,
+      low: 99,
+      close: 105,
+      volume: 12,
+    }));
+    const liveCandles: any[] = Array.from({ length: 10 }, (_, i) => ({
+      time: baseTime + (15 + i) * tfSec,
+      open: 105,
+      high: 112,
+      low: 101,
+      close: 110,
+      volume: 15,
+    }));
+
+    const dmRef = { current: null };
+    const { result, rerender } = renderHook(
+      (props: { candles: any[]; extra: any[]; tf: any }) =>
+        useCandlesMerge({
+          candles: props.candles,
+          historicalExtra: props.extra,
+          drawingManagerRef: dmRef,
+          colors: CHART_COLORS.dark,
+          timeframe: props.tf,
+          selectedSymbol: "BTCUSD",
+        }),
+      { initialProps: { candles: histCandles, extra: forwardExtra, tf: "1h" as const } },
+    );
+
+    expect(result.current.allCandles).toHaveLength(20);
+    expect(result.current.allCandles[0]?.time).toBe(baseTime);
+
+    // Clearing historicalTargetTime swaps candles -> liveCandles; left-side histCandles must NOT vanish
+    rerender({ candles: liveCandles, extra: forwardExtra, tf: "1h" });
+    expect(result.current.allCandles).toHaveLength(25);
+    expect(result.current.allCandles[0]?.time).toBe(baseTime);
+    expect(result.current.allCandles[24]?.time).toBe(baseTime + 24 * tfSec);
+
+    // Switching timeframe (1h -> 30m) must reset preserved bars so stale 1h bars never leak
+    const candles30m: any[] = [{ time: baseTime, open: 100, high: 101, low: 99, close: 100, volume: 1 }];
+    rerender({ candles: candles30m, extra: [], tf: "30m" as any });
+    expect(result.current.allCandles).toHaveLength(1);
+  });
+
+  it("resolveCountdownAnchorPrice anchors countdown below active price line (mid, bid, ask, or lastClose)", () => {
+    const data: any[] = [{ time: 1765584000, open: 100, high: 105, low: 95, close: 102 }];
+    const tick = { bid: 101.5, ask: 102.5, timestamp: 1765584100 };
+    expect(resolveCountdownAnchorPrice(tick, data, false, false)).toBe(102);
+    expect(resolveCountdownAnchorPrice(tick, data, true, false)).toBe(101.5);
+    expect(resolveCountdownAnchorPrice(tick, data, false, true)).toBe(102.5);
+    expect(resolveCountdownAnchorPrice(tick, data, true, true)).toBe(101.5);
+    expect(resolveCountdownAnchorPrice(undefined, data, false, false)).toBe(102);
+    expect(resolveCountdownAnchorPrice({ bid: 10, ask: 11, timestamp: 1765584100 }, data, false, false)).toBe(102);
   });
 });

@@ -6,7 +6,8 @@ import type { LoadMoreState } from "./types.ts";
 
 export const LOAD_MORE_THRESHOLD = 20; // trigger when fewer than N bars remain on the left
 export const LOAD_MORE_WINDOW = 1000; // how many interval-widths to fetch per backward extension
-export const FORWARD_LOAD_WINDOW = 5000; // how many interval-widths to fetch per forward fill
+export const FORWARD_LOAD_WINDOW = 1000; // single-request Binance window per forward fill
+const FORWARD_COOLDOWN_MS = 5_000;
 
 export function getSeriesOldestMs(
   series: ISeriesApi<"Candlestick">,
@@ -118,40 +119,65 @@ export function isLoadForwardEligible(
   hasUserPannedOrZoomedRef?: { current: boolean },
   _isUserInteractingRef?: { current: boolean },
   tfCooldownUntilRef?: { current: number },
+  deferredDataSyncRef?: { current: boolean },
 ): boolean {
   if (tfCooldownUntilRef && Date.now() < tfCooldownUntilRef.current) return false;
   if (hasUserPannedOrZoomedRef && !hasUserPannedOrZoomedRef.current) return false;
-  if (state.loadingForward) return false;
-  const barsInfo = series.barsInLogicalRange(range);
-  if ((barsInfo?.barsAfter ?? Number.POSITIVE_INFINITY) > LOAD_MORE_THRESHOLD) {
-    return false;
+  if (state.loadingForward || deferredDataSyncRef?.current) return false;
+  const cLen = getCandles ? getCandles().length : 0;
+  if (cLen > 0) {
+    if (cLen - 1 - range.to > LOAD_MORE_THRESHOLD) return false;
+  } else {
+    const barsInfo = series.barsInLogicalRange(range);
+    if ((barsInfo?.barsAfter ?? Number.POSITIVE_INFINITY) > LOAD_MORE_THRESHOLD) {
+      return false;
+    }
   }
   const newestMs = getSeriesNewestMs(series, getCandles);
   if (newestMs === 0) return false;
+  if (
+    newestMs <= (state.lastFetchedAfterMs ?? 0) &&
+    Date.now() - (state.lastForwardAttemptAt ?? 0) < FORWARD_COOLDOWN_MS
+  ) {
+    return false;
+  }
   const nowMs = Date.now();
   const intervalMs = TF_INTERVAL_MS[timeframe as Timeframe] ?? 60_000;
   return (nowMs - newestMs) > intervalMs * 3;
 }
 
+function candleBarMs(bar: { time?: unknown; timestamp?: unknown }): number {
+  const t = Number(bar.time ?? bar.timestamp ?? 0);
+  return t > 0 ? (t < 1_000_000_000_000 ? t * 1000 : t) : 0;
+}
+
 export function fetchNewerRange(
   symbol: string,
   timeframe: string,
-  fromMs: number,
+  newestMs: number,
   state: LoadMoreState,
   onLoaded: (bars: Candle[], isForward?: boolean) => void,
 ): void {
-  const windowMs =
-    FORWARD_LOAD_WINDOW * (TF_INTERVAL_MS[timeframe as Timeframe] ?? 60_000);
-  const toMs = Math.min(Date.now(), fromMs + windowMs);
+  const intervalMs = TF_INTERVAL_MS[timeframe as Timeframe] ?? 60_000;
+  const windowMs = (FORWARD_LOAD_WINDOW - 1) * intervalMs;
+  const fromMs = newestMs + 1;
+  const bucketedNowMs = Math.ceil(Date.now() / 5_000) * 5_000;
+  const toMs = Math.min(bucketedNowMs, fromMs + windowMs);
   state.loadingForward = true;
+  state.lastFetchedAfterMs = newestMs;
+  state.lastForwardAttemptAt = Date.now();
   api
-    .getCandles(symbol, timeframe, undefined, { fromMs, toMs })
+    .getCandles(symbol, timeframe, FORWARD_LOAD_WINDOW, { fromMs, toMs })
     .then((bars) => {
-      if (bars.length > 0) {
-        onLoaded(bars as Candle[], true);
+      const newerBars = bars.filter((b) => candleBarMs(b) > newestMs);
+      if (newerBars.length > 0) {
+        onLoaded(newerBars as Candle[], true);
       }
     })
-    .catch(() => {})
+    .catch(() => {
+      state.lastFetchedAfterMs = 0;
+      state.lastForwardAttemptAt = 0;
+    })
     .finally(() => {
       state.loadingForward = false;
     });
@@ -169,6 +195,7 @@ export function makeHistoryLoader(
   isUserInteractingRef?: { current: boolean },
   isApplyingHistoryRef?: { current: boolean },
   tfCooldownUntilRef?: { current: number },
+  deferredDataSyncRef?: { current: boolean },
 ): (range: LogicalRange | null) => void {
   let lastFetchTs = 0;
   return (range) => {
@@ -197,7 +224,7 @@ export function makeHistoryLoader(
       return;
     }
 
-    if (isLoadForwardEligible(state, series, range, reqTf, getCandles, hasUserPannedOrZoomedRef, isUserInteractingRef, tfCooldownUntilRef)) {
+    if (isLoadForwardEligible(state, series, range, reqTf, getCandles, hasUserPannedOrZoomedRef, isUserInteractingRef, tfCooldownUntilRef, deferredDataSyncRef)) {
       const fromMs = getSeriesNewestMs(series, getCandles);
       if (fromMs === 0) return;
       lastFetchTs = now;

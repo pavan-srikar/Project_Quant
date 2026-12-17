@@ -77,6 +77,8 @@ export interface LoadMoreState {
   fetchFromMs: number;
   emptyFetchCount?: number;
   loadingForward?: boolean;
+  lastFetchedAfterMs?: number;
+  lastForwardAttemptAt?: number;
 }
 
 export interface PluginBuildCtx {
@@ -192,6 +194,10 @@ export interface ChartLifecycleParams {
   drawingManagerRef: RefObject<DrawingToolsManager | null>;
   loadMoreRef: RefObject<LoadMoreState>;
   hasUserPannedOrZoomedRef: RefObject<boolean>;
+  isApplyingHistoryRef: RefObject<boolean>;
+  isPointerDownRef?: RefObject<boolean>;
+  deferredDataSyncRef?: RefObject<boolean>;
+  setDeferredSyncSeq?: Dispatch<SetStateAction<number>>;
   isScrolledBackRef?: RefObject<boolean>;
   isChangingTfRef?: RefObject<boolean>;
   pendingHistoricalTargetRef?: RefObject<{ centerTime: number; barCount: number; targetSymbol: string } | null>;

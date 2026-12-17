@@ -79,6 +79,7 @@ def load_multi_asset_candles(
                 "provider": VENUE_MT5,
                 "feedLabel": "MT5 Native",
                 "delayedMinutes": 0,
+                "hasLiveStream": True,
                 "depthNote": None,
             }
 
@@ -88,6 +89,7 @@ def load_multi_asset_candles(
             "provider": VENUE_YAHOO,
             "feedLabel": "Yahoo FX (MT5 fallback)",
             "delayedMinutes": y_res.delayed_minutes,
+            "hasLiveStream": False,
             "depthNote": y_res.depth_note,
         }
 
@@ -112,6 +114,7 @@ def load_multi_asset_candles(
             "provider": VENUE_ALPACA_STOCKS,
             "feedLabel": "Delayed · 15m (Full SIP)" if feed == "sip" else "Live · IEX",
             "delayedMinutes": 15 if feed == "sip" else 0,
+            "hasLiveStream": feed == "iex" and use_live_alpaca,
             "depthNote": None,
         }
         if use_live_alpaca and (df.is_empty() or end_ms is None):
@@ -163,6 +166,7 @@ def load_multi_asset_candles(
                 "provider": VENUE_YAHOO,
                 "feedLabel": "Yahoo Equities",
                 "delayedMinutes": y_res.delayed_minutes,
+                "hasLiveStream": False,
                 "depthNote": y_res.depth_note,
             }
 
@@ -183,6 +187,7 @@ def load_multi_asset_candles(
         "provider": VENUE_YAHOO,
         "feedLabel": "Yahoo Finance",
         "delayedMinutes": 0,
+        "hasLiveStream": False,
         "depthNote": None,
     }
     if df.is_empty() or end_ms is None:

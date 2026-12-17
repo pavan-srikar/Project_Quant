@@ -7,6 +7,7 @@ from pathlib import Path
 
 import polars as pl
 
+from quant_engine.data.calendars import resolve_exchange_profile
 from quant_engine.data.cleaner import ensure_cleaned_month
 from quant_engine.data.contracts import (
     CANDLE_COLUMNS,
@@ -156,4 +157,6 @@ def load_candles(
         )
     if direct_hit:
         return merged_lf.sort("ts").collect()
-    return resample_candles(merged_lf, tf)
+    return resample_candles(
+        merged_lf, tf, exchange_profile=resolve_exchange_profile(venue_symbol, venue=venue)
+    )

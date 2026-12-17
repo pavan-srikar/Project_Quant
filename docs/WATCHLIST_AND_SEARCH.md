@@ -35,7 +35,7 @@ src/
 
 `useTickerChanges.ts` keeps 24h percentage changes (`change24h`) and Bid/Ask prices synchronized across watchlist rows:
 - Initializes immediately from `getCachedTickers()` (`pq_binance_tickers_v2`, up to `1500` ranked Spot + Futures rows), subscribes to `onTickersUpdated`, and polls `getBinanceTickers()` every 15s (with `.catch()` and unmount cleanup).
-- Seeds missing or stale (`> 15s`) ticks (`seedMissingTicks`) across both `row.symbol` and `row.binancePair` fallbacks, and resolves any still-missing watchlist symbols via `getKnownPrice()` / single-symbol `fetchSinglePrice()` lookups so smaller Spot/Futures coins never remain stuck on `--`.
+- Seeds missing or stale (`> 15s`) ticks (`seedMissingTicks`) across both `row.symbol` and `row.binancePair` fallbacks, resolves smaller Spot/Futures coins via `getKnownPrice()` / `fetchSinglePrice()`, and fetches non-crypto watchlist quotes (Equities `.NS`/US, Indices, Forex) via `GET /api/multi-asset/quotes` (`60s` backend cache + `ws_hub` tick seeding).
 - Indexes changes by `symbol`, `binancePair`, and `baseAsset` via a shared `buildChangeIndex()` helper.
 
 ---
@@ -68,3 +68,4 @@ Users can create multiple named watchlists (e.g., "Main", "Favorites", "DeFi"):
 - **Filter (`filterSearchResults`)**: the `watchlist` category restricts results to the active list's symbols; `crypto` keeps rows whose `category` is `CRYPTO` (Binance rows default to it); `equities` keeps `EQUITIES` plus `^`-prefixed indices; `forex` keeps `FOREX`. Query matching normalizes spaces/slashes/hyphens/equals (so `usdinr` matches `USD/INR`, `hdfcbank` matches `HDFC BANK`) and supports multi-word tokens while preserving active-query remote Yahoo matches (`isRemote`). Under `all`, remote multi-asset matches reserve up to 30 slots so >80 crypto matches never crowd out stocks or forex; total output is capped at 80 rows.
 - Selecting a futures row registers a `Symbol` with `market: "futures"`; the chart/repository then routes its candles and prices to `fapi.binance.com`.
 - Adding an already-present symbol is a no-op in the store and no longer shows a misleading "Added" toast.
+- Watchlist rows keep the last closing price & daily % change visible when an asset's market is closed, styled in muted Nord colors (`#8fbcbb` / `#a3be8c` green, `#bf616a` red) via `isMarketClosed` (`marketSession.ts`).

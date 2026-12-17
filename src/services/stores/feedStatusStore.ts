@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { MarketSessionMetadata } from "../api/market-data.ts";
 
 export type AlpacaFeedMode = "iex" | "sip";
 
@@ -6,7 +7,9 @@ export interface SymbolFeedInfo {
   provider: string;
   feedLabel: string;
   delayedMinutes: number;
+  hasLiveStream?: boolean;
   depthNote?: string | null;
+  session?: MarketSessionMetadata | null;
 }
 
 export interface RateLimitBannerState {

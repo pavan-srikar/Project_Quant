@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from api.multi_asset_helpers import fetch_multi_asset_quotes
 from api.multi_asset_market import raise_rate_limit_http, resolve_alpaca_credentials
 from api.routes_multi_asset_schemas import AlpacaIngestRequest, CorporateActionsRequest
 from quant_engine.data.alpaca_data import (
@@ -268,3 +269,11 @@ def put_corporate_actions(
     divs = [DividendAction(ex_date=d.ex_date, amount=d.amount) for d in body.dividends]
     path = save_corporate_actions(_data_dir(request), sym, splits, divs)
     return {"symbol": sym, "splits": len(splits), "dividends": len(divs), "path": str(path)}
+
+
+@router.get("/quotes")
+def get_multi_asset_quotes(
+    request: Request, symbols: str = Query(..., min_length=1, max_length=512)
+) -> dict[str, Any]:
+    sym_list = [s.strip() for s in symbols.split(",") if s.strip()]
+    return {"quotes": fetch_multi_asset_quotes(request, sym_list)}

@@ -27,6 +27,7 @@ from api.routes_multi_asset_schemas import (
     resolve_registration_spec,
 )
 from quant_engine.data import fetch_rest_candles, validate_timeframe
+from quant_engine.data.calendars import get_symbol_session_metadata
 from quant_engine.db.models import Instrument
 
 router = APIRouter(prefix="/api", tags=["market"])
@@ -123,12 +124,26 @@ def _query_candles_payload(
             if limit is not None and limit > 0 and df.height > limit:
                 df = df.tail(limit)
             candles = serialize_candle_rows(df)
+            if candles and (end_ms is None or request.app.state.ws_hub.latest_tick(symbol) is None):
+                last_px = float(candles[-1]["close"])
+                if last_px > 0:
+                    request.app.state.ws_hub.publish_tick(
+                        symbol, last_px, last_px, int(datetime.now(tz=UTC).timestamp() * 1000)
+                    )
+            session_meta = get_symbol_session_metadata(
+                symbol,
+                asset_class=m_ac,
+                venue=m_venue,
+                delayed_minutes=int(feed_meta.get("delayedMinutes") or 0),
+                has_live_stream=bool(feed_meta.get("hasLiveStream", False)),
+            )
             return {
                 "candles": candles,
                 "metadata": {
                     "isPartial": False,
                     "backfillQueued": False,
                     "historicalCoverageStart": candles[0]["time"] if candles else None,
+                    "session": session_meta,
                     **feed_meta,
                 },
             }
@@ -190,12 +205,20 @@ def _query_candles_payload(
 
     candles = serialize_candle_rows(df)
     coverage_start = candles[0]["time"] if candles else None
+    session_meta = get_symbol_session_metadata(
+        symbol, asset_class="crypto", venue=venue, delayed_minutes=0, has_live_stream=True
+    )
     return {
         "candles": candles,
         "metadata": {
             "isPartial": False,
             "backfillQueued": False,
             "historicalCoverageStart": coverage_start,
+            "provider": venue,
+            "feedLabel": "Binance Live",
+            "delayedMinutes": 0,
+            "hasLiveStream": True,
+            "session": session_meta,
         },
     }
 

@@ -12,9 +12,12 @@ from fastapi.testclient import TestClient
 
 from api.app import create_app
 from api.config import AppConfig
+from api.multi_asset_helpers import infer_non_binance_route
 from brokers.credentials import store_broker_credential
 from quant_engine.data.alpaca_data import fetch_alpaca_bars
+from quant_engine.data.calendars import get_symbol_session_metadata
 from quant_engine.data.contracts import VENUE_ALPACA_STOCKS, RateLimitExceededError
+from quant_engine.data.resampler import resample_candles
 from quant_engine.data.yahoo_auth import append_crumb
 from quant_engine.data.yahoo_data import fetch_yahoo_bars, yahoo_search
 
@@ -351,3 +354,157 @@ def test_yahoo_crumb_helper_and_crypto_exclusion() -> None:
 
     items = yahoo_search("tata", transport=httpx.MockTransport(_tr))
     assert [i["symbol"] for i in items] == ["TATAMOTORS.NS"]
+
+
+def test_yahoo_old_intraday_cutoff_and_multi_asset_quotes(tmp_path: Any) -> None:
+    """Windows older than Yahoo intraday retention return empty cleanly; /quotes seeds ticks."""
+    called = 0
+
+    def _tr_should_not_run(req: httpx.Request) -> httpx.Response:
+        nonlocal called
+        called += 1
+        return httpx.Response(422)
+
+    old_end_ms = int((datetime.now(tz=UTC) - timedelta(days=740)).timestamp() * 1000)
+    res_old = fetch_yahoo_bars(
+        "TATACOMM.NS",
+        interval="4h",
+        start_ms=old_end_ms - 86400_000 * 30,
+        end_ms=old_end_ms,
+        transport=httpx.MockTransport(_tr_should_not_run),
+    )
+    assert res_old.df.is_empty()
+    assert res_old.depth_note is not None
+    assert called == 0
+
+    # Yahoo 422 on boundary range degrades cleanly to empty instead of HTTP 500
+    recent_end_ms = int((datetime.now(tz=UTC) - timedelta(days=1)).timestamp() * 1000)
+    res_422 = fetch_yahoo_bars(
+        "TATACOMM.NS",
+        interval="4h",
+        start_ms=recent_end_ms - 86400_000 * 30,
+        end_ms=recent_end_ms,
+        transport=httpx.MockTransport(_tr_should_not_run),
+    )
+    assert res_422.df.is_empty()
+
+    # /api/multi-asset/quotes returns price + change24h and seeds ws_hub tick
+    now_sec = int(datetime.now(tz=UTC).timestamp())
+
+    def _tr_quote(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "chart": {
+                    "result": [
+                        {
+                            "meta": {
+                                "symbol": "TATACOMM.NS",
+                                "instrumentType": "EQUITY",
+                                "exchangeName": "NSI",
+                                "exchangeTimezoneName": "Asia/Kolkata",
+                                "regularMarketPrice": 1810.0,
+                            },
+                            "timestamp": [now_sec - 86400 * 2, now_sec - 3600],
+                            "indicators": {
+                                "quote": [
+                                    {
+                                        "open": [1800.0, 1805.0],
+                                        "high": [1805.0, 1815.0],
+                                        "low": [1795.0, 1800.0],
+                                        "close": [1800.0, 1810.0],
+                                        "volume": [1000, 1200],
+                                    }
+                                ]
+                            },
+                        }
+                    ]
+                }
+            },
+        )
+
+    db_url = "postgresql+psycopg://quant:quant_local_dev@127.0.0.1:5433/project_quant_test"
+    app = create_app(
+        AppConfig(
+            database_url=db_url,
+            data_dir=tmp_path,
+            enable_upstream_rest=True,
+        )
+    )
+    app.state.yahoo_transport = httpx.MockTransport(_tr_quote)
+    with TestClient(app) as client:
+        qr = client.get("/api/multi-asset/quotes?symbols=TATACOMM.NS")
+        assert qr.status_code == 200
+        q = qr.json()["quotes"]["TATACOMM.NS"]
+        assert q["price"] == 1810.0
+        assert q["change24h"] > 0
+        tk = client.get("/api/market-data/ticks/TATACOMM.NS")
+        assert tk.status_code == 200
+        assert tk.json()["bid"] == 1810.0
+
+
+def test_session_aligned_resampling_and_unregistered_us_stock_routing() -> None:
+    """Verify NSE/NYSE/Forex 4h session alignment, delayed NSE metadata, and AAPL routing."""
+    import polars as pl
+
+    # NSE 09:15 IST (03:45 UTC) & 13:15 IST (07:45 UTC)
+    df_nse = pl.DataFrame(
+        {
+            "ts": [
+                datetime(2026, 12, 17, 3, 45, tzinfo=UTC),
+                datetime(2026, 12, 17, 4, 45, tzinfo=UTC),
+                datetime(2026, 12, 17, 7, 45, tzinfo=UTC),
+            ],
+            "open": [100.0, 102.0, 105.0],
+            "high": [103.0, 104.0, 108.0],
+            "low": [99.0, 101.0, 104.0],
+            "close": [102.0, 103.0, 107.0],
+            "volume": [10.0, 10.0, 10.0],
+            "quote_volume": [1000.0, 1000.0, 1000.0],
+            "trade_count": [1, 1, 1],
+        }
+    ).with_columns(pl.col("ts").cast(pl.Datetime("ms", "UTC")))
+    out_nse = resample_candles(df_nse, "4h", exchange_profile="nse")
+    assert out_nse["ts"].to_list() == [
+        datetime(2026, 12, 17, 3, 45, tzinfo=UTC),
+        datetime(2026, 12, 17, 7, 45, tzinfo=UTC),
+    ]
+
+    # FX 17:00 ET rollover across EST and EDT
+    df_fx = pl.DataFrame(
+        {
+            "ts": [
+                datetime(2026, 1, 15, 22, 0, tzinfo=UTC),
+                datetime(2026, 7, 15, 21, 0, tzinfo=UTC),
+            ],
+            "open": [1.08, 1.09],
+            "high": [1.085, 1.095],
+            "low": [1.075, 1.085],
+            "close": [1.082, 1.092],
+            "volume": [0.0, 0.0],
+            "quote_volume": [0.0, 0.0],
+            "trade_count": [0, 0],
+        }
+    ).with_columns(pl.col("ts").cast(pl.Datetime("ms", "UTC")))
+    out_fx = resample_candles(df_fx, "4h", exchange_profile="forex")
+    assert out_fx["ts"].to_list() == [
+        datetime(2026, 1, 15, 22, 0, tzinfo=UTC),
+        datetime(2026, 7, 15, 21, 0, tzinfo=UTC),
+    ]
+
+    # Delayed NSE session metadata at 15:38 IST (delayed 15m = 15:23 IST -> open!)
+    meta = get_symbol_session_metadata(
+        "TATACOMM.NS",
+        asset_class="equities",
+        venue="yahoo",
+        delayed_minutes=15,
+        has_live_stream=False,
+        now=datetime(2026, 12, 17, 10, 8, 43, tzinfo=UTC),
+    )
+    assert meta["exchange"] == "nse"
+    assert meta["marketOpen"] is True
+    assert meta["realMarketOpen"] is False
+
+    # Unregistered US equity routes to alpaca_stocks/yahoo fallback instead of binance_spot
+    route = infer_non_binance_route("AAPL", None)
+    assert route == (VENUE_ALPACA_STOCKS, "AAPL", "equities")

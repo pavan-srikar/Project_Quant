@@ -1,5 +1,5 @@
 import type { IChartApi } from "lightweight-charts";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCandles } from "../../services/queries.ts";
 import { useTradingStore } from "../../services/store.tsx";
 import { setRepositoryAnchor } from "../../services/market-data/index.ts";
@@ -7,6 +7,47 @@ import type { Candle } from "../../services/schemas.ts";
 import { TF_INTERVAL_MS, TIMEFRAMES, type Timeframe } from "../trading/constants.ts";
 import { getChartPriceRange, getChartTimeScaleState } from "../trading/chart/chartFraming.ts";
 import type { ChartTimeScaleState } from "../../services/stores/useTradingStore.ts";
+
+/**
+ * Returns true ONLY when `allCandles` genuinely extends `candles` on the SAME `timeframe`
+ * all the way to the live edge via forward pagination. Never returns true on stale
+ * previous-timeframe `allCandles` (e.g. 4h data left over right after switching to 30m).
+ */
+export function hasForwardExtendedToLive(
+  allCandles: readonly Candle[],
+  candles: readonly Candle[],
+  timeframe: Timeframe,
+  nowSec = Math.floor(Date.now() / 1000),
+): boolean {
+  if (candles.length === 0 || allCandles.length <= candles.length) return false;
+  const tfSec = (TF_INTERVAL_MS[timeframe] ?? 3600_000) / 1000;
+  const liveThresholdSec = Math.max(86400 * 3, tfSec * 6);
+  const candlesLastTime = Number(candles[candles.length - 1]?.time ?? 0);
+  const newestTime = Number(allCandles[allCandles.length - 1]?.time ?? 0);
+  if (!(newestTime > candlesLastTime) || nowSec - newestTime > liveThresholdSec) {
+    return false;
+  }
+  // Verify the tail of allCandles actually uses this timeframe's cadence (rejects stale 4h bars on 30m)
+  let minTailDelta = Number.POSITIVE_INFINITY;
+  const startIdx = Math.max(1, allCandles.length - 5);
+  for (let i = startIdx; i < allCandles.length; i++) {
+    const delta = Number(allCandles[i]!.time) - Number(allCandles[i - 1]!.time);
+    if (delta > 0 && delta < minTailDelta) minTailDelta = delta;
+  }
+  if (tfSec < 86400 && minTailDelta > tfSec * 1.5) return false;
+  // Verify allCandles actually includes candles' last bar (contiguous forward extension, not an unrelated slice)
+  const target = candlesLastTime;
+  let lo = 0;
+  let hi = allCandles.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const t = Number(allCandles[mid]!.time);
+    if (t === target) return true;
+    if (t < target) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return false;
+}
 
 export interface HistoricalAnchor {
   symbol: string;
@@ -52,28 +93,43 @@ export function useChartViewportController(
     historicalTargetTime,
   );
 
-  // If the user pans forward from historical mode all the way to the live edge,
-  // clear the pinned target timestamp so subsequent refreshes stay live.
+  const prevTfForLiveResetRef = useRef<Timeframe>(timeframe);
+
+  // Only clear historicalTargetTime once forward pagination reaches live AND
+  // the visible viewport itself reaches the live edge (never mid-history).
   useEffect(() => {
-    if (
-      historicalTargetTime === undefined ||
-      candlesLoading ||
-      candles.length === 0 ||
-      allCandles.length <= candles.length
-    ) {
-      return;
-    }
-    const tfSec = (TF_INTERVAL_MS[timeframe] ?? 3600_000) / 1000;
-    const liveThresholdSec = Math.max(86400 * 3, tfSec * 6);
-    const candlesLastTime = Number(candles[candles.length - 1]?.time ?? 0);
-    const newestTime = Number(allCandles[allCandles.length - 1]?.time ?? 0);
-    if (
-      newestTime > candlesLastTime &&
-      Math.floor(Date.now() / 1000) - newestTime <= liveThresholdSec
-    ) {
-      setHistoricalTargetTime(undefined);
-    }
-  }, [allCandles, candles, candlesLoading, historicalTargetTime, timeframe]);
+    const prevTf = prevTfForLiveResetRef.current;
+    prevTfForLiveResetRef.current = timeframe;
+    if (prevTf !== timeframe) return;
+    if (historicalTargetTime === undefined || candlesLoading) return;
+    if (!hasForwardExtendedToLive(allCandles, candles, timeframe)) return;
+
+    const chart = mainChart ?? (window as any).__mainChart;
+    const totalBars = allCandles.length;
+    const isNearLive = (toIdx: number | undefined) =>
+      typeof toIdx === "number" && totalBars > 0 && toIdx >= totalBars - 30;
+
+    try {
+      const lr = chart?.timeScale?.()?.getVisibleLogicalRange?.();
+      if (isNearLive(lr?.to)) {
+        setHistoricalTargetTime(undefined);
+        return;
+      }
+      const ts = chart?.timeScale?.();
+      if (!ts?.subscribeVisibleLogicalRangeChange) return;
+      const onRange = (range: { from: number; to: number } | null) => {
+        if (isNearLive(range?.to)) {
+          setHistoricalTargetTime(undefined);
+        }
+      };
+      ts.subscribeVisibleLogicalRangeChange(onRange);
+      return () => {
+        try {
+          ts.unsubscribeVisibleLogicalRangeChange(onRange);
+        } catch {}
+      };
+    } catch {}
+  }, [allCandles, candles, candlesLoading, historicalTargetTime, timeframe, mainChart]);
 
   const onTimeframeChange = useCallback(
     (tf: Timeframe) => {

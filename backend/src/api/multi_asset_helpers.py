@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import time
+from datetime import UTC, datetime
 
 import httpx
 import polars as pl
@@ -23,6 +25,7 @@ from quant_engine.data.yahoo_data import (
     YahooChartResult,
     fetch_yahoo_bars,
     is_fx_like_symbol,
+    normalize_yahoo_fx_symbol,
 )
 from quant_engine.db.models import BrokerCredentialRow, Instrument
 
@@ -81,6 +84,8 @@ def infer_non_binance_route(symbol: str, inst: Instrument | None) -> tuple[str, 
             return VENUE_YAHOO, upper, ac
         if is_fx_like_symbol(upper):
             return VENUE_MT5, upper, "forex"
+        if upper.isalpha() and 1 <= len(upper) <= 5:
+            return VENUE_ALPACA_STOCKS, upper, "equities"
     return None
 
 
@@ -178,3 +183,59 @@ def yahoo_fetch_cached(
         last_price=last_px,
         depth_note=note,
     )
+
+
+_QUOTE_CACHE: dict[str, tuple[float, dict[str, float]]] = {}
+
+
+def fetch_multi_asset_quotes(request: Request, symbols: list[str]) -> dict[str, dict[str, float]]:
+    """Fetch 60s-cached price + daily % change for non-crypto watchlist symbols."""
+    transport = getattr(request.app.state, "yahoo_transport", None)
+    if not request.app.state.config.enable_upstream_rest and transport is None:
+        return {}
+    now_mono = time.monotonic()
+    now_ms = int(datetime.now(tz=UTC).timestamp() * 1000)
+    out: dict[str, dict[str, float]] = {}
+    for raw in symbols[:20]:
+        sym = raw.strip().upper()
+        if not sym:
+            continue
+        cached = _QUOTE_CACHE.get(sym)
+        if cached and (now_mono - cached[0]) < 60.0:
+            out[sym] = cached[1]
+            continue
+        y_sym = normalize_yahoo_fx_symbol(sym)
+        try:
+            res = fetch_yahoo_bars(
+                y_sym,
+                interval="1d",
+                start_ms=now_ms - 10 * 86400_000,
+                end_ms=now_ms,
+                transport=transport,
+            )
+            df = res.df
+            px = res.last_price
+            if (px is None or px <= 0) and not df.is_empty():
+                px = float(df.tail(1).item(0, "close"))
+            if px is not None and px > 0:
+                chg = 0.0
+                if df.height >= 2:
+                    prev = float(df.slice(-2, 1).item(0, "close"))
+                    if prev > 0:
+                        chg = ((px - prev) / prev) * 100.0
+                q = {
+                    "bid": float(px),
+                    "ask": float(px),
+                    "price": float(px),
+                    "change24h": round(chg, 4),
+                }
+                if len(_QUOTE_CACHE) > 256:
+                    _QUOTE_CACHE.clear()
+                _QUOTE_CACHE[sym] = (now_mono, q)
+                request.app.state.ws_hub.publish_tick(sym, float(px), float(px), now_ms)
+                out[sym] = q
+        except RateLimitExceededError:
+            break
+        except Exception:
+            continue
+    return out

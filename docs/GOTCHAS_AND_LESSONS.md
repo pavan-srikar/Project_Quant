@@ -100,7 +100,7 @@ This document catalogs non-obvious engineering gotchas, solved bugs, and archite
 ### B. Unidirectional Pagination Causing Forward Voids
 - **Symptom**: Scrolling forward on a historical chart or switching timeframes while viewing past data left an empty black void on the right where forward candles would not load.
 - **Root Cause**: `makeHistoryLoader` only listened for left-edge scroll (`barsBefore <= 20`). When viewing past windows, the right edge was treated as a dead end.
-- **Fix**: Added bidirectional loader with `isLoadForwardEligible(logicalRange, totalBars, newestBarMs)` that detects rightward scrolling (`barsAfter <= 25`) on past data and fetches newer slices via `candleRepository.fetchNewer()`. Bars are smoothly appended to the series without synthetic logical range offsets.
+- **Fix**: Added bidirectional loader with `isLoadForwardEligible(logicalRange, totalBars, newestBarMs)` that fetches 1,000-bar chunks strictly after `newestMs` (`fromMs = newestMs + 1`, deduplicated by `lastFetchedAfterMs` + `5s` cooldown). `useCandlesMerge` retains contiguous loaded bars per `${symbol}:${timeframe}` so clearing `historicalTargetTime` (deferred until `lr.to` actually reaches the live edge) never drops left-side history, and `chartDataSync.ts` locks `{ min, max }` price range + applies backward `+prepended` `logicalRange` shifts synchronously with `series.setData()`.
 
 ### C. Single-Consumption Framing Targets vs. Recursive Scroll Loops
 - **Symptom**: Zooming out on 4h and switching to 30m caused the chart to slowly scroll backwards indefinitely every 500ms.
@@ -154,7 +154,8 @@ This document catalogs non-obvious engineering gotchas, solved bugs, and archite
   2. Always enforce timestamp sanity: `isHistoricalTime = vrToSec > 0 && (nowSec - vrToSec > 86400 * 3)`. If the visible right edge is more than 3 days in the past, `isAtLiveEdge` MUST be `false`.
   3. Track `lastVisibleEndTime = candleAtRight.time + TF_SECONDS[oldTf]` and anchor on the new timeframe with `anchorTime = lastVisibleEndTime - TF_SECONDS[newTf]`.
   4. Guard anchor clearance in `useRealtimeEffects`: verify `Number(chartData[0]!.time) <= anchor.toTime + 86400 * 30`. If incoming data is stale live data while historical fetch is in-flight, retain the anchor and do not reframe until real historical data arrives.
-  5. Apply `ts.applyOptions({ barSpacing, rightOffset })` BEFORE `ts.setVisibleLogicalRange({ from, to })` so options do not overwrite the logical range.
+  5. Apply `ts.applyOptions({ barSpacing, rightOffset })` BEFORE `ts.setVisibleLogicalRange({ from, to })` so options do not overwrite the logical range, and expand leftwards (`from = data.length >= 100 ? to - visibleBars : Math.max(0, to - visibleBars)`).
+  6. Clear `allCandles` synchronously on `handleTimeframeChange` (and emit `[]` from `useCandlesMerge` when empty) and guard `useChartViewportController`'s forward-live-edge reset with `hasForwardExtendedToLive` so stale previous-timeframe `allCandles` (e.g. `4h` ending today) cannot clear `historicalTargetTime` right when `30m` historical bars resolve.
 
 ### H. Preserving User Chart Preferences (`autoScale = false`, Zoom Ratio & Candle Position)
 - **Rules**:

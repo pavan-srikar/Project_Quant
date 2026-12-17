@@ -15,6 +15,8 @@ describe("trading utils", () => {
     expect(getPipDigits({ tickSize: 0.0001 }, "EURUSD")).toBe(5);
     expect(getPipDigits({ tickSize: 0.01 }, "BTCUSD")).toBe(2);
     expect(getPipDigits({ tickSize: 1 }, "US30")).toBe(2);
+    expect(getPipDigits({ tickSize: 0.01, category: "EQUITIES" }, "AAPL")).toBe(2);
+    expect(getPipDigits(undefined, "TATACOMM.NS")).toBe(2);
     expect(getPipDigits(undefined, "USDJPY")).toBe(3);
     // No info at all falls back to the generic 5 decimals.
     expect(getPipDigits()).toBe(5);

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { areCandlesConnecting } from "../../../services/market-data/index.ts";
 import type { Candle } from "../../../services/schemas.ts";
 import { TF_INTERVAL_MS, type Timeframe } from "../constants.ts";
 import type { ChartColors } from "./types.ts";
@@ -11,6 +12,7 @@ export interface UseCandlesMergeParams {
   onAllCandlesChange?: (candles: Candle[]) => void;
   colors: ChartColors;
   timeframe?: Timeframe;
+  selectedSymbol?: string;
 }
 
 export function useCandlesMerge({
@@ -20,19 +22,36 @@ export function useCandlesMerge({
   onAllCandlesChange,
   colors,
   timeframe = "4h",
+  selectedSymbol = "",
 }: UseCandlesMergeParams) {
   const prevTfRef = useRef(timeframe);
+  const mergeKey = `${selectedSymbol}:${timeframe}`;
+  const preservedRef = useRef<{ key: string; candles: Candle[] }>({
+    key: mergeKey,
+    candles: [],
+  });
+  if (preservedRef.current.key !== mergeKey) {
+    preservedRef.current = { key: mergeKey, candles: [] };
+  }
 
   const allCandles = useMemo(() => {
     const isSameTf = prevTfRef.current === timeframe;
     prevTfRef.current = timeframe;
 
-    // Validate that historicalExtra matches the current timeframe interval
+    // Validate that historicalExtra matches the current timeframe cadence (tolerating gaps)
     let validExtra = isSameTf ? historicalExtra : [];
-    if (validExtra.length >= 2 && validExtra[0] && validExtra[1]) {
+    if (validExtra.length >= 2) {
       const expectedSec = (TF_INTERVAL_MS[timeframe] ?? 60_000) / 1000;
-      const actualSec = Math.abs(validExtra[1].time - validExtra[0].time);
-      if (actualSec < expectedSec * 0.9 || actualSec > expectedSec * 1.1) {
+      let minDelta = Number.POSITIVE_INFINITY;
+      const sampleEnd = Math.min(validExtra.length, 12);
+      for (let i = 1; i < sampleEnd; i++) {
+        const d = Math.abs(validExtra[i]!.time - validExtra[i - 1]!.time);
+        if (d > 0 && d < minDelta) minDelta = d;
+      }
+      if (
+        minDelta < expectedSec * 0.9 ||
+        (expectedSec < 86400 && minDelta > expectedSec * 1.5)
+      ) {
         validExtra = [];
       }
     }
@@ -51,15 +70,28 @@ export function useCandlesMerge({
       }
     }
 
-    if (validExtra.length === 0) return candles;
+    const base =
+      preservedRef.current.key === mergeKey &&
+      preservedRef.current.candles.length > 0 &&
+      candles.length > 0 &&
+      areCandlesConnecting(preservedRef.current.candles, candles, timeframe)
+        ? preservedRef.current.candles
+        : [];
+
+    if (base.length === 0 && validExtra.length === 0) return candles;
     if (candles.length === 0) return validExtra;
     const map = new Map<number, Candle>();
-    for (const c of candles) map.set(c.time, c);
+    for (const c of base) map.set(c.time, c);
     for (const c of validExtra) {
       if (!map.has(c.time)) map.set(c.time, c);
     }
+    for (const c of candles) map.set(c.time, c);
     return Array.from(map.values()).sort((a, b) => a.time - b.time);
-  }, [historicalExtra, candles, timeframe]);
+  }, [historicalExtra, candles, timeframe, mergeKey]);
+
+  useEffect(() => {
+    preservedRef.current = { key: mergeKey, candles: allCandles };
+  }, [mergeKey, allCandles]);
   const allCandlesRef = useRef(allCandles);
   allCandlesRef.current = allCandles;
 
@@ -74,7 +106,14 @@ export function useCandlesMerge({
 
   const lastEmittedCandlesRef = useRef<Candle[]>([]);
   useEffect(() => {
-    if (allCandles !== lastEmittedCandlesRef.current && allCandles.length > 0) {
+    if (allCandles.length === 0) {
+      if (lastEmittedCandlesRef.current.length > 0) {
+        lastEmittedCandlesRef.current = [];
+        onAllCandlesChange?.([]);
+      }
+      return;
+    }
+    if (allCandles !== lastEmittedCandlesRef.current) {
       const prev = lastEmittedCandlesRef.current;
       if (
         prev.length !== allCandles.length ||

@@ -5,28 +5,33 @@ import type { Timeframe } from "./constants.ts";
 
 /** Derive pip (decimal) precision from symbolInfo.tickSize or symbol name */
 export function getPipDigits(
-  symbolInfo?: { tickSize?: number | string },
+  symbolInfo?: { tickSize?: number | string; category?: string },
   symbolName?: string,
 ): number {
-  const symbolDecimals = _symbolNameDecimals(symbolName);
+  const symbolDecimals = _symbolNameDecimals(symbolName, symbolInfo?.category);
   if (symbolInfo?.tickSize) {
     const s = String(symbolInfo.tickSize);
     const tickDecimals = s.includes(".")
       ? s.split(".")[1]!.replace(/0+$/, "").length || s.split(".")[1]!.length
       : 0;
-    // Use the higher of tick-derived or symbol-name-derived so forex pairs
-    // (tickSize=0.0001) still show 5 decimal places instead of 4.
+    // Forex pairs (tickSize=0.0001) use 5 decimals; stocks/CFD keep tick precision (min 2).
     return Math.max(tickDecimals, symbolDecimals, 2);
   }
   return symbolDecimals;
 }
 
-function _symbolNameDecimals(symbolName?: string): number {
+function _symbolNameDecimals(symbolName?: string, category?: string): number {
+  if (category && ["EQUITIES", "CFD", "CRYPTO"].includes(category.toUpperCase())) {
+    const n = (symbolName ?? "").toUpperCase();
+    if (n.includes("JPY") || n.includes("XAU") || n.includes("GOLD")) return 3;
+    return 2;
+  }
   if (!symbolName) return 5;
   const n = symbolName.toUpperCase();
   if (n.includes("JPY") || n.includes("XAU") || n.includes("GOLD")) return 3;
   if (n.includes("BTC") || n.includes("ETH")) return 2;
   if (n.includes("US30") || n.includes("SPX") || n.includes("NAS") || n.includes("DAX")) return 2;
+  if (n.endsWith(".NS") || n.endsWith(".BO") || n.endsWith("=F") || n.startsWith("^")) return 2;
   return 5;
 }
 

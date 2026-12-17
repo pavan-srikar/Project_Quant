@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Clock, X } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 import { useFeedStatusStore } from "../../services/stores/feedStatusStore.ts";
 
 function formatCountdown(totalSec: number): string {
@@ -37,8 +37,8 @@ export function FeedStatusBanner({ selectedSymbol }: { selectedSymbol: string })
     return () => clearInterval(id);
   }, [rateLimit, setRateLimit]);
 
-  const showDelay = Boolean(feedInfo && (feedInfo.delayedMinutes > 0 || feedInfo.depthNote));
-  if (!rateLimit && !showDelay) return null;
+  const showDepth = Boolean(feedInfo?.depthNote);
+  if (!rateLimit && !showDepth) return null;
 
   return (
     <div className="flex flex-col shrink-0">
@@ -66,20 +66,12 @@ export function FeedStatusBanner({ selectedSymbol }: { selectedSymbol: string })
         </div>
       )}
 
-      {showDelay && feedInfo && (
+      {showDepth && feedInfo?.depthNote && (
         <div
           data-testid="feed-delay-banner"
           className="flex flex-wrap items-center gap-2 px-3 py-1 bg-warning/10 border-b border-warning/30 text-warning text-[11px]"
         >
-          {feedInfo.delayedMinutes > 0 && (
-            <span className="flex items-center gap-1 font-medium">
-              <Clock className="h-3 w-3" />
-              Data delayed by {feedInfo.delayedMinutes} min ({feedInfo.feedLabel})
-            </span>
-          )}
-          {feedInfo.depthNote && (
-            <span className="text-muted-foreground font-mono">· {feedInfo.depthNote}</span>
-          )}
+          <span className="text-muted-foreground font-mono">{feedInfo.depthNote}</span>
         </div>
       )}
     </div>

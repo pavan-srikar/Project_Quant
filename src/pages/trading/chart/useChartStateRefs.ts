@@ -30,7 +30,14 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
     noMoreData: false,
     lastFetchedBeforeMs: 0,
     fetchFromMs: 0,
+    loadingForward: false,
+    lastFetchedAfterMs: 0,
+    lastForwardAttemptAt: 0,
   });
+  const isApplyingHistoryRef = useRef(false);
+  const isPointerDownRef = useRef(false);
+  const deferredDataSyncRef = useRef(false);
+  const [deferredSyncSeq, setDeferredSyncSeq] = useState(0);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const priceLineRef = useRef<IPriceLine[]>([]);
   const drawingManagerRef = useRef<any>(null);
@@ -111,10 +118,15 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
       lastFetchedBeforeMs: 0,
       fetchFromMs: 0,
       emptyFetchCount: 0,
+      loadingForward: false,
+      lastFetchedAfterMs: 0,
+      lastForwardAttemptAt: 0,
     };
     lastGapRefetchAtRef.current = 0;
     lastCandleRef.current = null;
     liveCandleTsRef.current = 0;
+    isPointerDownRef.current = false;
+    deferredDataSyncRef.current = false;
   }, [selectedSymbol, timeframe]);
 
   return {
@@ -127,6 +139,11 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
     historicalExtra,
     setHistoricalExtra,
     loadMoreRef,
+    isApplyingHistoryRef,
+    isPointerDownRef,
+    deferredDataSyncRef,
+    deferredSyncSeq,
+    setDeferredSyncSeq,
     volumeSeriesRef,
     priceLineRef,
     drawingManagerRef,

@@ -54,6 +54,11 @@ export function TradingPage() {
       replayVersion,
     );
 
+  const handleTimeframeChange = (tf: Parameters<typeof onTimeframeChange>[0]) => {
+    onTimeframeChange(tf);
+    setAllCandles([]);
+  };
+
   useEffect(() => {
     setAllCandles([]);
     resetToLive();
@@ -132,7 +137,7 @@ export function TradingPage() {
         onSymbolChange={setSelectedSymbol}
         onOpenSymbolSearch={() => openSymbolSearch("switch", "")}
         timeframe={timeframe}
-        onTimeframeChange={onTimeframeChange}
+        onTimeframeChange={handleTimeframeChange}
         activeIndicators={chartControls.activeIndicators}
         onToggleIndicator={chartControls.handleToggleIndicator}
         showIndicatorMenu={chartControls.showIndicatorMenu}

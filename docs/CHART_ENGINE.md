@@ -12,6 +12,7 @@ src/pages/trading/chart/
 ├── ChartDialogs.tsx             # Floating drawing & indicator context menus/dialogs
 ├── PineTablesOverlay.tsx        # Renders native Pine Script table HUD overlays
 ├── chartConfig.ts               # Options factory (theme, scales, grid, layout)
+├── chartDataSync.ts             # Synchronous setData + backward logical-range shift & price lock
 ├── chartSeriesInit.ts           # Initializes CandlestickSeries & VolumeHistogram
 ├── chartFraming.ts              # Mathematical framing of latest bars + right margin
 ├── chartPluginManager.ts        # Attaches / detaches custom chart primitives
@@ -19,14 +20,16 @@ src/pages/trading/chart/
 ├── chartWheelHandler.ts         # Wheel zoom handler preventing bar collapse
 ├── chartOverlays.ts             # Manages SMA, EMA, VWAP, Bollinger overlay lines
 ├── ChartOverlaysContainer.tsx   # Floating DOM layer for OHLC legend & countdown
-├── ChartLegendHeader.tsx        # Top-left OHLC legend with indicator eye icons
+├── ChartLegendHeader.tsx        # Top-left OHLC legend with MarketStatusPill & indicator controls
+├── MarketStatusPill.tsx         # Inline chart-header Closed / {N} min delayed / No live stream / Live pills
+├── PriceAxisCountdown.tsx       # Unified right price-axis pill (hidden when market is closed)
 ├── ChartPanelDialogs.tsx        # Mounts settings and context menu modals
 ├── DragPriceTooltip.tsx         # Floating price delta tooltip during TP/SL drag
-├── bidAskLines.ts               # Real-time dashed bid/ask spread lines
+├── bidAskLines.ts               # Real-time dashed bid/ask/mid lines (hidden when market is closed)
 ├── drawingManagerInit.ts        # Instantiates DrawingToolsManager
 ├── realtimeFeed.ts              # Subscribes to tick feed and updates series in real time
 ├── types.ts                     # TypeScript interfaces for chart lifecycle & refs
-├── useCandleCountdown.ts        # Calculates seconds until current bar closes
+├── useCandleCountdown.ts        # Exchange-aware candle close countdown (delayed-clock adjusted)
 ├── useCandlesMerge.ts           # Merges historical candles with in-flight live bar
 ├── useChartContextMenuActions.ts# Context menu actions (reset scale, add alert)
 ├── useChartDataPipeline.ts      # Feeds normalized, deduplicated data to series
@@ -113,9 +116,9 @@ When a user switches timeframes (e.g. from `4h` to `30m`) while viewing historic
 
 #### The 5 Invariants Making Timeframe Switching Work (Do Not Alter)
 
-1. **Array Synchronization (`TradingPage.tsx` $\to$ `useChartViewportController.ts`)**:
-   - `TradingPage` MUST pass the live `allCandles: Candle[]` array to `useChartViewportController`, NOT just `allCandles.length`.
-   - `allCandles` contains both the initial limit and older historical bars prepended by `chartHistoryLoader.ts`.
+1. **Array Synchronization (`TradingPage.tsx` $\to$ `useChartViewportController.ts` $\to$ `useCandlesMerge.ts`)**:
+   - `TradingPage` MUST pass the live `allCandles: Candle[]` array to `useChartViewportController`, NOT just `allCandles.length`, AND clear `setAllCandles([])` synchronously in `handleTimeframeChange` (while `useCandlesMerge` also emits `[]` when `allCandles` becomes empty).
+   - `useChartViewportController`'s forward-live-edge reset (`hasForwardExtendedToLive`) MUST verify that `allCandles` matches the active `timeframe` cadence and contains `candles`'s last bar before clearing `historicalTargetTime`, preventing stale higher-timeframe (`4h`) live-edge `allCandles` from snapping a historical `30m` switch back to today.
    - The controller determines `displayCandles = allCandles.length > 0 ? allCandles : candles`.
    - Indexing `displayCandles[rightBarIdx]` guarantees the exact historical candle is retrieved, rather than clamping to the end of a truncated live array.
 
@@ -136,7 +139,7 @@ When a user switches timeframes (e.g. from `4h` to `30m`) while viewing historic
    - When switching timeframes, TanStack Query fetches the new timeframe's historical window.
    - If an in-flight background query or live tick arrives before this query resolves, `useRealtimeEffects` checks:
      `isHistoricalData = Number(chartData[0]!.time) <= anchor.toTime + 86400 * 30`.
-   - If incoming `chartData` is stale live edge data, `useRealtimeEffects` **retains the anchor in the store** and does NOT frame to live. Only when genuine historical data arrives does it execute `frameHistoricalViewport` and clear the anchor.
+   - If incoming `chartData` is stale live edge data, `useRealtimeEffects` **retains both `anchor` and `needsTfReframeRef.current`** and does NOT frame to live. Only when genuine historical data arrives does it execute `frameHistoricalViewport` and clear the anchor.
 
 5. **Options Ordering in Lightweight Charts**:
    - In `chartFraming.ts` (`frameHistoricalViewport` and `frameLatestCandles`), `timeScale.applyOptions({ barSpacing, rightOffset })` must execute **before** `timeScale.setVisibleLogicalRange({ from, to })`.
@@ -156,9 +159,10 @@ The charting engine implements seamless bidirectional infinite pagination:
 2. **Forward Pagination (Newer Data / Toward Live Edge)**:
    - Evaluated by `isLoadForwardEligible(state, series, range, timeframe, ...)`:
      - Triggers when `barsAfter <= LOAD_MORE_THRESHOLD (20)` (scrolling toward the right edge of loaded history) and `hasUserPannedOrZoomedRef.current === true`.
-     - ONLY triggers if the newest loaded bar is genuinely in the past (`nowMs - newestMs > intervalMs * 3`).
-   - Calls `fetchNewerRange()` with `FORWARD_LOAD_WINDOW (5000)` bars (`toMs = min(now, fromMs + 5000 * tf)`), paired with multi-page backend range pagination in `/market/candles`. `useChartLifecycle.ts` keeps `isUserInteractingRef` intact during forward loads and schedules a cancellable 520ms check so any remaining right-edge void (`barsAfter <= LOAD_MORE_THRESHOLD`) continues filling smoothly toward the live edge without requiring repeated zoom/drag gestures.
-   - Bars are appended to the series via `onLoaded(bars, isForward = true)`. Because forward-loaded bars extend into the right void without shifting existing bar indices, no synthetic offset is applied to `logicalRange`. Once forward pagination extends past `candles` all the way to the live edge, `useChartViewportController` clears `historicalTargetTime` to `undefined` without clearing on stale previous-timeframe arrays.
+     - Deduplicates by `lastFetchedAfterMs` + `5s` cooldown (`FORWARD_COOLDOWN_MS`) and only triggers if the newest loaded bar is genuinely in the past (`nowMs - newestMs > intervalMs * 3`).
+   - Calls `fetchNewerRange()` with `FORWARD_LOAD_WINDOW (1000)` bars (`fromMs = newestMs + 1`, `limit: 1000`, `5s`-bucketed `toMs`), resolving in a single Binance REST request and ignoring responses that echo no bars strictly newer than `newestMs`. `useChartLifecycle.ts` schedules a single gated `200ms` check only when strictly newer bars arrived and `barsAfter <= 20` still holds after React commits.
+   - `useCandlesMerge.ts` keeps a `${selectedSymbol}:${timeframe}`-keyed `preservedRef` of contiguous loaded bars so clearing `historicalTargetTime` never drops older left-side bars. `useChartViewportController` only clears `historicalTargetTime` to `undefined` once `hasForwardExtendedToLive` is true **and** the visible viewport itself reaches the live edge (`lr.to >= allCandles.length - 30`).
+   - `chartDataSync.ts` locks `{ min, max }` price range (when `!chartPrefs.autoScale`), shifts `logicalRange` by `+prepended` on backward prepends, AND locks `{ from: lr.from, to: lr.to }` under `isApplyingHistoryRef` on forward history appends (`prepended === 0`) so Lightweight Charts' right-anchored `scrollPosition` never teleports the viewport across unviewed forward bars or triggers runaway chain fetches. When `isPointerDownRef.current` is true (active mouse drag), `useRealtimeEffects.ts` defers non-reframe `setData()` via `deferredDataSyncRef` until `pointerup` so Lightweight Charts' internal `startScroll` `rightOffset` anchor never overwrites the restored logical range on the next `mousemove`.
 
 ---
 

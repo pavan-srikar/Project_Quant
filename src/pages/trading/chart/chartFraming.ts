@@ -77,13 +77,13 @@ export function getChartPriceRange(
     try {
       const paneHeight = typeof (chart as any).paneSize === "function" ? (chart as any).paneSize().height : 500;
       if (paneHeight > 0) {
-        const pTop = series.coordinateToPrice(0);
-        const pBottom = series.coordinateToPrice(paneHeight);
-        if (typeof pTop === "number" && typeof pBottom === "number" && !isNaN(pTop) && !isNaN(pBottom) && pTop > pBottom) {
-          const visibleSpan = pTop - pBottom;
-          const min = pBottom + visibleSpan * 0.1;
-          const max = pTop - visibleSpan * 0.2;
-          if (max > min) return { min, max };
+        const margins = chart.priceScale("right")?.options?.().scaleMargins;
+        const topM = typeof margins?.top === "number" ? margins.top : 0.06;
+        const botM = typeof margins?.bottom === "number" ? margins.bottom : 0.18;
+        const max = series.coordinateToPrice(paneHeight * topM);
+        const min = series.coordinateToPrice(paneHeight * (1 - botM));
+        if (typeof max === "number" && typeof min === "number" && !isNaN(max) && !isNaN(min) && max > min) {
+          return { min, max };
         }
       }
     } catch {}
@@ -219,7 +219,7 @@ export function frameHistoricalViewport(
       const visibleBars = preservedTimeScale.visibleBars > 0 ? preservedTimeScale.visibleBars : targetBarCount || 80;
       const rightMargin = preservedTimeScale.rightMarginBars ?? (preservedTimeScale.scrollPosition > 0 ? preservedTimeScale.scrollPosition : 0);
       const to = rightIdx + 1 + rightMargin;
-      const from = Math.max(0, to - visibleBars);
+      const from = data.length >= 100 ? to - visibleBars : Math.max(0, to - visibleBars);
       ts.applyOptions({ barSpacing: preservedTimeScale.barSpacing, rightOffset: preservedTimeScale.rightOffset ?? rightMargin });
       ts.setVisibleLogicalRange({ from, to });
       applyPreservedScale(chart, preservedPriceRange, keepAutoScale, series);

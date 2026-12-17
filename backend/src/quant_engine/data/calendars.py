@@ -7,11 +7,16 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 NY_TZ = ZoneInfo("America/New_York")
+IST_TZ = ZoneInfo("Asia/Kolkata")
 
 EQUITY_OPEN_ET = time(9, 30)
 EQUITY_CLOSE_ET = time(16, 0)
 EQUITY_EARLY_CLOSE_ET = time(13, 0)
+NSE_OPEN_IST = time(9, 15)
+NSE_CLOSE_IST = time(15, 30)
 FOREX_ROLLOVER_ET = time(17, 0)
+
+_FX_CODES = ("EUR", "USD", "GBP", "JPY", "CHF", "AUD", "NZD", "CAD", "INR", "SGD", "CNH")
 
 
 def _easter_sunday(year: int) -> date:
@@ -107,21 +112,49 @@ def annualization_days(asset_class: str) -> float:
     return 365.0
 
 
-def is_market_open(ts: datetime, asset_class: str = "crypto") -> bool:
-    """Return True if regular trading session is open at `ts` for the asset class."""
+def resolve_exchange_profile(symbol: str = "", asset_class: str = "crypto", venue: str = "") -> str:
+    """Resolve exchange session profile: nse | nyse | forex | crypto."""
+    sym = symbol.strip().upper()
+    v = venue.strip().lower()
     ac = asset_class.strip().lower()
-    if ac == "crypto":
+    if sym.endswith((".NS", ".BO")):
+        return "nse"
+    base_fx = sym.removesuffix("=X")
+    is_fx_pair = len(base_fx) == 6 and base_fx[:3] in _FX_CODES and base_fx[3:] in _FX_CODES
+    if ac in ("forex", "fx") or v == "mt5" or sym.endswith("=X") or is_fx_pair:
+        return "forex"
+    if (
+        ac in ("equities", "equity", "stock", "stocks", "etf", "cfd")
+        or v in ("alpaca_stocks", "yahoo")
+        or sym.endswith("=F")
+        or sym.startswith("^")
+    ):
+        return "nyse"
+    return "crypto"
+
+
+def is_market_open(
+    ts: datetime, asset_class: str = "crypto", symbol: str = "", venue: str = ""
+) -> bool:
+    """Return True if regular trading session is open at `ts` for the symbol/asset class."""
+    profile = resolve_exchange_profile(symbol, asset_class=asset_class, venue=venue)
+    if profile == "crypto":
         return True
     utc_dt = ts.astimezone(UTC) if ts.tzinfo else ts.replace(tzinfo=UTC)
+    if profile == "nse":
+        ist_dt = utc_dt.astimezone(IST_TZ)
+        if ist_dt.weekday() >= 5:
+            return False
+        return NSE_OPEN_IST <= ist_dt.time() < NSE_CLOSE_IST
     ny_dt = utc_dt.astimezone(NY_TZ)
     d = ny_dt.date()
     t = ny_dt.time()
-    if ac in ("equities", "equity", "stock", "stocks", "etf"):
+    if profile == "nyse":
         if not is_nyse_trading_day(d):
             return False
         close_t = EQUITY_EARLY_CLOSE_ET if d in nyse_early_closes(d.year) else EQUITY_CLOSE_ET
         return EQUITY_OPEN_ET <= t < close_t
-    if ac in ("forex", "fx", "cfd"):
+    if profile == "forex":
         if d in (date(d.year, 12, 25), date(d.year, 1, 1)):
             return False
         wd = ny_dt.weekday()  # Mon=0 .. Sun=6
@@ -133,6 +166,42 @@ def is_market_open(ts: datetime, asset_class: str = "crypto") -> bool:
             return t < FOREX_ROLLOVER_ET
         return True
     return True
+
+
+def get_symbol_session_metadata(
+    symbol: str,
+    asset_class: str = "crypto",
+    venue: str = "",
+    *,
+    delayed_minutes: int = 0,
+    has_live_stream: bool = False,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Return structured session clock metadata for chart header & candle countdown."""
+    cur = now.astimezone(UTC) if now and now.tzinfo else (now or datetime.now(tz=UTC))
+    delay = max(0, int(delayed_minutes))
+    effective_cur = cur - timedelta(minutes=delay)
+    profile = resolve_exchange_profile(symbol, asset_class=asset_class, venue=venue)
+    meta_map = {
+        "nse": ("NSE", "Asia/Kolkata", "09:15", "15:30"),
+        "nyse": ("US Equities", "America/New_York", "09:30", "16:00"),
+        "forex": ("Forex", "America/New_York", "17:00", "17:00"),
+        "crypto": ("Crypto", "UTC", "00:00", "24:00"),
+    }
+    ex_label, tz_name, open_str, close_str = meta_map[profile]
+    return {
+        "exchange": profile,
+        "exchangeLabel": "BSE" if symbol.strip().upper().endswith(".BO") else ex_label,
+        "timezone": tz_name,
+        "openTime": open_str,
+        "closeTime": close_str,
+        "marketOpen": is_market_open(
+            effective_cur, asset_class=asset_class, symbol=symbol, venue=venue
+        ),
+        "realMarketOpen": is_market_open(cur, asset_class=asset_class, symbol=symbol, venue=venue),
+        "delayedMinutes": delay,
+        "hasLiveStream": has_live_stream,
+    }
 
 
 def trading_session_date(ts: datetime, asset_class: str = "crypto") -> str:
@@ -163,6 +232,12 @@ def session_status_summary(now: datetime | None = None) -> dict[str, Any]:
         "utc_now": cur.isoformat(),
         "ny_now": ny_now.isoformat(),
         "markets": {
+            "nse": {
+                "timezone": "Asia/Kolkata",
+                "session": "09:15-15:30 IST (Mon-Fri)",
+                "open": is_market_open(cur, "equities", symbol=".NS"),
+                "annualization_days": annualization_days("equities"),
+            },
             "equities": {
                 "timezone": "America/New_York",
                 "session": "09:30-16:00 ET (Mon-Fri excl. NYSE holidays)",

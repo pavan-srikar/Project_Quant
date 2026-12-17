@@ -41,14 +41,40 @@ export function upsertPriceLine(
 
 export function applyBidAskLines(
   tick: TickData | undefined,
-  prefs: { showBidLine: boolean; showAskLine: boolean },
+  prefs: {
+    showBidLine: boolean;
+    showAskLine: boolean;
+    fallbackPrice?: number;
+    hideMidAxisLabel?: boolean;
+    marketOpen?: boolean;
+  },
   ctx: RtCtx,
 ): void {
   const series = ctx.series;
-  if (!tick) {
+  if (prefs.marketOpen === false) {
     removePriceLineSafe(ctx.bidLine, series);
     removePriceLineSafe(ctx.askLine, series);
     removePriceLineSafe(ctx.midLine, series);
+    return;
+  }
+  const hasFallback = typeof prefs.fallbackPrice === "number" && prefs.fallbackPrice > 0;
+  if (!tick) {
+    removePriceLineSafe(ctx.bidLine, series);
+    removePriceLineSafe(ctx.askLine, series);
+    if (!hasFallback) {
+      removePriceLineSafe(ctx.midLine, series);
+      return;
+    }
+    upsertPriceLine(ctx.midLine, series, true, {
+      price: prefs.fallbackPrice!,
+      color: "#7aa2ff99",
+      lineWidth: 1,
+      lineStyle: LineStyle.Dashed,
+      axisLabelVisible: !prefs.hideMidAxisLabel,
+      title: "",
+      axisLabelColor: "#3b5ab5",
+      axisLabelTextColor: "#ffffff",
+    });
     return;
   }
   upsertPriceLine(ctx.bidLine, series, prefs.showBidLine, {
@@ -81,7 +107,7 @@ export function applyBidAskLines(
       color: "#7aa2ff99",
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
-      axisLabelVisible: true,
+      axisLabelVisible: !prefs.hideMidAxisLabel,
       title: "",
       axisLabelColor: "#3b5ab5",
       axisLabelTextColor: "#ffffff",

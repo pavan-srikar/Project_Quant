@@ -2,7 +2,9 @@ import { useState, useMemo } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "../../../services/toast.ts";
 import { useTradingStore } from "../../../services/store.tsx";
+import { useFeedStatusStore } from "../../../services/stores/feedStatusStore.ts";
 import { getKnownChange24h } from "../../../services/market-data/binance.ts";
+import { getMarketSessionState } from "../marketSession.ts";
 import type { WatchlistPanelProps, ActiveTab } from "./types";
 import { RibbonFlagIcon } from "./RibbonFlagIcon";
 import { useTickerChanges } from "./useTickerChanges";
@@ -33,6 +35,7 @@ export function WatchlistPanel({
 }: WatchlistPanelProps) {
   const watchlists = useTradingStore((s) => s.watchlists);
   const activeWatchlistId = useTradingStore((s) => s.activeWatchlistId);
+  const symbolFeeds = useFeedStatusStore((s) => s.symbolFeeds);
   const flaggedSymbols = useTradingStore((s) => s.flaggedSymbols);
   const toggleFlagSymbol = useTradingStore((s) => s.toggleFlagSymbol);
   const removeFromWatchlist = useTradingStore((s) => s.removeFromWatchlist);
@@ -235,6 +238,11 @@ export function WatchlistPanel({
                 const t = ticks[s.name];
                 const isFlagged = flaggedSymbols.includes(s.name);
                 const isSelected = s.name === selectedSymbol;
+                const isMarketClosed = !getMarketSessionState(
+                  s.name,
+                  symbolFeeds[s.name.toUpperCase()],
+                  s,
+                ).marketOpen;
                 const baseAsset = s.name.replace(/USD[T]?$/, "");
                 const change =
                   tickerChanges[s.name] ??
@@ -251,6 +259,7 @@ export function WatchlistPanel({
                     tick={t}
                     isSelected={isSelected}
                     isFlagged={isFlagged}
+                    isMarketClosed={isMarketClosed}
                     change={change}
                     oneClick={oneClick}
                     accountId={accountId}

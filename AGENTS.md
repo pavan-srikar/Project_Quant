@@ -31,7 +31,7 @@ Never scan the repo: no `find`, no whole-tree `grep`, no listing parent folders.
 
 - **Auto-scale off by default** (`chartPrefs.autoScale = false`). Never leave `priceScale("right").applyOptions({ autoScale: true })` enabled on indicator add/hide/remove/prune, `isNewChart`, or symbol switches. Momentary framing must restore `autoScale: false` when `!chartPrefs.autoScale`.
 - **No candle jump on indicator hide/show**: never change `autoScale`, `timeScale.rightOffset`, `setVisibleLogicalRange`, or recreate `ChartPanel` `colors` for that.
-- **Preserve zoom ratio** across coin and timeframe switches (`barSpacing`, `visibleBars`, `rightOffset`; rightmost-candle anchoring on timeframe change).
+- **Preserve zoom ratio, visible price range & right X-axis edge** across coin and timeframe switches (`barSpacing`, `visibleBars`, `rightOffset`; `{ min, max }` price lock via `setChartPriceRange`; rightmost-candle anchoring `lastVisibleEndTime - newTfSec` expanding leftwards without clamping `from` to `0` on `>=100`-bar datasets, and never clearing `historicalTargetTime` from stale previous-timeframe `allCandles` or dropping left-side bars on forward live-edge transitions).
 - **Cross-coin invalidation**: `SeriesState`, `timePriceMap`, and overlay `setOrAdd` must fingerprint `firstBarTime`, `firstBarClose`, and parameter keys so coin/parameter changes run a full `setData(...)`, not a live-tick `update(...)`.
 
 ## 5. Verification gate

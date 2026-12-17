@@ -76,6 +76,11 @@ export const multiAssetApi = {
       }>;
     }>(`/multi-asset/search?q=${encodeURIComponent(q)}`),
 
+  getQuotes: (symbols: string[]) =>
+    request<{
+      quotes: Record<string, { bid: number; ask: number; price: number; change24h: number }>;
+    }>(`/multi-asset/quotes?symbols=${encodeURIComponent(symbols.join(","))}`),
+
   ingestAlpaca: (body: {
     symbol: string;
     start: string;

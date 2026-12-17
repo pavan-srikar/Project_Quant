@@ -1,7 +1,4 @@
-import {
-  createChart,
-  type LogicalRange,
-} from "lightweight-charts";
+import { createChart, type LogicalRange } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import { buildChartOptions } from "./chartConfig.ts";
 import { TF_INTERVAL_MS } from "../constants.ts";
@@ -18,7 +15,7 @@ export type { ChartLifecycleParams };
 export function useChartLifecycle(params: ChartLifecycleParams) {
   const {
     containerRef, chartRef, candleSeriesRef, volumeSeriesRef, drawingManagerRef,
-    loadMoreRef, hasUserPannedOrZoomedRef, isScrolledBackRef, isChangingTfRef,
+    loadMoreRef, hasUserPannedOrZoomedRef, isApplyingHistoryRef, isPointerDownRef, deferredDataSyncRef, setDeferredSyncSeq, isScrolledBackRef, isChangingTfRef,
     pendingHistoricalTargetRef, lastVisibleTimeRangeRef, preservedTimeScaleRef, initialLoadCompleteRef, timeframeRef, allCandlesRef,
     lastCandleRef, lastLoadKeyRef, lastLoadedSeriesRef, liveCandleTsRef, legendVolRef,
     legendRestoredRef, hoveredTimeRef, lastGapRefetchAtRef, bidLineRef, askLineRef, midLineRef,
@@ -35,7 +32,6 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
   onChartReadyRef.current = onChartReady;
 
   const isUserInteractingRef = useRef(false);
-  const isApplyingHistoryRef = useRef(false);
   const tfCooldownUntilRef = useRef(0);
   const wheelTimerRef = useRef<any>(null);
 
@@ -130,45 +126,27 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
           return Array.from(map.values()).sort((a, b) => a.time - b.time);
         });
         if (isForward) {
-          if (forwardTimer) clearTimeout(forwardTimer);
-          forwardTimer = setTimeout(() => {
-            if (!historyLoadCancelled) {
-              handleRangeChange(chart.timeScale().getVisibleLogicalRange());
-            }
-          }, 520);
+          const maxBarMs = bars.reduce((mx, b) => {
+            const t = Number(b.time ?? 0);
+            const ms = t < 1_000_000_000_000 ? t * 1000 : t;
+            return ms > mx ? ms : mx;
+          }, 0);
+          if (maxBarMs > 0) {
+            if (forwardTimer) clearTimeout(forwardTimer);
+            forwardTimer = setTimeout(() => {
+              if (historyLoadCancelled || isChangingTfRef?.current) return;
+              if (isPointerDownRef?.current || deferredDataSyncRef?.current) return;
+              const lr = chart.timeScale().getVisibleLogicalRange();
+              const series = candleSeriesRef.current;
+              if (!lr || !series) return;
+              const info = series.barsInLogicalRange(lr);
+              if ((info?.barsAfter ?? Number.POSITIVE_INFINITY) <= 20) {
+                handleRangeChange(lr);
+              }
+            }, 200);
+          }
         } else {
           isUserInteractingRef.current = false;
-        }
-        if (!isForward) {
-          const currentRange = chart.timeScale().getVisibleLogicalRange();
-          if (currentRange) {
-            const seriesCandles = allCandlesRef.current;
-            const oldestSec = seriesCandles.length > 0 && seriesCandles[0] ? Number(seriesCandles[0].time) : 0;
-            let prepended = 0;
-            if (oldestSec > 0) {
-              const seen = new Set<number>();
-              for (const b of bars) {
-                const t = Number(b.time);
-                if (t > 0 && t < oldestSec && !seen.has(t)) {
-                  seen.add(t);
-                  prepended++;
-                }
-              }
-            }
-            const shift = prepended > 0 ? prepended : bars.length;
-            isApplyingHistoryRef.current = true;
-            requestAnimationFrame(() => {
-              try {
-                chart.timeScale().setVisibleLogicalRange({
-                  from: currentRange.from + shift,
-                  to: currentRange.to + shift,
-                });
-              } catch {}
-              requestAnimationFrame(() => {
-                isApplyingHistoryRef.current = false;
-              });
-            });
-          }
         }
       },
       () => allCandlesRef.current,
@@ -177,6 +155,7 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
       isUserInteractingRef,
       isApplyingHistoryRef,
       tfCooldownUntilRef,
+      deferredDataSyncRef,
     );
     const onRangeChange = (range: LogicalRange | null) => {
       if (!range || isChangingTfRef?.current || isApplyingHistoryRef.current) return;
@@ -219,8 +198,27 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
       container, chart, candleSeriesRef, pipDigits, loadMoreRef, handleRangeChange,
     );
     container.addEventListener("wheel", onWheel, { capture: true, passive: false });
-    const onPointerDown = () => { isUserInteractingRef.current = true; hasUserPannedOrZoomedRef.current = true; };
-    const onPointerUp = () => { isUserInteractingRef.current = false; };
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    const onPointerDown = () => {
+      if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+      isUserInteractingRef.current = true;
+      hasUserPannedOrZoomedRef.current = true;
+      if (isPointerDownRef) isPointerDownRef.current = true;
+    };
+    const onPointerUp = () => {
+      isUserInteractingRef.current = false;
+      if (isPointerDownRef) isPointerDownRef.current = false;
+      if (deferredDataSyncRef?.current && setDeferredSyncSeq) {
+        if (flushTimer) clearTimeout(flushTimer);
+        flushTimer = setTimeout(() => {
+          flushTimer = null;
+          if (!historyLoadCancelled && !isPointerDownRef?.current && deferredDataSyncRef.current) {
+            deferredDataSyncRef.current = false;
+            setDeferredSyncSeq((s) => s + 1);
+          }
+        }, 0);
+      }
+    };
     const onWheelInteraction = () => {
       isUserInteractingRef.current = true;
       hasUserPannedOrZoomedRef.current = true;
@@ -245,6 +243,9 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
         wheelTimerRef.current = null;
       }
       if (forwardTimer) clearTimeout(forwardTimer);
+      if (flushTimer) clearTimeout(flushTimer);
+      if (isPointerDownRef) isPointerDownRef.current = false;
+      if (deferredDataSyncRef) deferredDataSyncRef.current = false;
       historyLoadCancelled = true;
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);
       ro.disconnect();
@@ -270,7 +271,7 @@ export function useChartLifecycle(params: ChartLifecycleParams) {
       legendVolRef.current = 0;
       if (hoveredTimeRef) hoveredTimeRef.current = null;
       liveCandleTsRef.current = 0;
-      loadMoreRef.current = { loading: false, noMoreData: false, lastFetchedBeforeMs: 0, fetchFromMs: 0 };
+      loadMoreRef.current = { loading: false, noMoreData: false, lastFetchedBeforeMs: 0, fetchFromMs: 0, loadingForward: false, lastFetchedAfterMs: 0, lastForwardAttemptAt: 0 };
       lastGapRefetchAtRef.current = 0;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

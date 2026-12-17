@@ -11,6 +11,7 @@ export interface WatchlistSymbolRowProps {
   tick?: { bid: number; ask: number; timestamp: number };
   isSelected: boolean;
   isFlagged: boolean;
+  isMarketClosed?: boolean;
   change?: number;
   oneClick?: boolean;
   accountId?: string | null;
@@ -33,6 +34,7 @@ export function WatchlistSymbolRow({
   tick: t,
   isSelected,
   isFlagged,
+  isMarketClosed = false,
   change,
   oneClick,
   accountId,
@@ -173,8 +175,12 @@ export function WatchlistSymbolRow({
             return (
               <div className="flex items-center gap-1">
                 <div className="text-right font-mono text-[11px] leading-tight">
-                  <div className="text-[#0ecb81] font-semibold">{formatNumber(t.bid, dec)}</div>
-                  <div className="text-[#f6465d] font-semibold">{formatNumber(t.ask, dec)}</div>
+                  <div className={cn("font-semibold", isMarketClosed ? "text-[#8fbcbb]/75" : "text-[#0ecb81]")}>
+                    {formatNumber(t.bid, dec)}
+                  </div>
+                  <div className={cn("font-semibold", isMarketClosed ? "text-[#bf616a]/75" : "text-[#f6465d]")}>
+                    {formatNumber(t.ask, dec)}
+                  </div>
                 </div>
                 {oneClick && (
                   <div className="hidden group-hover:flex flex-col gap-0.5 ml-0.5">
@@ -213,7 +219,13 @@ export function WatchlistSymbolRow({
             data-testid="symbol-change-tag"
             className={cn(
               "text-[11px] font-bold font-mono tracking-tight text-right min-w-[46px] shrink-0",
-              isPositive ? "text-[#0ecb81]" : "text-[#f6465d]",
+              isMarketClosed
+                ? isPositive
+                  ? "text-[#a3be8c]/70"
+                  : "text-[#bf616a]/70"
+                : isPositive
+                  ? "text-[#0ecb81]"
+                  : "text-[#f6465d]",
             )}
           >
             {isPositive ? "+" : ""}

@@ -33,6 +33,18 @@ export interface MarketDataCandle {
   volume: number;
 }
 
+export interface MarketSessionMetadata {
+  exchange: "nse" | "nyse" | "forex" | "crypto";
+  exchangeLabel: string;
+  timezone: string;
+  openTime: string;
+  closeTime: string;
+  marketOpen: boolean;
+  realMarketOpen: boolean;
+  delayedMinutes: number;
+  hasLiveStream: boolean;
+}
+
 export interface MarketDataCandleMetadata {
   historicalCoverageStart: number | null;
   isPartial: boolean;
@@ -40,7 +52,9 @@ export interface MarketDataCandleMetadata {
   provider?: string;
   feedLabel?: string;
   delayedMinutes?: number;
+  hasLiveStream?: boolean;
   depthNote?: string | null;
+  session?: MarketSessionMetadata | null;
 }
 
 export interface MarketDataCandlesPayload {

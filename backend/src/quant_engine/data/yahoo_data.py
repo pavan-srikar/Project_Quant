@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 import polars as pl
 
+from quant_engine.data.calendars import is_market_open, resolve_exchange_profile
 from quant_engine.data.contracts import (
     CANDLE_COLUMNS,
     RateLimitExceededError,
@@ -117,9 +118,9 @@ def _yahoo_get_json(
                             message=f"Yahoo Finance rate limit hit — retry in {retry}s",
                         )
                     resp.raise_for_status()
-                if resp.status_code == 404:
+                if resp.status_code in (400, 404, 422):
                     raise ValueError(
-                        f"Yahoo Finance symbol or endpoint not found: {path_and_query}"
+                        f"Yahoo Finance unavailable for {path_and_query}: HTTP {resp.status_code}"
                     )
                 resp.raise_for_status()
                 return dict(resp.json())
@@ -181,13 +182,25 @@ def fetch_yahoo_bars(
 
     eff_end = datetime.fromtimestamp(end_ms / 1000.0, tz=UTC) if end_ms else now
     if max_days is not None:
-        floor_dt = now - timedelta(days=max_days)
+        safe_days = max(1, max_days - 1)
+        floor_dt = now - timedelta(days=safe_days)
         if start_ms is not None and datetime.fromtimestamp(start_ms / 1000.0, tz=UTC) < floor_dt:
             depth_note = (
                 f"Yahoo Finance {tf} history caps at ~{max_days} days; "
                 "switch to 1h (2y), 1d (Max), or Alpaca for US stocks since 2016."
             )
-        default_span = min(max_days, 7 if tf == "1m" else 60 if max_days == 60 else 120)
+        if eff_end <= floor_dt:
+            return YahooChartResult(
+                df=empty_candles_df(),
+                symbol=symbol.strip().upper(),
+                exchange="YAHOO",
+                timezone="UTC",
+                asset_class=infer_yahoo_asset_class(symbol),
+                delayed_minutes=0,
+                last_price=None,
+                depth_note=depth_note,
+            )
+        default_span = min(safe_days, 6 if tf == "1m" else 59 if max_days == 60 else 120)
         eff_start = (
             max(floor_dt, datetime.fromtimestamp(start_ms / 1000.0, tz=UTC))
             if start_ms
@@ -210,7 +223,21 @@ def fetch_yahoo_bars(
         f"/v8/finance/chart/{query_sym}"
         f"?interval={y_interval}&period1={p1}&period2={p2}&includePrePost=false"
     )
-    payload = _yahoo_get_json(qs, transport=transport)
+    try:
+        payload = _yahoo_get_json(qs, transport=transport)
+    except ValueError:
+        if max_days is not None and start_ms is not None:
+            return YahooChartResult(
+                df=empty_candles_df(),
+                symbol=query_sym,
+                exchange="YAHOO",
+                timezone="UTC",
+                asset_class=infer_yahoo_asset_class(query_sym),
+                delayed_minutes=0,
+                last_price=None,
+                depth_note=depth_note,
+            )
+        raise
     res_list = payload.get("chart", {}).get("result") or []
     if not res_list:
         err = (payload.get("chart", {}).get("error") or {}).get("description") or "No Yahoo data"
@@ -259,6 +286,8 @@ def fetch_yahoo_bars(
         )
 
     cleaned = cleanup_yahoo_bars(raw_rows, is_daily=is_daily, is_currency=is_currency)
+    asset_class = infer_yahoo_asset_class(query_sym, qt)
+    ex_profile = resolve_exchange_profile(query_sym, asset_class=asset_class)
     if not cleaned:
         df = empty_candles_df()
     else:
@@ -270,15 +299,24 @@ def fetch_yahoo_bars(
             .sort("ts")
         )
         if tf == "4h":
-            df = resample_candles(df.lazy(), "4h")
+            df = resample_candles(df.lazy(), "4h", exchange_profile=ex_profile)
+
+    raw_delay = int(meta.get("exchangeDataDelayedBy") or 0)
+    if raw_delay <= 0 and ex_profile == "nse":
+        raw_delay = 15
+    elif raw_delay <= 0 and meta.get("regularMarketTime") is not None:
+        if is_market_open(now, asset_class=asset_class, symbol=query_sym):
+            lag_min = int((now.timestamp() - int(meta["regularMarketTime"])) // 60)
+            if 3 <= lag_min <= 45:
+                raw_delay = lag_min
 
     return YahooChartResult(
         df=df,
         symbol=str(meta.get("symbol") or query_sym),
         exchange=str(meta.get("fullExchangeName") or meta.get("exchangeName") or "YAHOO"),
         timezone=str(meta.get("exchangeTimezoneName") or "UTC"),
-        asset_class=infer_yahoo_asset_class(query_sym, qt),
-        delayed_minutes=max(0, int(meta.get("exchangeDataDelayedBy") or 0)),
+        asset_class=asset_class,
+        delayed_minutes=max(0, raw_delay),
         last_price=float(meta["regularMarketPrice"])
         if meta.get("regularMarketPrice") is not None
         else None,

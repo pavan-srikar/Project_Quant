@@ -1,4 +1,4 @@
-import { Clock, Eye, EyeOff, Sliders, X } from "lucide-react";
+import { Eye, EyeOff, Sliders, X } from "lucide-react";
 import type { IndicatorSettings } from "../../../hooks/useIndicatorSettings.ts";
 import type { IndicatorType } from "../../../lib/indicators.ts";
 import { formatDelta } from "../../../lib/orderFlowDelta.ts";
@@ -6,6 +6,7 @@ import { getCustomPineIndicators, openPineScriptEditor } from "../../../lib/pine
 import { cn } from "../../../lib/utils.ts";
 import type { Timeframe } from "../constants.ts";
 import type { OhlcvLegend, TickData } from "./types.ts";
+import { MarketStatusPill } from "./MarketStatusPill.tsx";
 
 export function OhlcvCell({
   label,
@@ -130,13 +131,12 @@ function getOverlayLabel(
 
 export interface ChartLegendHeaderProps {
   selectedSymbol: string;
+  symbolInfo?: { category?: string; venue?: string };
   timeframe: Timeframe;
   legend: OhlcvLegend | null;
-  countdown: string;
   tick?: TickData;
   pipDigits: number;
   showOhlcLegend: boolean;
-  showCountdown: boolean;
   overlayIndicators?: IndicatorType[];
   indicatorSettings?: Record<IndicatorType, IndicatorSettings>;
   onOpenIndicatorSettings?: (type: IndicatorType) => void;
@@ -146,13 +146,12 @@ export interface ChartLegendHeaderProps {
 
 export function ChartLegendHeader({
   selectedSymbol,
+  symbolInfo,
   timeframe,
   legend,
-  countdown,
   tick,
   pipDigits,
   showOhlcLegend,
-  showCountdown,
   overlayIndicators = [],
   indicatorSettings,
   onOpenIndicatorSettings,
@@ -166,14 +165,9 @@ export function ChartLegendHeader({
           {selectedSymbol}
         </span>
         <span className="text-muted-foreground font-medium">{timeframe}</span>
+        <MarketStatusPill selectedSymbol={selectedSymbol} symbolInfo={symbolInfo} />
         {legend && showOhlcLegend && (
           <OhlcvLegendRow legend={legend} pipDigits={pipDigits} />
-        )}
-        {countdown && showCountdown && (
-          <span className="text-muted-foreground/60 flex items-center gap-0.5">
-            <Clock className="h-2.5 w-2.5 opacity-50" />
-            {countdown}
-          </span>
         )}
       </div>
       {/* Secondary info row: Bid / Ask / Spread */}

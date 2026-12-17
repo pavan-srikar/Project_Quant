@@ -159,12 +159,14 @@ export const backendApi = {
     }
     if (targetTimeSec != null) params.set("target_time_sec", String(targetTimeSec));
     const res = await request<MarketDataCandlesPayload>(`/market/candles?${params.toString()}`);
-    if (res.metadata?.provider) {
+    if (res.metadata?.provider || res.metadata?.session) {
       useFeedStatusStore.getState().setSymbolFeed(symbol, {
-        provider: res.metadata.provider,
-        feedLabel: res.metadata.feedLabel ?? res.metadata.provider,
-        delayedMinutes: res.metadata.delayedMinutes ?? 0,
+        provider: res.metadata.provider ?? "market",
+        feedLabel: res.metadata.feedLabel ?? res.metadata.provider ?? "Market Data",
+        delayedMinutes: res.metadata.delayedMinutes ?? res.metadata.session?.delayedMinutes ?? 0,
+        hasLiveStream: res.metadata.hasLiveStream ?? res.metadata.session?.hasLiveStream,
         depthNote: res.metadata.depthNote ?? null,
+        session: res.metadata.session ?? null,
       });
     }
     return res;
