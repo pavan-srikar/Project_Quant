@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { makeResolveCtx } from "../lib/chart-plugins/drawing-tools/coords.ts";
 import {
   FORWARD_LOAD_WINDOW,
@@ -11,6 +11,7 @@ import {
 } from "../pages/trading/chart/chartHistoryLoader.ts";
 import { syncSeriesDataWithLocks } from "../pages/trading/chart/chartDataSync.ts";
 import { useCandlesMerge } from "../pages/trading/chart/useCandlesMerge.ts";
+import { useChartStateRefs } from "../pages/trading/chart/useChartStateRefs.ts";
 import { resolveCountdownAnchorPrice } from "../pages/trading/chart/useCandleCountdown.ts";
 import { CHART_COLORS } from "../pages/trading/constants.ts";
 import { api } from "../services/api.ts";
@@ -1220,5 +1221,31 @@ describe("Chart Performance & History Preserving Tests", () => {
     });
 
     expect(applyPriceScaleSpy).not.toHaveBeenCalled();
+  });
+
+  it("useChartStateRefs keeps setHistoricalExtra working across multiple timeframe changes via captured closure", () => {
+    const { result, rerender } = renderHook(
+      (props: { symbol: string; tf: any }) => useChartStateRefs(props.symbol, props.tf),
+      { initialProps: { symbol: "ETHUSD", tf: "4h" as const } },
+    );
+
+    // Simulate useChartLifecycle capturing setHistoricalExtra once at mount on 4h
+    const capturedSetExtra = result.current.setHistoricalExtra;
+
+    // Switch timeframes multiple times (4h -> 1h -> 1d) without remounting lifecycle
+    rerender({ symbol: "ETHUSD", tf: "1h" as any });
+    rerender({ symbol: "ETHUSD", tf: "1d" as any });
+    expect(result.current.historicalExtra).toEqual([]);
+
+    // Captured setter must write into the active "ETHUSD:1d" key, not stale "ETHUSD:4h"
+    const forwardBars = [{ time: 1728345600, open: 2400, high: 2450, low: 2380, close: 2430, volume: 100 }];
+    act(() => {
+      capturedSetExtra(forwardBars);
+    });
+    expect(result.current.historicalExtra).toEqual(forwardBars);
+
+    // Switching symbol to TATACOMM.NS clears historicalExtra synchronously during render #1
+    rerender({ symbol: "TATACOMM.NS", tf: "1d" as any });
+    expect(result.current.historicalExtra).toEqual([]);
   });
 });

@@ -25,6 +25,8 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
   const hasUserPannedOrZoomedRef = useRef(false);
 
   const extraKey = `${selectedSymbol}:${timeframe}`;
+  const extraKeyRef = useRef(extraKey);
+  extraKeyRef.current = extraKey;
   const [historicalExtraState, setHistoricalExtraState] = useState<{ key: string; bars: any[] }>({
     key: extraKey,
     bars: [],
@@ -33,12 +35,13 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
   const setHistoricalExtra = useCallback(
     (updater: any[] | ((prev: any[]) => any[])) => {
       setHistoricalExtraState((prev) => {
-        const base = prev.key === extraKey ? prev.bars : [];
+        const activeKey = extraKeyRef.current;
+        const base = prev.key === activeKey ? prev.bars : [];
         const next = typeof updater === "function" ? updater(base) : updater;
-        return { key: extraKey, bars: next };
+        return { key: activeKey, bars: next };
       });
     },
-    [extraKey],
+    [],
   );
   const loadMoreRef = useRef<LoadMoreState>({
     loading: false,
@@ -57,6 +60,7 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
   const priceLineRef = useRef<IPriceLine[]>([]);
   const drawingManagerRef = useRef<any>(null);
   const timeframeRef = useRef(timeframe);
+  timeframeRef.current = timeframe;
   const chartPluginsRef = useRef<ISeriesPrimitive<Time>[]>([]);
   const bidLineRef = useRef<IPriceLine | null>(null);
   const askLineRef = useRef<IPriceLine | null>(null);
