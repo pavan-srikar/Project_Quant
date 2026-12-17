@@ -25,13 +25,13 @@ export function useIndicatorCalculation(
   selectedType: IndicatorType,
   currentSettings: IndicatorSettings,
 ) {
-  const indCandles = toIndicatorCandles(candles);
+  const indCandles = useMemo(() => toIndicatorCandles(candles), [candles]);
   const firstBarTime = indCandles[0]?.time ?? 0;
   const firstBarClose = indCandles[0]?.close ?? 0;
   const lastBarTime = indCandles[indCandles.length - 1]?.time ?? 0;
   const candleTimes = useMemo(
     () => indCandles.map((c) => c.time),
-    [indCandles.length, firstBarTime, lastBarTime],
+    [indCandles],
   );
   const [asyncPineData, setAsyncPineData] = useState<IndicatorCalculatedData>(null);
   const [pineRevision, setPineRevision] = useState(0);

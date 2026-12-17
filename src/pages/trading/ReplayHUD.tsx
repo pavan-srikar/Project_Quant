@@ -17,14 +17,12 @@ function formatReplayTime(epochMs: number): string {
 }
 
 export function ReplayHUD({ accountId }: { accountId: string }) {
-  const {
-    isReplaying,
-    replayPaused,
-    replaySpeed,
-    replayCursorTimestamp,
-    replaySessionDate,
-    setReplaySessionDate,
-  } = useTradingStore();
+  const isReplaying = useTradingStore((s) => s.isReplaying);
+  const replayPaused = useTradingStore((s) => s.replayPaused);
+  const replaySpeed = useTradingStore((s) => s.replaySpeed);
+  const replayCursorTimestamp = useTradingStore((s) => s.replayCursorTimestamp);
+  const replaySessionDate = useTradingStore((s) => s.replaySessionDate);
+  const setReplaySessionDate = useTradingStore((s) => s.setReplaySessionDate);
 
   const storageKey = `replay_session_date_${accountId}`;
   const [sessionDate, setSessionDate] = useState<string>(

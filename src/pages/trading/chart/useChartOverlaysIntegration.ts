@@ -7,7 +7,7 @@ import type { DrawingTool } from "../constants.ts";
 import { useChallengeLevels } from "../useChallengeLevels.ts";
 import { useIndicators } from "../useIndicators.ts";
 import { useSlTpDrag } from "../useSlTpDrag.ts";
-import type { SlTpMap, TickData } from "./types.ts";
+import type { SlTpMap } from "./types.ts";
 
 export interface ChartOverlaysIntegrationParams {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -26,7 +26,6 @@ export interface ChartOverlaysIntegrationParams {
   accountId?: string | null;
   selectedSymbol: string;
   positions: Position[];
-  tick?: TickData;
   accountEquity: number;
   chartData: CandlestickData<Time>[];
   activeIndicators: IndicatorType[];
@@ -48,7 +47,6 @@ export function useChartOverlaysIntegration(params: ChartOverlaysIntegrationPara
     accountId,
     selectedSymbol,
     positions,
-    tick,
     accountEquity,
     chartData,
     activeIndicators,
@@ -87,7 +85,6 @@ export function useChartOverlaysIntegration(params: ChartOverlaysIntegrationPara
     accountId,
     selectedSymbol,
     positions,
-    tick,
     contractSize: symbolInfo?.contractSize || 100000,
     accountEquity,
     candleSeriesRef,

@@ -20,6 +20,8 @@ import { getErrorMessage } from "./types";
 import { TradeHistoryTable } from "./TradeHistoryTable";
 import { BottomPanelTabBar, type TabItem } from "./BottomPanelTabBar";
 
+const EMPTY_TICKS: Record<string, { bid: number; ask: number; timestamp: number }> = {};
+
 export function BottomPanel({
   tab,
   onTabChange,
@@ -129,7 +131,8 @@ export function BottomPanel({
     });
   };
 
-  const ticks = useTradingStore((s) => s.ticks);
+  const hasOpenPositions = positions.some((position) => position.quantity > 0);
+  const ticks = useTradingStore((s) => (hasOpenPositions ? s.ticks : EMPTY_TICKS));
   const openPositions = positions
     .filter((position) => position.quantity > 0)
     .map((p) => {

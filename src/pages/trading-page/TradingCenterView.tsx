@@ -35,7 +35,6 @@ export interface TradingCenterViewProps {
   isReplaying: boolean;
   rightPanel: "watchlist" | "order" | "dom" | "ai-trader";
   showRightPanel: boolean;
-  ticks: Record<string, { bid: number; ask: number; timestamp: number }>;
   magnetMode: MagnetMode;
   stayInDrawingMode: boolean;
   backtestOverlay?: ChartBacktestOverlay | null;
@@ -66,7 +65,6 @@ export function TradingCenterView({
   isReplaying,
   rightPanel,
   showRightPanel,
-  ticks,
   magnetMode,
   stayInDrawingMode,
   backtestOverlay,
@@ -96,8 +94,6 @@ export function TradingCenterView({
         stayInDrawingMode={stayInDrawingMode}
         chartPositions={pageData.chartPositions}
         chartOrders={pageData.chartOrders}
-        tick={pageData.tick}
-        liveCandle={pageData.liveCandle}
         pipDigits={pageData.pipDigits}
         symbolInfo={pageData.symbolInfo}
         onModifyPosition={tradingActions.handleChartModifyPosition}
@@ -168,7 +164,6 @@ export function TradingCenterView({
         rightPanel={rightPanel}
         rightPanelWidth={layout.rightPanelWidth}
         symbols={symbols}
-        ticks={ticks}
         selectedSymbol={selectedSymbol}
         onSelectSymbol={setSelectedSymbol}
         onOpenSymbolSearch={() => openSymbolSearch("add_to_watchlist", "")}
@@ -176,7 +171,6 @@ export function TradingCenterView({
         activeAccountId={activeAccountId}
         isFeedConnected={isFeedConnected}
         symbolInfo={pageData.symbolInfo}
-        tick={pageData.tick}
         onToggleOneClick={tradingActions.toggleOneClick}
         setConfirmOrder={tradingActions.setConfirmOrder}
         accountBalance={pageData.account?.balance}

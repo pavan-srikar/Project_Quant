@@ -24,8 +24,11 @@ export function useCandlesMerge({
   timeframe = "4h",
   selectedSymbol = "",
 }: UseCandlesMergeParams) {
-  const prevTfRef = useRef(timeframe);
   const mergeKey = `${selectedSymbol}:${timeframe}`;
+  const prevMergeKeyRef = useRef(mergeKey);
+  useEffect(() => {
+    prevMergeKeyRef.current = mergeKey;
+  }, [mergeKey]);
   const preservedRef = useRef<{ key: string; candles: Candle[] }>({
     key: mergeKey,
     candles: [],
@@ -35,11 +38,10 @@ export function useCandlesMerge({
   }
 
   const allCandles = useMemo(() => {
-    const isSameTf = prevTfRef.current === timeframe;
-    prevTfRef.current = timeframe;
+    const isSameInstrument = prevMergeKeyRef.current === mergeKey;
 
-    // Validate that historicalExtra matches the current timeframe cadence (tolerating gaps)
-    let validExtra = isSameTf ? historicalExtra : [];
+    // Validate that historicalExtra belongs to this symbol+timeframe and matches cadence
+    let validExtra = isSameInstrument ? historicalExtra : [];
     if (validExtra.length >= 2) {
       const expectedSec = (TF_INTERVAL_MS[timeframe] ?? 60_000) / 1000;
       let minDelta = Number.POSITIVE_INFINITY;

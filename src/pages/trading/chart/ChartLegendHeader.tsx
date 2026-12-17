@@ -4,6 +4,7 @@ import type { IndicatorType } from "../../../lib/indicators.ts";
 import { formatDelta } from "../../../lib/orderFlowDelta.ts";
 import { getCustomPineIndicators, openPineScriptEditor } from "../../../lib/pinescript";
 import { cn } from "../../../lib/utils.ts";
+import { useTradingStore } from "../../../services/store.tsx";
 import type { Timeframe } from "../constants.ts";
 import type { OhlcvLegend, TickData } from "./types.ts";
 import { MarketStatusPill } from "./MarketStatusPill.tsx";
@@ -135,6 +136,7 @@ export interface ChartLegendHeaderProps {
   timeframe: Timeframe;
   legend: OhlcvLegend | null;
   tick?: TickData;
+  suppressLiveTick?: boolean;
   pipDigits: number;
   showOhlcLegend: boolean;
   overlayIndicators?: IndicatorType[];
@@ -150,6 +152,7 @@ export function ChartLegendHeader({
   timeframe,
   legend,
   tick,
+  suppressLiveTick = false,
   pipDigits,
   showOhlcLegend,
   overlayIndicators = [],
@@ -158,6 +161,9 @@ export function ChartLegendHeader({
   onToggleIndicatorVisibility,
   onRemoveIndicator,
 }: ChartLegendHeaderProps) {
+  const storeTick = useTradingStore((s) => (suppressLiveTick ? undefined : s.ticks[selectedSymbol]));
+  const activeTick = suppressLiveTick ? undefined : (tick ?? storeTick);
+
   return (
     <div className="absolute top-2 left-3 z-10 pointer-events-none select-none">
       <div className="flex items-center gap-2 text-[11px] font-mono leading-none mb-1">
@@ -171,7 +177,7 @@ export function ChartLegendHeader({
         )}
       </div>
       {/* Secondary info row: Bid / Ask / Spread */}
-      {tick && <BidAskRow tick={tick} pipDigits={pipDigits} />}
+      {activeTick && <BidAskRow tick={activeTick} pipDigits={pipDigits} />}
 
       {/* Overlay Indicators Badges */}
       {overlayIndicators && overlayIndicators.length > 0 && (

@@ -161,7 +161,12 @@ def _query_candles_payload(
     end_ts = datetime.fromtimestamp(end_ms / 1000.0, tz=UTC) if end_ms is not None else None
 
     df = cached_load_candles(_data_dir(request), venue_symbol, interval=tf, venue=venue)
-    last_parquet_ms = int(df.tail(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
+    first_parquet_ms = (
+        int(df.head(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
+    )
+    last_parquet_ms = (
+        int(df.tail(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
+    )
     if start_ts is not None:
         df = df.filter(pl.col("ts") >= start_ts)
     if end_ts is not None:
@@ -171,10 +176,52 @@ def _query_candles_payload(
         "binance_spot",
         "binance_futures",
     ):
+        is_ranged = start_ms is not None and end_ms is not None
+        need_left = first_parquet_ms > 0 and (
+            (start_ms is not None and start_ms < first_parquet_ms)
+            or (
+                start_ms is None
+                and end_ms is not None
+                and end_ms <= last_parquet_ms
+                and limit is not None
+                and df.height < limit
+            )
+        )
+        if need_left and (end_ms is None or end_ms >= first_parquet_ms):
+            try:
+                left_end_ms = first_parquet_ms - 1
+                left_limit = (
+                    limit
+                    if is_ranged
+                    else (max(limit - df.height, 10) if limit is not None else 1000)
+                )
+                left_key = (venue, venue_symbol.upper(), tf, left_limit, start_ms, left_end_ms)
+                left_df = cached_rest_candles(
+                    left_key,
+                    60.0 if is_ranged else 15.0,
+                    lambda: fetch_rest_candles(
+                        venue_symbol,
+                        interval=tf,
+                        venue=venue,
+                        limit=left_limit,
+                        start_ms=start_ms,
+                        end_ms=left_end_ms,
+                    ),
+                )
+                df = merge_parquet_and_rest(
+                    df,
+                    left_df,
+                    interval=tf,
+                    last_parquet_ms=last_parquet_ms,
+                    start_ms=start_ms,
+                    end_ms=end_ms,
+                )
+            except Exception:
+                pass
+
         needs_rest = df.is_empty() or (end_ms is None) or (end_ms > last_parquet_ms)
         if needs_rest:
             try:
-                is_ranged = start_ms is not None and end_ms is not None
                 req_limit = limit if is_ranged else (limit or 1000)
                 ttl = 60.0 if is_ranged else 15.0
                 cache_key = (venue, venue_symbol.upper(), tf, req_limit, start_ms, end_ms)

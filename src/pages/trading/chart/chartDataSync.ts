@@ -72,7 +72,8 @@ export function syncSeriesDataWithLocks(params: SyncSeriesParams): void {
   if (!shouldReframe) {
     const ts = chart?.timeScale();
     const lr = ts?.getVisibleLogicalRange();
-    const pr = !autoScalePref ? getChartPriceRange(chart, series) : null;
+    const hasPrevSameLoadKey = prevFirstTimeRef.current.key === loadKey;
+    const pr = !autoScalePref && hasPrevSameLoadKey ? getChartPriceRange(chart, series) : null;
     const rawPrepended =
       prevFirstTime > 0 && newFirstTime > 0 && newFirstTime < prevFirstTime
         ? chartData.findIndex((b) => Number(b.time) === prevFirstTime)

@@ -20,14 +20,42 @@ export interface PineRunDetailedResult {
 }
 
 const PINE_WORKER_TIMEOUT_MS = 15000;
+const PINE_WORKER_IDLE_MS = 30000;
+const PINE_CACHE_MAX = 8;
 const pineEvaluationCache = new Map<string, PineEvaluationResult>();
 let pineWorkerInstance: Worker | null = null;
+let pineIdleTimer: ReturnType<typeof setTimeout> | null = null;
 const pendingWorkerRequests = new Map<
   string,
   { resolve: (val: PineWorkerResponse) => void; timer: ReturnType<typeof setTimeout> }
 >();
 
-function terminatePineWorker(): void {
+function setPineCacheEntry(key: string, val: PineEvaluationResult): void {
+  if (pineEvaluationCache.has(key)) pineEvaluationCache.delete(key);
+  while (pineEvaluationCache.size >= PINE_CACHE_MAX) {
+    const oldest = pineEvaluationCache.keys().next().value;
+    if (oldest === undefined) break;
+    pineEvaluationCache.delete(oldest);
+  }
+  pineEvaluationCache.set(key, val);
+}
+
+function clearPineIdleTimer(): void {
+  if (pineIdleTimer !== null) {
+    clearTimeout(pineIdleTimer);
+    pineIdleTimer = null;
+  }
+}
+
+function terminatePineWorker(drainReason?: string): void {
+  clearPineIdleTimer();
+  if (drainReason !== undefined) {
+    for (const [otherId, p] of pendingWorkerRequests) {
+      clearTimeout(p.timer);
+      pendingWorkerRequests.delete(otherId);
+      p.resolve({ id: otherId, result: null, error: drainReason });
+    }
+  }
   if (!pineWorkerInstance) return;
   try {
     pineWorkerInstance.terminate();
@@ -35,8 +63,20 @@ function terminatePineWorker(): void {
   pineWorkerInstance = null;
 }
 
+function schedulePineIdleCleanup(): void {
+  clearPineIdleTimer();
+  if (typeof window === "undefined" || pendingWorkerRequests.size > 0 || !pineWorkerInstance) return;
+  pineIdleTimer = setTimeout(() => {
+    pineIdleTimer = null;
+    if (pendingWorkerRequests.size === 0) {
+      terminatePineWorker("Worker recycled after idle period");
+    }
+  }, PINE_WORKER_IDLE_MS);
+}
+
 function getPineWorker(): Worker | null {
   if (typeof window === "undefined" || typeof Worker === "undefined") return null;
+  clearPineIdleTimer();
   if (!pineWorkerInstance) {
     try {
       pineWorkerInstance = new Worker(new URL("./pineWorker.ts", import.meta.url), { type: "module" });
@@ -48,15 +88,11 @@ function getPineWorker(): Worker | null {
           if (e.data.error) console.warn("[PineWorker] Script error:", e.data.error);
           pending.resolve(e.data);
         }
+        schedulePineIdleCleanup();
       };
       pineWorkerInstance.onerror = (err) => {
         console.error("[PineWorker] Uncaught worker error:", err);
-        for (const [, p] of pendingWorkerRequests) {
-          clearTimeout(p.timer);
-          p.resolve({ id: "", result: null, error: err?.message || "Worker crashed" });
-        }
-        pendingWorkerRequests.clear();
-        terminatePineWorker();
+        terminatePineWorker(err?.message || "Worker crashed");
       };
     } catch (e) {
       console.warn("[PineWorker] Failed to initialize worker:", e);
@@ -115,7 +151,10 @@ export async function runPineTSDetailed(
   const lastTime = candles[candles.length - 1]?.time ?? 0;
   const cacheKey = `${symbol || ""}_${code.length}_${hashPineCode(code)}_${JSON.stringify(customInputs)}_${firstTime}_${firstClose}_${candles.length}_${lastTime}`;
   const cached = pineEvaluationCache.get(cacheKey);
-  if (cached) return { result: cached, warnings, ms: 0 };
+  if (cached) {
+    setPineCacheEntry(cacheKey, cached);
+    return { result: cached, warnings, ms: 0 };
+  }
 
   const worker = getPineWorker();
   if (worker) {
@@ -123,12 +162,7 @@ export async function runPineTSDetailed(
     const resp = await new Promise<PineWorkerResponse>((resolve) => {
       const timer = setTimeout(() => {
         pendingWorkerRequests.delete(reqId);
-        for (const [otherId, p] of pendingWorkerRequests) {
-          clearTimeout(p.timer);
-          pendingWorkerRequests.delete(otherId);
-          p.resolve({ id: otherId, result: null, error: "Worker restarted after script timeout" });
-        }
-        terminatePineWorker();
+        terminatePineWorker("Worker restarted after script timeout");
         resolve({
           id: reqId,
           result: null,
@@ -140,8 +174,7 @@ export async function runPineTSDetailed(
       worker.postMessage({ id: reqId, candles, code, customInputs, symbol } satisfies PineWorkerRequest);
     });
     if (resp.result) {
-      if (pineEvaluationCache.size > 32) pineEvaluationCache.clear();
-      pineEvaluationCache.set(cacheKey, resp.result);
+      setPineCacheEntry(cacheKey, resp.result);
     }
     return {
       result: resp.result,
@@ -174,8 +207,7 @@ export async function runPineTSDetailed(
     }
 
     const result = buildPineTSResult(ctx, candles, code);
-    if (pineEvaluationCache.size > 32) pineEvaluationCache.clear();
-    pineEvaluationCache.set(cacheKey, result);
+    setPineCacheEntry(cacheKey, result);
     return { result, warnings, ms: Math.round(performance.now() - started) };
   } catch (err: any) {
     const msg = err?.message || String(err);

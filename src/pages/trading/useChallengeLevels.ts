@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import type { AccountMetricsResponse } from "../../services/api/auth.ts";
 import { useAccountMetrics } from "../../services/queries.ts";
 import type { Position } from "../../services/schemas.ts";
+import { useTradingStore } from "../../services/store.tsx";
 
 // ── Challenge-aware price levels ─────────────────────────────────────────────
 // Projects the account's risk-rule thresholds (daily loss limit, max drawdown
@@ -194,7 +195,6 @@ export function useChallengeLevels(opts: {
   accountId: string | null | undefined;
   selectedSymbol: string;
   positions: Position[];
-  tick: { bid: number; ask: number } | undefined;
   contractSize: number;
   accountEquity: number;
   candleSeriesRef: RefObject<ISeriesApi<"Candlestick"> | null>;
@@ -205,13 +205,14 @@ export function useChallengeLevels(opts: {
     accountId,
     selectedSymbol,
     positions,
-    tick,
     contractSize,
     accountEquity,
     candleSeriesRef,
     flags,
     chartEpoch,
   } = opts;
+
+  const tick = useTradingStore((s) => (flags.enabled ? s.ticks[selectedSymbol] : undefined));
 
   // Metrics polling is skipped entirely while the overlay is disabled.
   const { data: metrics } = useAccountMetrics(flags.enabled ? (accountId ?? null) : null);

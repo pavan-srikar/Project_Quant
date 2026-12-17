@@ -75,6 +75,7 @@ export function useCandles(
     // is still accessible via query.state.data inside refetchInterval below.
     select: (data) => data.candles,
     staleTime: 30_000,
+    gcTime: 90_000,
     // Keep previously-fetched candles visible while a new depth query (different
     // limit in the key) is in-flight for the EXACT same symbol & timeframe.
     // When switching symbols, placeholderData should be undefined so old symbol

@@ -1,5 +1,6 @@
 import type { IndicatorType } from "../../../lib/indicators.ts";
 import type { useChartPreferences } from "../../../hooks/useChartPreferences.ts";
+import { useTradingStore } from "../../../services/store.tsx";
 import type { DrawingLine, Timeframe } from "../constants.ts";
 import { ChartDialogs } from "./ChartDialogs.tsx";
 import type { TickData } from "./types.ts";
@@ -50,6 +51,11 @@ export function ChartPanelDialogs({
   onTogglePlugin,
   drawings,
 }: ChartPanelDialogsProps) {
+  const menuTick = useTradingStore((s) =>
+    selection.chartMenu ? s.ticks[selectedSymbol] : undefined,
+  );
+  const activeTick = tick ?? menuTick;
+
   return (
     <ChartDialogs
       selectedDrawing={selection.selectedDrawing}
@@ -72,7 +78,7 @@ export function ChartPanelDialogs({
       chartMenu={selection.chartMenu}
       setChartMenu={selection.setChartMenu}
       selectedSymbol={selectedSymbol}
-      tick={tick}
+      tick={activeTick}
       activeIndicators={activeIndicators}
       onSelectIndicatorSettings={(type) => indicators.setIndicatorSettingsModalType(type)}
       onResetView={menuActions.handleResetView}

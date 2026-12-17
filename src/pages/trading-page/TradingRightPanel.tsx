@@ -11,7 +11,6 @@ export interface TradingRightPanelProps {
   rightPanel: "watchlist" | "order" | "dom" | "ai-trader";
   rightPanelWidth: number;
   symbols: Symbol[];
-  ticks: Record<string, { bid: number; ask: number; timestamp: number }>;
   selectedSymbol: string;
   onSelectSymbol: (symbol: string) => void;
   onOpenSymbolSearch: () => void;
@@ -19,7 +18,6 @@ export interface TradingRightPanelProps {
   activeAccountId: string | null;
   isFeedConnected: boolean;
   symbolInfo?: Symbol;
-  tick?: { bid: number; ask: number; timestamp: number };
   onToggleOneClick: () => void;
   setConfirmOrder: Dispatch<SetStateAction<ConfirmOrderState>>;
   accountBalance?: number;
@@ -33,7 +31,6 @@ export function TradingRightPanel({
   rightPanel,
   rightPanelWidth,
   symbols,
-  ticks,
   selectedSymbol,
   onSelectSymbol,
   onOpenSymbolSearch,
@@ -41,7 +38,6 @@ export function TradingRightPanel({
   activeAccountId,
   isFeedConnected,
   symbolInfo,
-  tick,
   onToggleOneClick,
   setConfirmOrder,
   accountBalance,
@@ -59,7 +55,6 @@ export function TradingRightPanel({
       {rightPanel === "watchlist" && (
         <WatchlistPanel
           symbols={symbols}
-          ticks={ticks}
           selectedSymbol={selectedSymbol}
           onSelect={onSelectSymbol}
           onOpenSymbolSearch={onOpenSymbolSearch}
@@ -72,7 +67,6 @@ export function TradingRightPanel({
         <OrderPanel
           symbol={selectedSymbol}
           symbolInfo={symbolInfo}
-          tick={tick}
           accountId={activeAccountId}
           oneClick={oneClick}
           onToggleOneClick={onToggleOneClick}
@@ -84,7 +78,7 @@ export function TradingRightPanel({
           onOrderSuccess={onOrderSuccess}
         />
       )}
-      {rightPanel === "dom" && <DOMPanel symbol={selectedSymbol} tick={tick} />}
+      {rightPanel === "dom" && <DOMPanel symbol={selectedSymbol} />}
       {rightPanel === "ai-trader" && (
         <div className="flex-1 overflow-hidden">
           <AiTraderPanel accountId={activeAccountId} />

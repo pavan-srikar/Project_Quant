@@ -446,3 +446,99 @@ def test_fetch_rest_candles_paginates_large_ranges(monkeypatch: object) -> None:
     )
     assert len(calls) == 2
     assert df.height == 1050
+
+
+def test_query_candles_backfills_left_before_first_parquet(monkeypatch: object) -> None:
+    from types import SimpleNamespace
+
+    import polars as pl
+    from pytest import MonkeyPatch
+
+    from api import routes_market
+
+    mp = monkeypatch  # type: ignore[assignment]
+    assert isinstance(mp, MonkeyPatch)
+
+    t_p1 = datetime(2025, 1, 1, 0, tzinfo=UTC)
+    t_p2 = datetime(2025, 1, 1, 4, tzinfo=UTC)
+    parquet_df = pl.DataFrame(
+        {
+            "ts": [t_p1, t_p2],
+            "open": [93000.0, 93500.0],
+            "high": [93600.0, 94000.0],
+            "low": [92800.0, 93200.0],
+            "close": [93500.0, 93800.0],
+            "volume": [10.0, 12.0],
+        }
+    )
+    t_2024 = datetime(2024, 12, 31, 20, tzinfo=UTC)
+    rest_calls: list[tuple[int | None, int | None, int | None]] = []
+
+    def fake_rest(
+        _sym: str,
+        *,
+        interval: str = "4h",
+        venue: str = "binance_spot",
+        limit: int | None = 1000,
+        start_ms: int | None = None,
+        end_ms: int | None = None,
+    ) -> pl.DataFrame:
+        rest_calls.append((limit, start_ms, end_ms))
+        return pl.DataFrame(
+            {
+                "ts": [t_2024],
+                "open": [92500.0],
+                "high": [93100.0],
+                "low": [92400.0],
+                "close": [93000.0],
+                "volume": [8.0],
+            }
+        )
+
+    class _DummySession:
+        def __enter__(self) -> object:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+    fake_req = SimpleNamespace(
+        app=SimpleNamespace(
+            state=SimpleNamespace(
+                session_factory=lambda: _DummySession(),
+                config=SimpleNamespace(data_dir=".", enable_upstream_rest=True),
+            )
+        )
+    )
+    mp.setattr(routes_market, "resolve_instrument", lambda *_a, **_k: None)
+    mp.setattr(routes_market, "cached_load_candles", lambda *_a, **_k: parquet_df)
+    mp.setattr(routes_market, "fetch_rest_candles", fake_rest)
+    mp.setattr(routes_market, "cached_rest_candles", lambda _k, _ttl, fn: fn())
+
+    first_p_ms = int(t_p1.timestamp() * 1000)
+    res = routes_market._query_candles_payload(
+        fake_req,  # type: ignore[arg-type]
+        "BTCUSD",
+        "4h",
+        start_ms=int(t_2024.timestamp() * 1000) - 3_600_000,
+        end_ms=first_p_ms,
+    )
+    assert len(rest_calls) == 1
+    assert rest_calls[0][2] == first_p_ms - 1
+    assert [c["time"] for c in res["candles"]] == [int(t_2024.timestamp()), int(t_p1.timestamp())]
+
+    # Target-time jump inside Parquet with fewer bars than `limit` also backfills left of Parquet
+    rest_calls.clear()
+    res_target = routes_market._query_candles_payload(
+        fake_req,  # type: ignore[arg-type]
+        "BTCUSD",
+        "4h",
+        limit=10,
+        end_ms=int(t_p2.timestamp() * 1000),
+    )
+    assert len(rest_calls) == 1
+    assert [c["time"] for c in res_target["candles"]] == [
+        int(t_2024.timestamp()),
+        int(t_p1.timestamp()),
+        int(t_p2.timestamp()),
+    ]

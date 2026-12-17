@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { usePlaceOrder } from "../../../services/queries.ts";
+import { useTradingStore } from "../../../services/store.tsx";
 import { readTraderPrefs } from "../../../hooks/useTraderPreferences.ts";
 import { DisconnectedTradingBanner } from "../../../components/ConnectionIndicator.tsx";
 import type { PlaceOrderInput } from "../../../services/schemas.ts";
@@ -27,6 +28,8 @@ export function OrderPanel({
   onToggleMute,
   onOrderSuccess,
 }: OrderPanelProps) {
+  const storeTick = useTradingStore((s) => (tick !== undefined ? undefined : s.ticks[symbol]));
+  const activeTick = tick ?? storeTick;
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
   const [quantity, setQuantity] = useState(() => {
     const prefs = readTraderPrefs();
@@ -140,7 +143,7 @@ export function OrderPanel({
           onSelectSide={setSide}
           orderType={SPOT_ORDER_TYPE}
           onSelectOrderType={() => {}}
-          tick={tick}
+          tick={activeTick}
         />
 
         {/* Quantity */}
@@ -177,7 +180,7 @@ export function OrderPanel({
         {/* Risk & Margin Analysis */}
         <OrderRiskAnalysis
           symbolInfo={symbolInfo}
-          tick={tick}
+          tick={activeTick}
           side={side}
           quantity={quantity}
           stopLoss={stopLoss}

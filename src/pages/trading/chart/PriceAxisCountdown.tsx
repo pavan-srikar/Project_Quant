@@ -1,5 +1,6 @@
 import type { CandlestickData, IChartApi, ISeriesApi, Time } from "lightweight-charts";
 import { useEffect, useRef, type RefObject } from "react";
+import { useTradingStore } from "../../../services/store.tsx";
 import { useFeedStatusStore } from "../../../services/stores/feedStatusStore.ts";
 import { getMarketSessionState } from "../marketSession.ts";
 import type { TickData } from "./types.ts";
@@ -13,6 +14,7 @@ export interface PriceAxisCountdownProps {
   selectedSymbol?: string;
   symbolInfo?: { category?: string; venue?: string };
   tick?: TickData;
+  suppressLiveTick?: boolean;
   pipDigits: number;
   countdown: string;
   showCountdown: boolean;
@@ -23,15 +25,23 @@ export interface PriceAxisCountdownProps {
 
 export function PriceAxisCountdown({
   containerRef, chartRef, candleSeriesRef, chartData, selectedSymbol = "", symbolInfo,
-  tick, pipDigits, countdown, showCountdown, showBidLine, showAskLine, chartEpoch,
+  tick, suppressLiveTick = false, pipDigits, countdown, showCountdown, showBidLine, showAskLine, chartEpoch,
 }: PriceAxisCountdownProps) {
   const gutterRef = useRef<HTMLDivElement>(null);
   const badgeRef = useRef<HTMLDivElement>(null);
+  const storeTick = useTradingStore((s) =>
+    suppressLiveTick || !selectedSymbol ? undefined : s.ticks[selectedSymbol],
+  );
+  const activeTick = suppressLiveTick ? undefined : (tick ?? storeTick);
   const feedInfo = useFeedStatusStore((s) => s.symbolFeeds[selectedSymbol.toUpperCase()]);
   const { marketOpen } = getMarketSessionState(selectedSymbol, feedInfo, symbolInfo);
-  const anchorPrice = resolveCountdownAnchorPrice(tick, chartData, showBidLine, showAskLine);
+  const anchorPrice = resolveCountdownAnchorPrice(activeTick, chartData, showBidLine, showAskLine);
   const hasCountdown = Boolean(countdown && showCountdown);
   const isUnifiedMode = !showBidLine && !showAskLine;
+
+  const anchorPriceRef = useRef<number | null>(anchorPrice);
+  anchorPriceRef.current = anchorPrice;
+  const scheduleSyncRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -40,15 +50,21 @@ export function PriceAxisCountdown({
     const gutter = gutterRef.current;
     const el = badgeRef.current;
     if (!gutter || !el) return;
-    if (!chart || !series || !marketOpen || anchorPrice == null || (!isUnifiedMode && !hasCountdown)) {
+    if (!chart || !series || !marketOpen || (!isUnifiedMode && !hasCountdown)) {
       gutter.style.display = "none";
+      scheduleSyncRef.current = null;
       return;
     }
 
     let rafId = 0;
     const sync = () => {
       rafId = 0;
-      const y = series.priceToCoordinate(anchorPrice);
+      const price = anchorPriceRef.current;
+      if (price == null) {
+        gutter.style.display = "none";
+        return;
+      }
+      const y = series.priceToCoordinate(price);
       const paneH =
         typeof (chart as unknown as { paneSize?: () => { height: number } }).paneSize === "function"
           ? (chart as unknown as { paneSize: () => { height: number } }).paneSize().height
@@ -66,6 +82,7 @@ export function PriceAxisCountdown({
       el.style.maxWidth = `${Math.max(psWidth - 2, 56)}px`;
     };
     const scheduleSync = () => { if (!rafId) rafId = requestAnimationFrame(sync); };
+    scheduleSyncRef.current = scheduleSync;
 
     sync();
     const ts = chart.timeScale();
@@ -83,6 +100,7 @@ export function PriceAxisCountdown({
     container?.addEventListener("wheel", scheduleSync, { passive: true });
 
     return () => {
+      scheduleSyncRef.current = null;
       if (rafId) cancelAnimationFrame(rafId);
       try { ts.unsubscribeVisibleLogicalRangeChange(scheduleSync); } catch {}
       ro?.disconnect();
@@ -91,7 +109,15 @@ export function PriceAxisCountdown({
       window.removeEventListener("pointermove", onMove);
       container?.removeEventListener("wheel", scheduleSync);
     };
-  }, [anchorPrice, marketOpen, hasCountdown, isUnifiedMode, chartEpoch, chartData, chartRef, candleSeriesRef, containerRef]);
+  }, [marketOpen, hasCountdown, isUnifiedMode, chartEpoch, chartRef, candleSeriesRef, containerRef]);
+
+  useEffect(() => {
+    if (anchorPrice == null && gutterRef.current) {
+      gutterRef.current.style.display = "none";
+      return;
+    }
+    scheduleSyncRef.current?.();
+  }, [anchorPrice, chartData, marketOpen, hasCountdown, isUnifiedMode, chartEpoch]);
 
   const priceText = anchorPrice != null ? anchorPrice.toFixed(pipDigits) : "";
 

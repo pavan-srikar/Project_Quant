@@ -6,16 +6,14 @@ import type { Order, Position, Symbol } from "../../../services/schemas.ts";
 import { useTradingStore } from "../../../services/store.tsx";
 import { useFeedStatusStore } from "../../../services/stores/feedStatusStore.ts";
 import type { DrawingLine, Timeframe } from "../constants.ts";
-import { getMarketSessionState } from "../marketSession.ts";
 import { frameHistoricalViewport, frameLatestCandles, getChartPriceRange, setChartPriceRange, type ChartTimeScaleState } from "./chartFraming.ts";
 import { addOrderOverlay, addPositionOverlay, clearPriceLines } from "./chartOverlays.ts";
 import { removePriceLineSafe } from "./bidAskLines.ts";
 import { syncSeriesDataWithLocks } from "./chartDataSync.ts";
-import { applyBidAskLines, applyServerCandle, applyTick, reapplyLive, replayBufferedLive, scheduleStaleRefetch } from "./realtimeFeed.ts";
+import { replayBufferedLive, reapplyLive, scheduleStaleRefetch } from "./realtimeFeed.ts";
 import type { ChartColors, LiveCandleData, OhlcvLegend, OverlayOpts, ReplayTradeEvent, RtCtx, TickData } from "./types.ts";
 import { useCandleCountdown } from "./useCandleCountdown.ts";
 import { resolvePreservedTimeScale } from "./useChartStateRefs.ts";
-import { useLineCrossAlerts } from "./useLineCrossAlerts.ts";
 import { useReplayMarkers } from "./useReplayMarkers.ts";
 import { useStalenessWatchdog } from "./useStalenessWatchdog.ts";
 
@@ -36,8 +34,8 @@ export interface RealtimeEffectsParams {
   preservedPriceRangeRef?: RefObject<{ symbol: string; min: number; max: number } | null>;
   preservedTimeScaleRef?: RefObject<{ symbol: string; state: ChartTimeScaleState } | null>;
   setLegend: Dispatch<SetStateAction<OhlcvLegend | null>>;
-  liveCandle?: LiveCandleData; tick?: TickData; drawingsRef: RefObject<DrawingLine[]>;
-  pipDigits: number; isReplaying?: boolean; queryClient: ReturnType<typeof useQueryClient>;
+  liveCandle?: LiveCandleData; tick?: TickData; drawingsRef?: RefObject<DrawingLine[]>;
+  pipDigits?: number; isReplaying?: boolean; queryClient: ReturnType<typeof useQueryClient>;
   chartPrefs: ReturnType<typeof useChartPreferences>; priceLineRef: RefObject<IPriceLine[]>;
   slTpLinesRef: RefObject<any>; positions: Position[]; orders: Order[]; colors: ChartColors;
   symbolInfo?: Symbol; replayTradeEvents?: ReplayTradeEvent[];
@@ -52,8 +50,8 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     lastCandleRef, latestLiveCandleRef, liveCandleTsRef, lastGapRefetchAtRef,
     initialLoadCompleteRef, hasUserPannedOrZoomedRef, isApplyingHistoryRef, isPointerDownRef, deferredDataSyncRef, deferredSyncSeq,
     isScrolledBackRef, needsTfReframeRef, isChangingTfRef, pendingHistoricalTargetRef,
-    lastVisibleTimeRangeRef, preservedPriceRangeRef, preservedTimeScaleRef, setLegend, liveCandle, tick, drawingsRef,
-    pipDigits, isReplaying, queryClient, chartPrefs, priceLineRef,
+    lastVisibleTimeRangeRef, preservedPriceRangeRef, preservedTimeScaleRef, setLegend,
+    isReplaying, queryClient, chartPrefs, priceLineRef,
     slTpLinesRef, positions, orders, colors, symbolInfo,
     replayTradeEvents, setCountdown, chartEpoch,
   } = params;
@@ -62,12 +60,7 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
   const prevFirstTimeRef = useRef<{ key: string; time: number; lastTime?: number; length?: number }>({ key: "", time: 0 });
   const historyApplySeqRef = useRef<number>(0);
 
-  // 1. Keep latest live candle in a ref (avoids stale closure in setData effect)
-  useEffect(() => {
-    latestLiveCandleRef.current = liveCandle;
-  }, [liveCandle, latestLiveCandleRef]);
-
-  // 2. Update candle data from server (historical fetch / periodic sync)
+  // Update candle data from server (historical fetch / periodic sync)
   useEffect(() => {
     const series = candleSeriesRef.current;
     if (!series || chartData.length === 0) return;
@@ -225,50 +218,12 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     preservedTimeScaleRef, chartPrefs.autoScale, isApplyingHistoryRef, isPointerDownRef, deferredDataSyncRef, deferredSyncSeq,
   ]);
 
-  // 3. Real-time candle updates: server-aggregated CandleUpdate
-  useEffect(() => {
-    const series = candleSeriesRef.current;
-    if (!series || !liveCandle || !lastCandleRef.current) return;
-    applyServerCandle(liveCandle, makeRtCtx(series));
-  }, [liveCandle, makeRtCtx, candleSeriesRef, lastCandleRef]);
-
-  // 4. Tick-based smoothing
-  useEffect(() => {
-    const series = candleSeriesRef.current;
-    if (!series || !tick) return;
-    if (lastLoadKeyRef.current !== `${selectedSymbol}:${timeframe}`) return;
-    applyTick(tick, makeRtCtx(series));
-  }, [tick, selectedSymbol, timeframe, makeRtCtx, candleSeriesRef, lastLoadKeyRef]);
-
-  // 5. Line-cross price alerts (client-side, in-session)
-  useLineCrossAlerts(tick, drawingsRef, selectedSymbol, pipDigits);
-
-  // 6. Staleness watchdog
+  // Staleness watchdog
   useStalenessWatchdog(isReplaying, timeframe, lastCandleRef, lastGapRefetchAtRef, queryClient, selectedSymbol);
 
-  // 7. Live bid/ask price tracking lines
   const feedInfo = useFeedStatusStore((s) => s.symbolFeeds[selectedSymbol.toUpperCase()]);
-  useEffect(() => {
-    const series = candleSeriesRef.current;
-    if (!series) return;
-    const lastBar = chartData[chartData.length - 1];
-    const lastClose = Number(lastBar?.close) || 0;
-    const isStale = Boolean(tick && lastClose > 0 && Math.abs(tick.bid - lastClose) / lastClose > 0.5);
-    const { marketOpen } = getMarketSessionState(selectedSymbol, feedInfo, symbolInfo);
-    applyBidAskLines(
-      isStale ? undefined : tick,
-      {
-        showBidLine: chartPrefs.showBidLine,
-        showAskLine: chartPrefs.showAskLine,
-        fallbackPrice: lastClose > 0 ? lastClose : undefined,
-        hideMidAxisLabel: !chartPrefs.showBidLine && !chartPrefs.showAskLine,
-        marketOpen,
-      },
-      makeRtCtx(series),
-    );
-  }, [tick, selectedSymbol, feedInfo, symbolInfo, chartPrefs.showBidLine, chartPrefs.showAskLine, makeRtCtx, candleSeriesRef, chartData]);
 
-  // 8. Position/order overlays
+  // Position/order overlays
   useEffect(() => {
     const series = candleSeriesRef.current;
     if (!series) return;
@@ -285,7 +240,7 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     chartPrefs.overlayPositionsOnChart, candleSeriesRef, priceLineRef, slTpLinesRef,
   ]);
 
-  // 9. Replay trade event markers & 10. Candle close countdown timer
+  // Replay trade event markers & candle close countdown timer
   useReplayMarkers(candleSeriesRef, replayTradeEvents, timeframe, chartEpoch);
   useCandleCountdown(timeframe, setCountdown, selectedSymbol, feedInfo, symbolInfo);
 }

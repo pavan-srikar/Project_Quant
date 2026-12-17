@@ -72,6 +72,9 @@ let _cachedTickers: BinanceSearchResult[] =
   });
 let _lastFetchTime = initialSaved ? Date.now() : 0;
 let _inflightTickers: Promise<BinanceSearchResult[]> | null = null;
+let _lastSavedPricesJson = "";
+let _lastSavedChangesJson = "";
+let _lastSavedRowsJson = "";
 
 export function getCachedTickers(): BinanceSearchResult[] {
   return _cachedTickers;
@@ -173,12 +176,25 @@ export async function getBinanceTickers(): Promise<BinanceSearchResult[]> {
         _changeMap.set(key, value);
       }
       try {
-        localStorage.setItem(LAST_PRICES_KEY, JSON.stringify(Object.fromEntries(_priceMap)));
-        localStorage.setItem(LAST_CHANGES_KEY, JSON.stringify(Object.fromEntries(_changeMap)));
-        localStorage.setItem(
-          TICKERS_CACHE_KEY,
-          JSON.stringify({ at: Date.now(), rows: sorted.slice(0, 1500) }),
-        );
+        const pricesJson = JSON.stringify(Object.fromEntries(_priceMap));
+        if (pricesJson !== _lastSavedPricesJson) {
+          localStorage.setItem(LAST_PRICES_KEY, pricesJson);
+          _lastSavedPricesJson = pricesJson;
+        }
+        const changesJson = JSON.stringify(Object.fromEntries(_changeMap));
+        if (changesJson !== _lastSavedChangesJson) {
+          localStorage.setItem(LAST_CHANGES_KEY, changesJson);
+          _lastSavedChangesJson = changesJson;
+        }
+        const topRows = sorted.slice(0, 1500);
+        const rowsJson = JSON.stringify(topRows);
+        if (rowsJson !== _lastSavedRowsJson) {
+          localStorage.setItem(
+            TICKERS_CACHE_KEY,
+            JSON.stringify({ at: Date.now(), rows: topRows }),
+          );
+          _lastSavedRowsJson = rowsJson;
+        }
       } catch {
         /* ignore */
       }

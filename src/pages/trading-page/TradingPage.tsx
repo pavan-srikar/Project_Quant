@@ -22,15 +22,12 @@ import { useTradingShortcuts } from "./useTradingShortcuts.ts";
 import type { ChartBacktestOverlay } from "../trading/backtester/types.ts";
 
 export function TradingPage() {
-  const {
-    selectedSymbol,
-    setSelectedSymbol,
-    ticks,
-    updateTick,
-    activeAccountId,
-    replayVersion,
-    isReplaying,
-  } = useTradingStore();
+  const selectedSymbol = useTradingStore((s) => s.selectedSymbol);
+  const setSelectedSymbol = useTradingStore((s) => s.setSelectedSymbol);
+  const updateTick = useTradingStore((s) => s.updateTick);
+  const activeAccountId = useTradingStore((s) => s.activeAccountId);
+  const replayVersion = useTradingStore((s) => s.replayVersion);
+  const isReplaying = useTradingStore((s) => s.isReplaying);
 
   const isFeedConnected = useIsFeedConnected();
   const { data: symbols = [] } = useSymbols();
@@ -123,7 +120,6 @@ export function TradingPage() {
         account={pageData.account}
         positionPnl={pageData.positionPnl}
         selectedSymbol={selectedSymbol}
-        tick={pageData.tick}
         positions={pageData.positions}
         oneClick={tradingActions.oneClick}
         activeAccountId={activeAccountId}
@@ -157,7 +153,6 @@ export function TradingPage() {
         }}
         showRightPanel={showRightPanel}
         onToggleRightPanel={() => setShowRightPanel((v) => !v)}
-        tick={pageData.tick}
         symbolInfo={pageData.symbolInfo}
         aiTraderEnabled={Boolean(aiTraderEnabled)}
         isReplaying={isReplaying}
@@ -201,7 +196,6 @@ export function TradingPage() {
         isReplaying={isReplaying}
         rightPanel={rightPanel}
         showRightPanel={showRightPanel}
-        ticks={ticks}
         magnetMode={chartPrefs.magnetMode}
         stayInDrawingMode={chartPrefs.stayInDrawingMode}
         backtestOverlay={backtestOverlay}
@@ -224,7 +218,6 @@ export function TradingPage() {
         onConfirmOrder={tradingActions.handleConfirmOrderSubmit}
         onCancelConfirmOrder={() => tradingActions.setConfirmOrder(null)}
         confirmLoading={tradingActions.confirmLoading}
-        tick={pageData.tick}
         symbolInfo={pageData.symbolInfo}
         isFeedConnected={isFeedConnected}
       />

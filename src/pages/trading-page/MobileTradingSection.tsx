@@ -2,13 +2,13 @@ import { useState, type Dispatch, type SetStateAction } from "react";
 import { MobileAccountBar, MobileTradingPanel } from "../../components/MobileTradingPanel.tsx";
 import { api } from "../../services/api.ts";
 import type { Account, PlaceOrderInput, Position } from "../../services/schemas.ts";
+import { useTradingStore } from "../../services/store.tsx";
 import type { ConfirmOrderState } from "./types.ts";
 
 export interface MobileTradingSectionProps {
   account?: Account;
   positionPnl: number;
   selectedSymbol: string;
-  tick?: { bid: number; ask: number };
   positions: Position[];
   oneClick: boolean;
   activeAccountId: string | null;
@@ -19,13 +19,13 @@ export function MobileTradingSection({
   account,
   positionPnl,
   selectedSymbol,
-  tick,
   positions,
   oneClick,
   activeAccountId,
   setConfirmOrder,
 }: MobileTradingSectionProps) {
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const tick = useTradingStore((s) => (mobilePanelOpen ? s.ticks[selectedSymbol] : undefined));
 
   return (
     <>

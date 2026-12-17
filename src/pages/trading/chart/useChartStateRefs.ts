@@ -6,7 +6,7 @@ import type {
   ISeriesPrimitive,
   Time,
 } from "lightweight-charts";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Timeframe } from "../constants.ts";
 import { useTradingStore } from "../../../services/store.tsx";
 import { getChartPriceRange, getChartTimeScaleState, type ChartTimeScaleState } from "./chartFraming.ts";
@@ -24,7 +24,22 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
   const initialLoadCompleteRef = useRef(false);
   const hasUserPannedOrZoomedRef = useRef(false);
 
-  const [historicalExtra, setHistoricalExtra] = useState<any[]>([]);
+  const extraKey = `${selectedSymbol}:${timeframe}`;
+  const [historicalExtraState, setHistoricalExtraState] = useState<{ key: string; bars: any[] }>({
+    key: extraKey,
+    bars: [],
+  });
+  const historicalExtra = historicalExtraState.key === extraKey ? historicalExtraState.bars : [];
+  const setHistoricalExtra = useCallback(
+    (updater: any[] | ((prev: any[]) => any[])) => {
+      setHistoricalExtraState((prev) => {
+        const base = prev.key === extraKey ? prev.bars : [];
+        const next = typeof updater === "function" ? updater(base) : updater;
+        return { key: extraKey, bars: next };
+      });
+    },
+    [extraKey],
+  );
   const loadMoreRef = useRef<LoadMoreState>({
     loading: false,
     noMoreData: false,
@@ -98,20 +113,22 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
         lastVisibleTimeRangeRef.current = null;
         pendingHistoricalTargetRef.current = null;
       }
-      if (anchor?.priceRange) {
+      if (anchor?.symbol === selectedSymbol && anchor.priceRange) {
         preservedPriceRangeRef.current = { symbol: selectedSymbol, ...anchor.priceRange };
       } else if (chartRef.current) {
         const pr = getChartPriceRange(chartRef.current, candleSeriesRef.current);
         if (pr) preservedPriceRangeRef.current = { symbol: selectedSymbol, ...pr };
       }
-      if (anchor?.timeScaleState) {
+      if (anchor?.symbol === selectedSymbol && anchor.timeScaleState) {
         preservedTimeScaleRef.current = { symbol: selectedSymbol, state: anchor.timeScaleState };
       } else if (chartRef.current) {
         const ts = getChartTimeScaleState(chartRef.current);
         if (ts) preservedTimeScaleRef.current = { symbol: selectedSymbol, state: ts };
       }
     }
-    setHistoricalExtra([]);
+    setHistoricalExtraState((prev) =>
+      prev.key === extraKey && prev.bars.length === 0 ? prev : { key: extraKey, bars: [] },
+    );
     loadMoreRef.current = {
       loading: false,
       noMoreData: false,
@@ -127,7 +144,7 @@ export function useChartStateRefs(selectedSymbol: string, timeframe: Timeframe) 
     liveCandleTsRef.current = 0;
     isPointerDownRef.current = false;
     deferredDataSyncRef.current = false;
-  }, [selectedSymbol, timeframe]);
+  }, [selectedSymbol, timeframe, extraKey]);
 
   return {
     lastGapRefetchAtRef,

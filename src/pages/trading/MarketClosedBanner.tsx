@@ -146,7 +146,10 @@ interface Props {
 export function MarketClosedBanner({ symbolInfo }: Props) {
   const [now, setNow] = useState(() => new Date());
   const [mountedAt] = useState(() => Date.now());
-  const ticks = useTradingStore((s) => s.ticks);
+  const symbolName = symbolInfo?.name ?? "";
+  const category: string = symbolInfo?.category ?? "";
+  const isNonCrypto = Boolean(symbolName && category.toUpperCase() !== "CRYPTO");
+  const symbolTick = useTradingStore((s) => (isNonCrypto ? s.ticks[symbolName] : undefined));
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -161,19 +164,15 @@ export function MarketClosedBanner({ symbolInfo }: Props) {
   const minuteKey = Math.floor(now.getTime() / 60_000);
   const msUntilOpen = useMemo(() => {
     if (!symbolInfo) return null;
-    const category: string = symbolInfo.category ?? "";
     if (category.toUpperCase() === "CRYPTO") return null;
     const { windows, tz } = resolveSessionSchedule(symbolInfo);
     return msUntilNextOpen(windows, tz, category, new Date(minuteKey * 60_000));
-  }, [minuteKey, symbolInfo]);
+  }, [minuteKey, symbolInfo, category]);
 
   if (!symbolInfo) return null;
-
-  const category: string = symbolInfo.category ?? "";
   if (category.toUpperCase() === "CRYPTO") return null;
 
   // If the feed is actively delivering ticks for this symbol, the market is open.
-  const symbolTick = ticks[symbolInfo.name ?? ""];
   if (symbolTick && Date.now() - symbolTick.timestamp < LIVE_TICK_GRACE_MS) return null;
 
   // No tick yet — give the WebSocket connection time to deliver the first tick

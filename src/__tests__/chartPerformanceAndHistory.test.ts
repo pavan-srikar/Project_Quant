@@ -1154,4 +1154,71 @@ describe("Chart Performance & History Preserving Tests", () => {
     expect(resolveCountdownAnchorPrice(undefined, data, false, false)).toBe(102);
     expect(resolveCountdownAnchorPrice({ bid: 10, ask: 11, timestamp: 1765584100 }, data, false, false)).toBe(102);
   });
+
+  it("useCandlesMerge drops stale historicalExtra synchronously when switching symbols even if candles is still empty", () => {
+    const btcExtra: any[] = [
+      { time: 1765584000, open: 95000, high: 96000, low: 94000, close: 95500, volume: 10 },
+    ];
+    const btcCandles: any[] = [
+      { time: 1765598400, open: 95500, high: 96200, low: 95000, close: 96000, volume: 12 },
+    ];
+    const dmRef = { current: null };
+    const { result, rerender } = renderHook(
+      (props: { symbol: string; candles: any[]; extra: any[] }) =>
+        useCandlesMerge({
+          candles: props.candles,
+          historicalExtra: props.extra,
+          drawingManagerRef: dmRef,
+          colors: CHART_COLORS.dark,
+          timeframe: "4h",
+          selectedSymbol: props.symbol,
+        }),
+      { initialProps: { symbol: "BTCUSD", candles: btcCandles, extra: btcExtra } },
+    );
+
+    expect(result.current.allCandles).toHaveLength(2);
+
+    // Switch symbol to TATACOMM.NS while historicalExtra still holds BTC bars on render #1
+    rerender({ symbol: "TATACOMM.NS", candles: [], extra: btcExtra });
+    expect(result.current.allCandles).toHaveLength(0);
+    expect(result.current.chartData).toHaveLength(0);
+  });
+
+  it("syncSeriesDataWithLocks never freezes a stale price range when prevFirstTimeRef belongs to a different loadKey", () => {
+    const applyPriceScaleSpy = vi.fn();
+    const mockChart: any = {
+      timeScale: () => ({
+        getVisibleLogicalRange: () => ({ from: 0, to: 10 }),
+        setVisibleLogicalRange: vi.fn(),
+      }),
+      priceScale: () => ({ applyOptions: applyPriceScaleSpy }),
+      paneSize: () => ({ height: 500 }),
+    };
+    const mockSeries: any = {
+      setData: vi.fn(),
+      coordinateToPrice: (y: number) => (y < 250 ? 100000 : 45000),
+    };
+    const lastSetDataKeyRef = { current: "" };
+    const prevFirstTimeRef = { current: { key: "BTCUSD:4h", time: 1000, lastTime: 2000, length: 10 } };
+    const historyApplySeqRef = { current: 0 };
+
+    syncSeriesDataWithLocks({
+      chart: mockChart,
+      series: mockSeries,
+      volumeSeries: null,
+      chartData: [{ time: 1765584000 as any, open: 1800, high: 1820, low: 1790, close: 1810 }],
+      volumeData: [],
+      loadKey: "TATACOMM.NS:4h",
+      chartDataKey: "TATACOMM.NS:4h:1:1765584000:1765584000",
+      isNewChart: false,
+      shouldReframe: false,
+      autoScalePref: false,
+      lastSetDataKeyRef,
+      prevFirstTimeRef,
+      historyApplySeqRef,
+      setLegend: vi.fn(),
+    });
+
+    expect(applyPriceScaleSpy).not.toHaveBeenCalled();
+  });
 });

@@ -11,7 +11,7 @@ export interface WatchlistSymbol {
 
 export interface WatchlistPanelProps {
   symbols: WatchlistSymbol[];
-  ticks: Record<string, { bid: number; ask: number; timestamp: number }>;
+  ticks?: Record<string, { bid: number; ask: number; timestamp: number }>;
   selectedSymbol: string;
   onSelect: (s: string) => void;
   onOpenSymbolSearch?: () => void;

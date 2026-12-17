@@ -16,9 +16,9 @@ src/
 │   ├── useSymbolSearchResults.ts   # Hook wiring searchResults.ts, Binance 24h tickers & /api/multi-asset/search
 │   └── types.ts                    # Search item interfaces and query contracts
 ├── pages/trading/watchlist/
-│   ├── WatchlistPanel.tsx          # Master watchlist sidebar coordinator & Add Symbol trigger
+│   ├── WatchlistPanel.tsx          # Master watchlist sidebar coordinator (stabilized callbacks, no ticks subscription)
 │   ├── WatchlistTabBar.tsx         # Multi-tab switcher between Flagged, custom lists & All
-│   ├── WatchlistSymbolRow.tsx      # Draggable row showing ticker, bid/ask, 24h % & quick-trade buttons
+│   ├── WatchlistSymbolRow.tsx      # Memoized row (`React.memo`) with per-symbol atomic tick selector, bid/ask, 24h % & quick-trade buttons
 │   ├── WatchlistBurgerMenu.tsx     # Menu for creating, renaming, deleting lists
 │   ├── WatchlistNameEditor.tsx     # Shared inline input for creating/renaming lists
 │   ├── RibbonFlagIcon.tsx          # Red bookmark ribbon toggle icon

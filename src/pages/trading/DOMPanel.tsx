@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { formatNumber, cn } from "../../lib/utils.ts";
+import { useTradingStore } from "../../services/store.tsx";
 
 export function DOMPanel({
   symbol,
@@ -8,10 +9,12 @@ export function DOMPanel({
   symbol: string;
   tick?: { bid: number; ask: number };
 }) {
+  const storeTick = useTradingStore((s) => (tick !== undefined ? undefined : s.ticks[symbol]));
+  const activeTick = tick ?? storeTick;
   const levels = useMemo(() => {
-    if (!tick) return [];
-    const mid = (tick.bid + tick.ask) / 2;
-    const step = tick.ask - tick.bid || 0.0001;
+    if (!activeTick) return [];
+    const mid = (activeTick.bid + activeTick.ask) / 2;
+    const step = activeTick.ask - activeTick.bid || 0.0001;
     const result = [];
 
     for (let i = 10; i >= 1; i--) {
@@ -23,13 +26,13 @@ export function DOMPanel({
       });
     }
     result.push({
-      price: tick.ask,
+      price: activeTick.ask,
       bidSize: 0,
       askSize: Math.floor(Math.random() * 100 + 20),
       type: "ask" as const,
     });
     result.push({
-      price: tick.bid,
+      price: activeTick.bid,
       bidSize: Math.floor(Math.random() * 100 + 20),
       askSize: 0,
       type: "bid" as const,
@@ -43,9 +46,9 @@ export function DOMPanel({
       });
     }
     return result;
-    // tick is captured via tick?.bid and tick?.ask; including tick.bid/tick.ask is sufficient
+    // activeTick fields are captured cleanly via optional chaining below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick?.bid, tick?.ask]);
+  }, [activeTick?.bid, activeTick?.ask]);
 
   const maxSize = Math.max(...levels.map((l) => Math.max(l.bidSize, l.askSize)), 1);
 

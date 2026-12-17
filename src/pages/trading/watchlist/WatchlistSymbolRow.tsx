@@ -1,14 +1,16 @@
-import React from "react";
+import React, { memo } from "react";
 import { GripVertical, Trash2 } from "lucide-react";
 import { cn, formatNumber } from "@/lib/utils";
 import { toast } from "../../../services/toast.ts";
 import { usePlaceOrder } from "../../../services/queries.ts";
+import { useTradingStore } from "../../../services/store.tsx";
 import { RibbonFlagIcon } from "./RibbonFlagIcon";
 import type { WatchlistSymbol, ActiveTab } from "./types";
 
 export interface WatchlistSymbolRowProps {
   symbol: WatchlistSymbol;
   tick?: { bid: number; ask: number; timestamp: number };
+  useStoreTick?: boolean;
   isSelected: boolean;
   isFlagged: boolean;
   isMarketClosed?: boolean;
@@ -29,9 +31,10 @@ export interface WatchlistSymbolRowProps {
   onDragEnd: () => void;
 }
 
-export function WatchlistSymbolRow({
+export const WatchlistSymbolRow = memo(function WatchlistSymbolRow({
   symbol: s,
-  tick: t,
+  tick,
+  useStoreTick = true,
   isSelected,
   isFlagged,
   isMarketClosed = false,
@@ -51,6 +54,8 @@ export function WatchlistSymbolRow({
   onDrop,
   onDragEnd,
 }: WatchlistSymbolRowProps) {
+  const storeTick = useTradingStore((state) => (useStoreTick ? state.ticks[s.name] : undefined));
+  const t = useStoreTick ? (tick ?? storeTick) : tick;
   const placeOrder = usePlaceOrder();
   const baseAsset = s.name.replace(/USD[T]?$/, "");
   const isPositive = (change ?? 0) >= 0;
@@ -253,4 +258,4 @@ export function WatchlistSymbolRow({
       </div>
     </div>
   );
-}
+});

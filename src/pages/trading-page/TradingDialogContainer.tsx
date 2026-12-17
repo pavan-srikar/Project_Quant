@@ -5,6 +5,7 @@ import {
   PositionModifyDialog,
 } from "../../components/TradingDialogs.tsx";
 import type { Order, Position, Symbol } from "../../services/schemas.ts";
+import { useTradingStore } from "../../services/store.tsx";
 import type { ConfirmOrderState } from "./types.ts";
 
 export interface TradingDialogContainerProps {
@@ -22,7 +23,6 @@ export interface TradingDialogContainerProps {
   onConfirmOrder: () => void;
   onCancelConfirmOrder: () => void;
   confirmLoading: boolean;
-  tick?: { bid: number; ask: number; timestamp?: number };
   symbolInfo?: Symbol;
   isFeedConnected: boolean;
 }
@@ -42,10 +42,16 @@ export function TradingDialogContainer({
   onConfirmOrder,
   onCancelConfirmOrder,
   confirmLoading,
-  tick,
   symbolInfo,
   isFeedConnected,
 }: TradingDialogContainerProps) {
+  const posSymbol = modifyingPosition?.symbolName;
+  const ordSymbol = modifyingOrder?.symbolName;
+  const confSymbol = confirmOrder?.symbol;
+  const posTick = useTradingStore((s) => (posSymbol ? s.ticks[posSymbol] : undefined));
+  const ordTick = useTradingStore((s) => (ordSymbol ? s.ticks[ordSymbol] : undefined));
+  const confTick = useTradingStore((s) => (confSymbol ? s.ticks[confSymbol] : undefined));
+
   return (
     <>
       <SymbolSearchModal
@@ -60,21 +66,21 @@ export function TradingDialogContainer({
         position={modifyingPosition}
         onClose={onCloseModifyingPosition}
         onSaved={onCloseModifyingPosition}
-        tick={tick}
+        tick={posTick}
         isFeedConnected={isFeedConnected}
       />
       <OrderModifyDialog
         order={modifyingOrder}
         onClose={onCloseModifyingOrder}
         onSaved={onCloseModifyingOrder}
-        tick={tick}
+        tick={ordTick}
       />
       <OrderConfirmDialog
         isOpen={!!confirmOrder}
         order={confirmOrder}
         onConfirm={onConfirmOrder}
         onCancel={onCancelConfirmOrder}
-        tick={tick}
+        tick={confTick}
         symbolInfo={symbolInfo}
         loading={confirmLoading}
       />

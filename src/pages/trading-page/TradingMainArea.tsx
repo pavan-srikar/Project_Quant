@@ -39,8 +39,6 @@ export interface TradingMainAreaProps {
   stayInDrawingMode: boolean;
   chartPositions: Position[];
   chartOrders: Order[];
-  tick?: { bid: number; ask: number; timestamp: number };
-  liveCandle?: any;
   pipDigits: number;
   symbolInfo?: Symbol;
   onModifyPosition: (id: string, mods: { takeProfit?: number | null; stopLoss?: number | null }) => void;
@@ -102,8 +100,6 @@ export function TradingMainArea({
   stayInDrawingMode,
   chartPositions,
   chartOrders,
-  tick,
-  liveCandle,
   pipDigits,
   symbolInfo,
   onModifyPosition,
@@ -177,8 +173,6 @@ export function TradingMainArea({
           stayInDrawingMode={stayInDrawingMode}
           positions={chartPositions}
           orders={chartOrders}
-          tick={replayCandles ? undefined : tick}
-          liveCandle={replayCandles ? undefined : liveCandle}
           pipDigits={pipDigits}
           symbolInfo={symbolInfo}
           onModifyPosition={onModifyPosition}

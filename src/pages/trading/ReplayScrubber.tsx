@@ -12,7 +12,8 @@ function formatTime(epochMs: number): string {
 }
 
 export function ReplayScrubber({ accountId }: { accountId: string }) {
-  const { replayCursorTimestamp, replaySessionDate } = useTradingStore();
+  const replayCursorTimestamp = useTradingStore((s) => s.replayCursorTimestamp);
+  const replaySessionDate = useTradingStore((s) => s.replaySessionDate);
   const { data } = useReplaySession(accountId, replaySessionDate);
 
   const barRef = useRef<HTMLDivElement>(null);

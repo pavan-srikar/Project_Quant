@@ -48,6 +48,12 @@ export function useIndicators(
     return () => window.removeEventListener(CUSTOM_PINE_UPDATED_EVENT, onPineUpdated);
   }, []);
 
+  // Cancel any in-flight Pine worker run immediately on symbol switch / chart recreation
+  useEffect(() => {
+    activeEvalTokenRef.current = "";
+    pineCacheRef.current.clear();
+  }, [selectedSymbol, chartEpoch]);
+
   // Cleanup all series and primitives on unmount
   useEffect(() => {
     return () => {

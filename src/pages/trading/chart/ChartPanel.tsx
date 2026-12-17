@@ -5,6 +5,7 @@ import { useChartPreferences } from "../../../hooks/useChartPreferences.ts";
 import { CHART_COLORS, mergeChartColors } from "../constants.ts";
 import { DrawingToolRail } from "../DrawingToolRail.tsx";
 import { ChartLegendHeader } from "./ChartLegendHeader.tsx";
+import { ChartRealtimeBridge } from "./ChartRealtimeBridge.tsx";
 import { PineTablesOverlay } from "./PineTablesOverlay.tsx";
 import { PriceAxisCountdown } from "./PriceAxisCountdown.tsx";
 import { ChartPanelDialogs } from "./ChartPanelDialogs.tsx";
@@ -151,7 +152,7 @@ export function ChartPanel({
   const { dragPrice, pineTables } = useChartOverlaysIntegration({
     containerRef: refs.containerRef, chartRef: refs.chartRef, candleSeriesRef: refs.candleSeriesRef,
     slTpLinesRef: refs.slTpLinesRef, drawingTool, onModifyPosition, pipDigits, symbolInfo,
-    chartEpoch, chartPrefs, accountId, selectedSymbol, positions, tick, accountEquity,
+    chartEpoch, chartPrefs, accountId, selectedSymbol, positions, accountEquity,
     chartData, activeIndicators, isDark,
   });
 
@@ -182,8 +183,7 @@ export function ChartPanel({
 
   useRealtimeEffects({
     ...refs, chartData, volumeData, selectedSymbol, timeframe, makeRtCtx, setLegend,
-    liveCandle, tick, drawingsRef: drawingRefs.drawingsRef, pipDigits, isReplaying,
-    queryClient, chartPrefs, positions, orders, colors, symbolInfo,
+    isReplaying, queryClient, chartPrefs, positions, orders, colors, symbolInfo,
     replayTradeEvents, setCountdown, chartEpoch,
   });
 
@@ -225,7 +225,7 @@ export function ChartPanel({
         symbolInfo={symbolInfo}
         timeframe={timeframe}
         legend={legend}
-        tick={tick}
+        suppressLiveTick={isReplaying}
         pipDigits={pipDigits}
         showOhlcLegend={chartPrefs.showOhlcLegend}
         overlayIndicators={indicatorState.overlayIndicators}
@@ -235,12 +235,20 @@ export function ChartPanel({
         onRemoveIndicator={onToggleIndicator}
       />
 
+      <ChartRealtimeBridge
+        candleSeriesRef={refs.candleSeriesRef} latestLiveCandleRef={refs.latestLiveCandleRef}
+        lastCandleRef={refs.lastCandleRef} lastLoadKeyRef={refs.lastLoadKeyRef}
+        drawingsRef={drawingRefs.drawingsRef} chartData={chartData} selectedSymbol={selectedSymbol}
+        timeframe={timeframe} makeRtCtx={makeRtCtx} pipDigits={pipDigits} symbolInfo={symbolInfo}
+        showBidLine={chartPrefs.showBidLine} showAskLine={chartPrefs.showAskLine}
+        suppressLiveTick={isReplaying} propTick={tick} propLiveCandle={liveCandle} chartEpoch={chartEpoch}
+      />
       <DragPriceTooltip dragPrice={dragPrice} pipDigits={pipDigits} />
       <PineTablesOverlay tables={pineTables} />
       <PriceAxisCountdown
         containerRef={refs.containerRef} chartRef={refs.chartRef} candleSeriesRef={refs.candleSeriesRef}
         chartData={chartData} selectedSymbol={selectedSymbol} symbolInfo={symbolInfo}
-        tick={tick} pipDigits={pipDigits} countdown={countdown}
+        suppressLiveTick={isReplaying} pipDigits={pipDigits} countdown={countdown}
         showCountdown={chartPrefs.showCountdown} showBidLine={chartPrefs.showBidLine}
         showAskLine={chartPrefs.showAskLine} chartEpoch={chartEpoch}
       />
@@ -252,7 +260,6 @@ export function ChartPanel({
         timeframe={timeframe}
         pipDigits={pipDigits}
         selectedSymbol={selectedSymbol}
-        tick={tick}
         activeIndicators={activeIndicators}
         chartPrefs={chartPrefs}
         isDark={isDark}

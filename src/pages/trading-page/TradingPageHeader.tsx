@@ -29,7 +29,6 @@ export interface TradingPageHeaderProps {
   onRightPanel: (panel: "watchlist" | "order" | "dom" | "ai-trader") => void;
   showRightPanel: boolean;
   onToggleRightPanel: () => void;
-  tick?: { bid: number; ask: number; timestamp: number };
   symbolInfo?: Symbol;
   aiTraderEnabled: boolean;
   isReplaying: boolean;
@@ -65,7 +64,6 @@ export function TradingPageHeader({
   onRightPanel,
   showRightPanel,
   onToggleRightPanel,
-  tick,
   symbolInfo,
   aiTraderEnabled,
   isReplaying,
@@ -102,7 +100,6 @@ export function TradingPageHeader({
         onRightPanel={onRightPanel}
         showRightPanel={showRightPanel}
         onToggleRightPanel={onToggleRightPanel}
-        tick={tick}
         symbolInfo={symbolInfo}
         aiTraderEnabled={aiTraderEnabled}
         isReplaying={isReplaying}

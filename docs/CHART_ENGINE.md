@@ -20,9 +20,10 @@ src/pages/trading/chart/
 ├── chartWheelHandler.ts         # Wheel zoom handler preventing bar collapse
 ├── chartOverlays.ts             # Manages SMA, EMA, VWAP, Bollinger overlay lines
 ├── ChartOverlaysContainer.tsx   # Floating DOM layer for OHLC legend & countdown
-├── ChartLegendHeader.tsx        # Top-left OHLC legend with MarketStatusPill & indicator controls
+├── ChartLegendHeader.tsx        # Top-left OHLC legend with MarketStatusPill, atomic tick selector & indicator controls
+├── ChartRealtimeBridge.tsx      # Headless leaf subscriber isolating WS tick/liveCandle/bid-ask/alert effects from ChartPanel renders
 ├── MarketStatusPill.tsx         # Inline chart-header Closed / {N} min delayed / No live stream / Live pills
-├── PriceAxisCountdown.tsx       # Unified right price-axis pill (hidden when market is closed)
+├── PriceAxisCountdown.tsx       # Unified right price-axis pill (ref-synced position, atomic tick selector, hidden when closed)
 ├── ChartPanelDialogs.tsx        # Mounts settings and context menu modals
 ├── DragPriceTooltip.tsx         # Floating price delta tooltip during TP/SL drag
 ├── bidAskLines.ts               # Real-time dashed bid/ask/mid lines (hidden when market is closed)
@@ -218,8 +219,9 @@ When switching timeframes on the same symbol (e.g. 4H → 1H, 4H → 30m), Tradi
 6. **Infinite Re-render Loop & CPU Glitch Elimination (`useRealtimeEffects.ts` & `ChartPanel.tsx`)**:
    - `makeRtCtx` Reference Stability: The `refs` wrapper object is excluded from the `useCallback` dependency array (`[colors, timeframe, selectedSymbol, queryClient]`) because all ref members are stable `useRef` instances, preventing function reference changes on every render.
    - Gated `setLegend`: `setLegend(legendFromSeries(...))` is strictly gated inside the `if (isNewChart || lastSetDataKeyRef.current !== chartDataKey)` branch, preventing state-update cascades that cause `Maximum update depth exceeded` and canvas freezing.
-7. **Clean Instrument Switch & Price Scale Invariants (`useRealtimeEffects.ts` & `useIndicators.ts`)**:
-   - Switching instruments (e.g. BTC to SOL) purges stale Bid/Ask lines and cleans up attached indicator overlay series.
+7. **Clean Instrument Switch & Price Scale Invariants (`useRealtimeEffects.ts`, `useCandlesMerge.ts`, `chartDataSync.ts`, `useIndicators.ts`)**:
+   - Switching instruments (e.g. BTC to TATA/SOL) purges stale Bid/Ask lines, cleans up attached indicator overlay series, and cancels any in-flight Pine worker run synchronously on `[selectedSymbol, chartEpoch]` (`activeEvalTokenRef.current = ""`).
+   - `historicalExtra` in `useChartStateRefs.ts` is keyed by `${selectedSymbol}:${timeframe}` and `useCandlesMerge.ts` tracks `prevMergeKeyRef` inside `useEffect` (StrictMode-safe), preventing previous-symbol candles from leaking into the new symbol's initial render. `syncSeriesDataWithLocks` also skips price-range capture/locking unless `prevFirstTimeRef.current.key === loadKey`.
    - `useIndicators.ts` prunes removed/hidden series and primitives and invalidates the time scale (`chart.timeScale().applyOptions({})`) without forcing `priceScale("right").autoScale = true`, letting `useRealtimeEffects.ts` fit new symbols momentarily and restore `chartPrefs.autoScale` (`false` by default). Also `useChartPluginAttachment.ts` and `useReplayMarkers.ts` depend on `chartEpoch` so active plugins and replay markers automatically re-attach whenever the chart instance recreates, and `useLineCrossAlerts.ts` resets `alertMidRef` on symbol change.
 
 ---

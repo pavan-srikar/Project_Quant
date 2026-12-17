@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useCallback, useState, useMemo } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "../../../services/toast.ts";
 import { useTradingStore } from "../../../services/store.tsx";
@@ -105,23 +105,23 @@ export function WatchlistPanel({
   // Drag & drop handlers
   const isDragAllowed = activeTab === "watchlist";
 
-  const handleDragStart = (e: React.DragEvent, symbolName: string) => {
+  const handleDragStart = useCallback((e: React.DragEvent, symbolName: string) => {
     if (!isDragAllowed) return;
     setDraggedSymbol(symbolName);
     e.dataTransfer.setData("text/plain", symbolName);
     e.dataTransfer.effectAllowed = "move";
-  };
+  }, [isDragAllowed]);
 
-  const handleDragOver = (e: React.DragEvent, targetSymbol: string) => {
+  const handleDragOver = useCallback((e: React.DragEvent, targetSymbol: string) => {
     if (!isDragAllowed) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     if (draggedSymbol && draggedSymbol !== targetSymbol && dragOverSymbol !== targetSymbol) {
       setDragOverSymbol(targetSymbol);
     }
-  };
+  }, [isDragAllowed, draggedSymbol, dragOverSymbol]);
 
-  const handleDrop = (e: React.DragEvent, targetSymbol: string) => {
+  const handleDrop = useCallback((e: React.DragEvent, targetSymbol: string) => {
     if (!isDragAllowed || !activeWatchlist) return;
     e.preventDefault();
     const source = draggedSymbol || e.dataTransfer.getData("text/plain");
@@ -146,14 +146,14 @@ export function WatchlistPanel({
 
     setDraggedSymbol(null);
     setDragOverSymbol(null);
-  };
+  }, [isDragAllowed, activeWatchlist, draggedSymbol, reorderWatchlist]);
 
-  const handleDragEnd = () => {
+  const handleDragEnd = useCallback(() => {
     setDraggedSymbol(null);
     setDragOverSymbol(null);
-  };
+  }, []);
 
-  const handleRemoveSymbol = (name: string) => {
+  const handleRemoveSymbol = useCallback((name: string) => {
     if (activeTab === "flagged") {
       toggleFlagSymbol(name);
       toast.success("Watchlist Flag", `Unflagged ${name}`);
@@ -161,7 +161,7 @@ export function WatchlistPanel({
       removeFromWatchlist(name, activeWatchlist.id);
       toast.success("Watchlist", `Removed ${name} from ${activeWatchlist.name}`);
     }
-  };
+  }, [activeTab, activeWatchlist, toggleFlagSymbol, removeFromWatchlist]);
 
   return (
     <div className="flex flex-col h-full bg-[#1e222d]">
@@ -235,7 +235,7 @@ export function WatchlistPanel({
               </div>
             ) : (
               filtered.map((s) => {
-                const t = ticks[s.name];
+                const t = ticks?.[s.name];
                 const isFlagged = flaggedSymbols.includes(s.name);
                 const isSelected = s.name === selectedSymbol;
                 const isMarketClosed = !getMarketSessionState(
@@ -257,6 +257,7 @@ export function WatchlistPanel({
                     key={s.id || s.name}
                     symbol={s}
                     tick={t}
+                    useStoreTick={ticks === undefined}
                     isSelected={isSelected}
                     isFlagged={isFlagged}
                     isMarketClosed={isMarketClosed}
