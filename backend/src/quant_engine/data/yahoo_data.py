@@ -44,6 +44,7 @@ class YahooChartResult:
     delayed_minutes: int
     last_price: float | None
     depth_note: str | None
+    source: str = "yahoo"
 
 
 def normalize_yahoo_fx_symbol(symbol: str) -> str:

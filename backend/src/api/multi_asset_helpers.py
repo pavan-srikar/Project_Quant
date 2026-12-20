@@ -13,6 +13,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from api.market_cache import cached_rest_candles
+from api.yahoo_failover import (
+    fetch_quote_with_backup,
+    fetch_yahoo_bars_with_backup,
+)
 from brokers.credentials import decrypt_credentials
 from brokers.mt5_adapter import MT5BridgeAdapter, MT5BridgeError
 from quant_engine.data.contracts import (
@@ -23,9 +27,7 @@ from quant_engine.data.contracts import (
 )
 from quant_engine.data.yahoo_data import (
     YahooChartResult,
-    fetch_yahoo_bars,
     is_fx_like_symbol,
-    normalize_yahoo_fx_symbol,
 )
 from quant_engine.db.models import BrokerCredentialRow, Instrument
 
@@ -148,7 +150,7 @@ def yahoo_fetch_cached(
     result_box: list[YahooChartResult] = []
 
     def _run() -> pl.DataFrame:
-        res = fetch_yahoo_bars(
+        res = fetch_yahoo_bars_with_backup(
             y_sym, interval=tf, start_ms=start_ms, end_ms=end_ms, transport=transport
         )
         result_box.append(res)
@@ -204,38 +206,12 @@ def fetch_multi_asset_quotes(request: Request, symbols: list[str]) -> dict[str, 
         if cached and (now_mono - cached[0]) < 60.0:
             out[sym] = cached[1]
             continue
-        y_sym = normalize_yahoo_fx_symbol(sym)
-        try:
-            res = fetch_yahoo_bars(
-                y_sym,
-                interval="1d",
-                start_ms=now_ms - 10 * 86400_000,
-                end_ms=now_ms,
-                transport=transport,
-            )
-            df = res.df
-            px = res.last_price
-            if (px is None or px <= 0) and not df.is_empty():
-                px = float(df.tail(1).item(0, "close"))
-            if px is not None and px > 0:
-                chg = 0.0
-                if df.height >= 2:
-                    prev = float(df.slice(-2, 1).item(0, "close"))
-                    if prev > 0:
-                        chg = ((px - prev) / prev) * 100.0
-                q = {
-                    "bid": float(px),
-                    "ask": float(px),
-                    "price": float(px),
-                    "change24h": round(chg, 4),
-                }
-                if len(_QUOTE_CACHE) > 256:
-                    _QUOTE_CACHE.clear()
-                _QUOTE_CACHE[sym] = (now_mono, q)
-                request.app.state.ws_hub.publish_tick(sym, float(px), float(px), now_ms)
-                out[sym] = q
-        except RateLimitExceededError:
-            break
-        except Exception:
+        q = fetch_quote_with_backup(sym, now_ms, transport)
+        if q is None:
             continue
+        if len(_QUOTE_CACHE) > 256:
+            _QUOTE_CACHE.clear()
+        _QUOTE_CACHE[sym] = (now_mono, q)
+        request.app.state.ws_hub.publish_tick(sym, float(q["price"]), float(q["price"]), now_ms)
+        out[sym] = q
     return out

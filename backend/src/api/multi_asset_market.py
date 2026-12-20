@@ -33,7 +33,10 @@ from quant_engine.data.contracts import (
 )
 from quant_engine.data.corporate_actions import apply_corporate_actions, load_corporate_actions
 from quant_engine.data.reader import load_candles
-from quant_engine.data.yahoo_data import normalize_yahoo_fx_symbol
+from quant_engine.data.yahoo_data import (
+    YahooChartResult,
+    normalize_yahoo_fx_symbol,
+)
 
 __all__ = [
     "infer_non_binance_route",
@@ -41,6 +44,18 @@ __all__ = [
     "raise_rate_limit_http",
     "resolve_alpaca_credentials",
 ]
+
+
+def _yahoo_meta(y_res: YahooChartResult, yahoo_label: str, backup_label: str) -> dict[str, Any]:
+    """Feed metadata for a Yahoo result or its Sina FX / NSE India backup."""
+    is_backup = y_res.source != "yahoo"
+    return {
+        "provider": y_res.source if is_backup else VENUE_YAHOO,
+        "feedLabel": backup_label if is_backup else yahoo_label,
+        "delayedMinutes": y_res.delayed_minutes,
+        "hasLiveStream": False,
+        "depthNote": y_res.depth_note,
+    }
 
 
 def load_multi_asset_candles(
@@ -85,13 +100,7 @@ def load_multi_asset_candles(
 
         y_sym = normalize_yahoo_fx_symbol(mt5_sym)
         y_res = yahoo_fetch_cached(request, y_sym, interval, start_ms, end_ms)
-        return y_res.df, {
-            "provider": VENUE_YAHOO,
-            "feedLabel": "Yahoo FX (MT5 fallback)",
-            "delayedMinutes": y_res.delayed_minutes,
-            "hasLiveStream": False,
-            "depthNote": y_res.depth_note,
-        }
+        return y_res.df, _yahoo_meta(y_res, "Yahoo FX (MT5 fallback)", "Sina FX (Yahoo fallback)")
 
     if venue == VENUE_ALPACA_STOCKS:
         feed: AlpacaFeed = "sip" if alpaca_feed.strip().lower() == "sip" else "iex"
@@ -162,13 +171,7 @@ def load_multi_asset_candles(
         ):
             y_res = yahoo_fetch_cached(request, venue_symbol.upper(), interval, start_ms, end_ms)
             df = y_res.df
-            meta = {
-                "provider": VENUE_YAHOO,
-                "feedLabel": "Yahoo Equities",
-                "delayedMinutes": y_res.delayed_minutes,
-                "hasLiveStream": False,
-                "depthNote": y_res.depth_note,
-            }
+            meta = _yahoo_meta(y_res, "Yahoo Equities", "NSE India (Yahoo fallback)")
 
         splits, divs = load_corporate_actions(data_dir, venue_symbol)
         if not df.is_empty() and (splits or divs):
@@ -194,8 +197,7 @@ def load_multi_asset_candles(
         y_res = yahoo_fetch_cached(request, venue_symbol.upper(), interval, start_ms, end_ms)
         if not y_res.df.is_empty():
             df = y_res.df
-        y_meta["delayedMinutes"] = y_res.delayed_minutes
-        y_meta["depthNote"] = y_res.depth_note
+        y_meta = _yahoo_meta(y_res, "Yahoo Finance", "NSE India (Yahoo fallback)")
     if asset_class == "equities" and not df.is_empty():
         splits, divs = load_corporate_actions(data_dir, venue_symbol)
         if splits or divs:
