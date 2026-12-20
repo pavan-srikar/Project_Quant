@@ -25,6 +25,7 @@ from quant_engine.data.contracts import (
     normalize_epoch_ms,
     raw_month_parquet_path,
     validate_month,
+    validate_timeframe,
     validate_venue_symbol,
 )
 from quant_engine.data.manifests import (
@@ -38,13 +39,17 @@ BINANCE_VISION_SPOT_BASE = "https://data.binance.vision/data/spot/monthly/klines
 
 
 def build_monthly_kline_urls(
-    venue_symbol: str, month: str, base_url: str = BINANCE_VISION_SPOT_BASE
+    venue_symbol: str,
+    month: str,
+    base_url: str = BINANCE_VISION_SPOT_BASE,
+    interval: str = "1m",
 ) -> tuple[str, str]:
-    """Return (zip_url, checksum_url) for a Binance Vision Spot 1m monthly archive."""
+    """Return (zip_url, checksum_url) for a Binance Vision Spot monthly kline archive."""
     sym = validate_venue_symbol(venue_symbol)
     mon = validate_month(month)
-    filename = f"{sym}-1m-{mon}.zip"
-    zip_url = f"{base_url.rstrip('/')}/{sym}/1m/{filename}"
+    tf = validate_timeframe(interval)
+    filename = f"{sym}-{tf}-{mon}.zip"
+    zip_url = f"{base_url.rstrip('/')}/{sym}/{tf}/{filename}"
     return zip_url, f"{zip_url}.CHECKSUM"
 
 
@@ -73,10 +78,11 @@ def _is_header_row(row: list[str]) -> bool:
 
 
 def parse_kline_zip_bytes(
-    zip_bytes: bytes, *, venue_symbol: str, month: str
+    zip_bytes: bytes, *, venue_symbol: str, month: str, interval: str = "1m"
 ) -> tuple[pl.DataFrame, int]:
-    """Parse a Binance Vision monthly 1m kline ZIP into a normalized DataFrame and gap count."""
+    """Parse a Binance Vision monthly kline ZIP into a normalized DataFrame and gap count."""
     validate_venue_symbol(venue_symbol)
+    tf = validate_timeframe(interval)
     start_ms, end_ms = month_bounds_ms(month)
 
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
@@ -119,7 +125,8 @@ def parse_kline_zip_bytes(
         trade_counts.append(int(float(row[8])))
 
     if not ts_ms:
-        return empty_candles_df(), count_missing_1m_gaps([], month=month)
+        gap_count = count_missing_1m_gaps([], month=month) if tf == "1m" else 0
+        return empty_candles_df(), gap_count
 
     df = (
         pl.DataFrame(
@@ -141,7 +148,7 @@ def parse_kline_zip_bytes(
     )
 
     sorted_ms = df.get_column("ts").dt.timestamp("ms").to_list()
-    gap_count = count_missing_1m_gaps([int(t) for t in sorted_ms], month=month)
+    gap_count = count_missing_1m_gaps([int(t) for t in sorted_ms], month=month) if tf == "1m" else 0
     return df, gap_count
 
 
@@ -168,24 +175,26 @@ def download_month_archive(
     base_url: str = BINANCE_VISION_SPOT_BASE,
     venue: str = VENUE_BINANCE_SPOT,
     force: bool = False,
+    interval: str = "1m",
 ) -> DataManifestEntry:
-    """Download, checksum-verify, parse, and atomically persist one monthly 1m archive.
+    """Download, checksum-verify, parse, and atomically persist one monthly kline archive.
 
     Note: Uses GET exclusively (never HEAD) because data.binance.vision returns
     0-byte 200 responses on HEAD requests.
     """
     sym = validate_venue_symbol(venue_symbol)
     mon = validate_month(month)
-    target_path = raw_month_parquet_path(data_dir, sym, mon, venue=venue)
+    tf = validate_timeframe(interval)
+    target_path = raw_month_parquet_path(data_dir, sym, mon, venue=venue, interval=tf)
 
-    zip_url, checksum_url = build_monthly_kline_urls(sym, mon, base_url=base_url)
+    zip_url, checksum_url = build_monthly_kline_urls(sym, mon, base_url=base_url, interval=tf)
 
     owns_client = client is None
     http = client or httpx.Client(timeout=60.0, follow_redirects=True)
     try:
         if target_path.exists() and not force:
             existing_manifest = load_data_manifest(data_dir)
-            key = DataManifestFile.key_for(venue, sym, "1m", mon)
+            key = DataManifestFile.key_for(venue, sym, tf, mon)
             existing_entry = existing_manifest.entries.get(key)
             if existing_entry is not None and existing_entry.status == "ready":
                 return existing_entry
@@ -194,13 +203,13 @@ def download_month_archive(
             entry = DataManifestEntry(
                 venue=venue,
                 venue_symbol=sym,
-                interval="1m",
+                interval=tf,
                 month=mon,
                 sha256=hashlib.sha256(target_path.read_bytes()).hexdigest(),
                 first_bar_ts=ts_list[0] if ts_list else None,
                 last_bar_ts=ts_list[-1] if ts_list else None,
                 bar_count=len(ts_list),
-                gap_count=count_missing_1m_gaps(ts_list, month=mon),
+                gap_count=count_missing_1m_gaps(ts_list, month=mon) if tf == "1m" else 0,
                 status="ready",
             )
             record_manifest_entry(data_dir, entry)
@@ -219,14 +228,16 @@ def download_month_archive(
         expected_sha = parse_checksum_text(checksum_resp.text)
         zip_sha = verify_sha256(zip_resp.content, expected_sha)
 
-        df, gap_count = parse_kline_zip_bytes(zip_resp.content, venue_symbol=sym, month=mon)
+        df, gap_count = parse_kline_zip_bytes(
+            zip_resp.content, venue_symbol=sym, month=mon, interval=tf
+        )
         atomic_write_parquet(df, target_path)
 
         ts_list = [int(t) for t in df.get_column("ts").dt.timestamp("ms").to_list()]
         entry = DataManifestEntry(
             venue=venue,
             venue_symbol=sym,
-            interval="1m",
+            interval=tf,
             month=mon,
             sha256=zip_sha,
             first_bar_ts=ts_list[0] if ts_list else None,
@@ -252,8 +263,9 @@ def download_months_range(
     base_url: str = BINANCE_VISION_SPOT_BASE,
     venue: str = VENUE_BINANCE_SPOT,
     force: bool = False,
+    interval: str = "1m",
 ) -> list[DataManifestEntry]:
-    """Download an inclusive range of YYYY-MM monthly archives."""
+    """Download an inclusive range of YYYY-MM monthly archives for the given interval."""
     months = iter_months(start_month, end_month)
     owns_client = client is None
     http = client or httpx.Client(timeout=60.0, follow_redirects=True)
@@ -269,6 +281,7 @@ def download_months_range(
                     base_url=base_url,
                     venue=venue,
                     force=force,
+                    interval=interval,
                 )
             )
         return entries

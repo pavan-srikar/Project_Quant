@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from dataclasses import asdict
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -21,7 +20,7 @@ from quant_engine.backtest import (
     save_backtest_artifacts,
     verify_vectorized_prefix_canary,
 )
-from quant_engine.data import fetch_rest_candles, load_candles
+from quant_engine.data import load_candles
 from quant_engine.data.futures_data import (
     assert_futures_prerequisites,
     futures_symbol_dir,
@@ -61,23 +60,14 @@ def _run_payload(payload: dict[str, Any]) -> dict[str, Any]:
         start_ts=start_ts,
         end_ts=end_ts,
     )
-    used_rest_fallback = False
-    if df.is_empty() and "PYTEST_CURRENT_TEST" not in os.environ:
-        df = fetch_rest_candles(
-            venue_symbol,
-            interval=interval,
-            venue=venue,
-            limit=1000,
-            start_ms=int(start_ts.timestamp() * 1000),
-            end_ms=int(end_ts.timestamp() * 1000),
-        )
-        if df.is_empty():
-            df = fetch_rest_candles(venue_symbol, interval=interval, venue=venue, limit=1000)
-        used_rest_fallback = not df.is_empty()
+    # Backtests run strictly on locally downloaded Parquet data — never live REST.
     if df.is_empty():
-        raise ValueError(f"No candles available for {venue}:{venue_symbol} {interval}")
+        raise ValueError(
+            f"No local candles for {venue}:{venue_symbol} {interval} "
+            f"in {start_ts.date()}..{end_ts.date()} — download data first"
+        )
 
-    if payload.get("enforce_universe", True) and not used_rest_fallback:
+    if payload.get("enforce_universe", True):
         assert_symbol_in_universe_at_start(data_dir, venue_symbol, start_ts, venue=venue)
 
     instrument = InstrumentSpec(

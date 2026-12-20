@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -70,7 +69,7 @@ def run_research_payload(payload: dict[str, Any]) -> dict[str, Any]:
         alignment = str(params.get("alignment", "intersection"))
         start_ts = datetime.fromisoformat(str(payload["start_ts"])).astimezone(UTC)
         end_ts = datetime.fromisoformat(str(payload["end_ts"])).astimezone(UTC)
-        allow_rest = "PYTEST_CURRENT_TEST" not in os.environ
+        allow_rest = False  # research runs only on downloaded local Parquet data
 
         venues = {str(item.get("venue", venue)) for item in raw_specs} if raw_specs else {venue}
         asset_classes = (

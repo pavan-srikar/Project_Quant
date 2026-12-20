@@ -43,7 +43,11 @@ src/
 │   ├── OrderRiskAnalysis.tsx        # Spot v1 notional value, 10 bps taker fee & TP/SL summary
 │   └── types.ts                     # Order form state models and validation types
 ├── pages/trading/backtester/        # Backtester, Research, Script Editor, Live & Multi-Asset UI (<300 lines each)
+│   ├── BacktesterView.tsx           # Full-screen Backtester workspace (header, symbol picker, Download Data, Live Chart exit)
 │   ├── BacktesterPanel.tsx          # Backtest / Frontier / Futures & Risk Guard / Multi-Asset coordinator
+│   ├── CoverageBar.tsx              # Local-data coverage banner (ready vs missing months + On disk summary)
+│   ├── DownloadDataDialog.tsx       # Binance Vision crypto data download modal (symbol/interval/months/force)
+│   ├── DownloadProgress.tsx         # Per-month download job status chips
 │   ├── StrategyRunForm.tsx          # Compact strategy/interval/date/parameter launcher form
 │   ├── BacktestResultsView.tsx      # Metrics cards, equity & drawdown SVGs, fills table & Monte Carlo
 │   ├── MonteCarloView.tsx           # Trade reshuffle, block bootstrap & slippage fan/quantiles UI
@@ -110,7 +114,10 @@ All paper trades execute server-side in FastAPI (`/api/paper/orders`, `/api/pape
    - `OrderRiskAnalysis.tsx`: Displays `Spot Notional (1×)` and `Est. Taker Fee` (10 bps) alongside SL/TP projection.
 2. **Trading Dialogs (`src/components/trading-dialogs/`)**:
    - `PositionModifyDialog.tsx` (`ModifyTpSlTab`, `PartialCloseTab`) and `OrderConfirmDialog.tsx` operate directly against `/api/paper/*` through `backendClient.ts` using Spot `1×` notional/fee math.
-3. **Backtester, Research & Script Editor UI (`src/pages/trading/backtester/`, Bottom Panel -> `Backtester` tab)**:
+3. **Backtester, Research & Script Editor UI (`src/pages/trading/backtester/`, full-screen view opened from the full-height left workspace rail)**:
+   - The left rail (`LeftSidebar.tsx` + `useWorkspaceMode.ts`, rendered at page level in `TradingPage` so it extends to the top) holds the candlestick (Live Chart) and flask (`BacktesterView.tsx`) buttons; `BacktesterView` hosts a crypto-spot symbol picker, `CoverageBar.tsx`, `DownloadDataDialog.tsx` and the existing `BacktesterPanel.tsx`. Backtester was removed from the bottom panel tabs.
+   - **Local data only**: `CoverageBar` compares downloaded months (`GET /api/data/coverage?symbol=`) with the selected start/end window (1m partitions win, else direct-interval partitions — same rule as `load_candles`). `POST /api/backtests` returns `409 NO_LOCAL_DATA` with `missing_months` when coverage is incomplete; the fenced worker `job_runner.py` never calls live REST, and research jobs (`research_runner.py`) disable REST fallback too. An incomplete window is blocked in the UI with a "Download Data" hint.
+   - **Crypto data download**: `DownloadDataDialog.tsx` posts `{symbol, interval, start_month, end_month, force}` to `POST /api/data/download`, polls `GET /api/data/download/{job_id}` every 700 ms, and renders per-month chips (`DownloadProgress.tsx`). Interval options are the 8 app timeframes (`1m…1w`); files land as `data/candles/binance_spot/{SYM}/{tf}/{YYYY-MM}.parquet` via Binance Vision monthly zips (checksum-verified, existing months skipped unless `force`).
    - Fetches built-in & custom strategies from `GET /api/scripts`, lets users author/validate/save/delete custom vectorized strategies via `PythonScriptModal.tsx` (`/api/scripts/validate`, `POST/PUT/DELETE /api/scripts`) gated by the strict AST allowlist in `quant_sdk/safety.py` and sandbox `RLIMIT_CPU`/`RLIMIT_AS`/byte-cap limits in `worker/sandbox.py`.
    - Submits backtest (`POST /api/backtests`) and Phase 5 research jobs (`POST /api/research/monte-carlo` with seeded `numba`-accelerated `trade_reshuffle` / `block_bootstrap` / `slippage_sensitivity` across 1k–10k paths; `POST /api/research/efficient-frontier` via `duckdb` Parquet UTC-day SQL `INNER JOIN` + `scipy.optimize.minimize` SLSQP) onto the shared fenced `backtest_runs` Postgres worker queue (`job_type` column added in `0002_phase5_research_jobs`).
    - Clicking `Markers On` / `Markers Off` toggles B/S fill markers on the candle chart via `src/pages/trading/chart/useBacktestMarkers.ts` without modifying `priceScale("right").autoScale`, `timeScale.rightOffset`, visible logical range, or chart `colors`.

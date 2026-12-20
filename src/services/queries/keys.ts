@@ -23,4 +23,7 @@ export const queryKeys = {
   replay: {
     session: (accountId: string, date: string) => ["replay", "session", accountId, date] as const,
   },
+  data: {
+    coverage: (symbol: string) => ["data", "coverage", symbol] as const,
+  },
 } as const;

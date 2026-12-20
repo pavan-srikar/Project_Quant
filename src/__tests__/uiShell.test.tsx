@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, renderHook, act, fireEvent, screen, cleanup } from "@testing-library/react";
 import { useTradingShortcuts } from "../pages/trading-page/useTradingShortcuts.ts";
 import { useTradingLayoutResize } from "../pages/trading-page/useTradingLayoutResize.ts";
+import { useWorkspaceMode } from "../pages/trading-page/useWorkspaceMode.ts";
+import { LeftSidebar } from "../pages/trading-page/LeftSidebar.tsx";
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx";
 import { MarketClosedBanner } from "../pages/trading/MarketClosedBanner.tsx";
 import { useTradingStore } from "../services/store.tsx";
@@ -144,6 +146,58 @@ describe("useTradingLayoutResize", () => {
     act(() => result.current.handleBottomTabChange("positions"));
     expect(result.current.bottomTab).toBe("positions");
     expect(result.current.isBottomCollapsed).toBe(false);
+  });
+});
+
+describe("useWorkspaceMode & LeftSidebar", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it("switches chart/backtest mode and persists it to localStorage", () => {
+    const { result } = renderHook(() => useWorkspaceMode());
+    expect(result.current.mode).toBe("chart");
+
+    act(() => result.current.setMode("backtest"));
+    expect(result.current.mode).toBe("backtest");
+    expect(localStorage.getItem("workspaceMode")).toBe("backtest");
+
+    act(() => result.current.setMode("chart"));
+    expect(result.current.mode).toBe("chart");
+    expect(localStorage.getItem("workspaceMode")).toBe("chart");
+
+    cleanup();
+    localStorage.setItem("workspaceMode", "backtest");
+    const restored = renderHook(() => useWorkspaceMode());
+    expect(restored.result.current.mode).toBe("backtest");
+  });
+
+  it("renders Live Chart + Backtester buttons with active state and fires onSelectMode", () => {
+    const onSelect = vi.fn();
+    const { rerender } = render(<LeftSidebar mode="chart" onSelectMode={onSelect} />);
+    const chartBtn = screen.getByRole("button", { name: "Live Chart" });
+    const backtestBtn = screen.getByRole("button", { name: "Backtester" });
+    expect(chartBtn).toHaveAttribute("aria-pressed", "true");
+    expect(backtestBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(backtestBtn);
+    expect(onSelect).toHaveBeenCalledWith("backtest");
+    fireEvent.click(chartBtn);
+    expect(onSelect).toHaveBeenCalledWith("chart");
+
+    rerender(<LeftSidebar mode="backtest" onSelectMode={onSelect} />);
+    expect(screen.getByRole("button", { name: "Backtester" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Live Chart" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 });
 

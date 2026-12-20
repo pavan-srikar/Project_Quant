@@ -53,9 +53,15 @@ test("full-stack Spot market order, partial close, reload persistence & Backtest
   // Cleanup open E2E test position
   await page.request.post("/api/paper/positions/close-all");
 
-  // 3. Backtester UI: run SMA Crossover over downloaded 2025-01..2025-03 BTCUSDT data & plot markers
-  await page.getByRole("button", { name: "Backtester", exact: true }).first().click();
+  // 3. Backtester view: entered from the left sidebar (replaces live chart), runs on local data
+  await page.getByRole("button", { name: "Backtester" }).click();
+  await expect(page.getByTestId("backtester-view")).toBeVisible();
   await expect(page.getByTestId("backtester-panel")).toBeVisible();
+  // download dialog opens and closes from the backtest view header
+  await page.getByTestId("open-download-data").click();
+  await expect(page.getByTestId("download-data-dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Close download dialog" }).click();
+  await expect(page.getByTestId("download-data-dialog")).toBeHidden();
   await page.getByRole("button", { name: /Run Backtest/ }).click();
   await expect(page.getByText(/status: succeeded/i)).toBeVisible({ timeout: 25_000 });
   await expect(page.getByText("Sharpe (√365)")).toBeVisible();

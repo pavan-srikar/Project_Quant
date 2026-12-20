@@ -18,7 +18,9 @@ from quant_engine import ENGINE_VERSION
 from quant_engine.backtest import SDK_VERSION
 from quant_engine.data import (
     CLEANER_VERSION,
+    DataManifestFile,
     compute_manifest_hash,
+    iter_months,
     load_data_manifest,
     validate_timeframe,
 )
@@ -82,6 +84,34 @@ def _run_to_dict(row: BacktestRunRow) -> dict[str, Any]:
     }
 
 
+def _covered_months(
+    manifest: DataManifestFile,
+    venue: str,
+    venue_symbol: str,
+    interval: str,
+    months: list[str],
+) -> set[str]:
+    covered: set[str] = set()
+    for mon in months:
+        entry = manifest.entries.get(DataManifestFile.key_for(venue, venue_symbol, interval, mon))
+        if entry is not None and entry.status == "ready" and entry.bar_count > 0:
+            covered.add(mon)
+    return covered
+
+
+def _missing_local_months(
+    manifest: DataManifestFile,
+    venue: str,
+    venue_symbol: str,
+    tf: str,
+    months: list[str],
+) -> list[str]:
+    """Mirror load_candles source selection: 1m partitions win, else direct tf partitions."""
+    one_min = _covered_months(manifest, venue, venue_symbol, "1m", months)
+    source = one_min if one_min else _covered_months(manifest, venue, venue_symbol, tf, months)
+    return [m for m in months if m not in source]
+
+
 @router.get("/backtests")
 def list_backtests(request: Request) -> list[dict[str, Any]]:
     factory = _session_factory(request)
@@ -120,12 +150,14 @@ def submit_backtest(body: CreateBacktestRequest, request: Request) -> dict[str, 
 
         instrument_ids: list[str] = []
         venue = "binance_spot"
+        venue_symbols: list[str] = []
         taker_fee_bps = "10"
         for sym in body.symbols:
             inst = resolve_instrument(session, sym, venue=body.venue)
             if inst is None:
                 raise HTTPException(status_code=404, detail=f"Unknown symbol '{sym}'")
             instrument_ids.append(inst.id)
+            venue_symbols.append(inst.venue_symbol)
             venue = inst.venue
             taker_fee_bps = str(inst.taker_fee_bps)
             if venue == "binance_futures":
@@ -133,6 +165,25 @@ def submit_backtest(body: CreateBacktestRequest, request: Request) -> dict[str, 
                     assert_futures_prerequisites(data_dir, inst.venue_symbol)
                 except FuturesDataMissingError as exc:
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        # Backtests run strictly on downloaded local data — fail fast when coverage is missing.
+        end_month = end_ts.strftime("%Y-%m")
+        months = iter_months(start_month, end_month)
+        missing = _missing_local_months(
+            load_data_manifest(data_dir), venue, venue_symbols[0], tf, months
+        )
+        if missing:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "NO_LOCAL_DATA",
+                    "message": (
+                        f"Missing downloaded data for {venue_symbols[0]} {tf} "
+                        f"({', '.join(missing)}) — download it in the Backtester first."
+                    ),
+                    "missing_months": missing,
+                },
+            )
 
         snap_rows = (
             session.execute(

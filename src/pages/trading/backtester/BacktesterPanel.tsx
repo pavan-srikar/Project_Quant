@@ -13,6 +13,7 @@ import { LiveRiskOpsTab } from "./LiveRiskOpsTab.tsx";
 import { MultiAssetBridgeTab } from "./MultiAssetBridgeTab.tsx";
 import { PortfolioFrontierPanel } from "./PortfolioFrontierPanel.tsx";
 import { PythonScriptModal } from "./PythonScriptModal.tsx";
+import { CoverageBar } from "./CoverageBar.tsx";
 import { StrategyRunForm } from "./StrategyRunForm.tsx";
 import type { ChartBacktestOverlay } from "./types.ts";
 
@@ -177,6 +178,12 @@ export function BacktesterPanel({
         <MultiAssetBridgeTab selectedSymbol={selectedSymbol} />
       ) : (
         <>
+          <CoverageBar
+            symbol={selectedSymbol}
+            interval={interval}
+            startDate={startDate}
+            endDate={endDate}
+          />
           <StrategyRunForm
             selectedSymbol={selectedSymbol}
             scripts={scripts}

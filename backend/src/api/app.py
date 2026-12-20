@@ -14,8 +14,10 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.config import AppConfig
+from api.data_download_jobs import DownloadJobRegistry
 from api.market_hub import MarketWsHub
 from api.routes_backtests import router as backtests_router
+from api.routes_data import router as data_router
 from api.routes_futures import router as futures_router
 from api.routes_live import router as live_router
 from api.routes_market import router as market_router
@@ -121,6 +123,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app_instance.state.engine = engine
     app_instance.state.session_factory = session_factory
     app_instance.state.ws_hub = ws_hub
+    app_instance.state.download_jobs = DownloadJobRegistry()
 
     app_instance.add_middleware(
         CORSMiddleware,
@@ -131,6 +134,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     )
 
     app_instance.include_router(market_router)
+    app_instance.include_router(data_router)
     app_instance.include_router(scripts_router)
     app_instance.include_router(backtests_router)
     app_instance.include_router(research_router)

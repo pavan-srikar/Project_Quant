@@ -1,5 +1,4 @@
-import { Activity, Bot, Clock, FlaskConical, History, TrendingUp } from "lucide-react";
-import { BacktesterPanel } from "../backtester/BacktesterPanel.tsx";
+import { Activity, Bot, Clock, History, TrendingUp } from "lucide-react";
 import { INDICATOR_REGISTRY } from "../../../lib/indicators.ts";
 import { BottomIndicatorsPanel } from "../BottomIndicatorsPanel.tsx";
 import { useAuthStore, useTradingStore } from "../../../services/store.tsx";
@@ -48,8 +47,6 @@ export function BottomPanel({
   mainChart,
   isCollapsed = false,
   onToggleCollapse,
-  selectedSymbol = "BTCUSD",
-  onBacktestOverlayChange,
 }: BottomPanelProps) {
   const isDemo = useAuthStore((s) => s.isDemo);
   const cancelOrder = useCancelOrder();
@@ -164,7 +161,6 @@ export function BottomPanel({
     { key: "positions", label: "Positions", icon: TrendingUp, count: openPositions.length },
     { key: "orders", label: "Orders", icon: Clock, count: pendingOrders.length },
     { key: "history", label: "Trade History", icon: History },
-    { key: "backtest", label: "Backtester", icon: FlaskConical },
     // { key: "journal", label: "Journal", icon: BookOpen }, // hidden pending QA (PS-285)
     ...(aiTraderEnabled ? [{ key: "ai-trader" as const, label: "AI Trader", icon: Bot }] : []),
   ];
@@ -213,13 +209,6 @@ export function BottomPanel({
           />
         )}
         {tab === "history" && <TradeHistoryTable accountId={accountId} />}
-        {tab === "backtest" && (
-          <BacktesterPanel
-            selectedSymbol={selectedSymbol}
-            timeframe={timeframe}
-            onOverlayChange={onBacktestOverlayChange}
-          />
-        )}
         {tab === "journal" && (
           <TradeJournalPanel
             entries={journalEntries}

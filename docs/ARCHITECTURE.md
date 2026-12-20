@@ -14,9 +14,9 @@ Use this index to jump straight to the dedicated documentation and exact source 
 | **Chart Viewport & Lifecycle** | [docs/CHART_ENGINE.md](./CHART_ENGINE.md) | `src/pages/trading/chart/` | `ChartPanel.tsx`, `chartConfig.ts`, `chartFraming.ts` |
 | **Drawing Tools & Chart Plugins** | [docs/DRAWINGS_AND_PLUGINS.md](./DRAWINGS_AND_PLUGINS.md) | `src/lib/chart-plugins/` | `drawing-tools/manager.ts`, `heatmap/`, `footprint/` |
 | **Technical Indicators & Pine Script** | [docs/INDICATORS.md](./INDICATORS.md) | `src/lib/indicators/`, `src/lib/pinescript/`, `src/pages/trading/bottom-indicators/`, `src/pages/trading/` | `useIndicators.ts`, `useIndicatorsBuiltins.ts`, `useIndicatorsPineApply.ts`, `pineWorker.ts`, `pineMigrator.ts`, `preloaded/`, `BottomIndicatorsPanel.tsx` |
-| **Paper Trading, Orders & Dialogs** | [docs/TRADING_ENGINE.md](./TRADING_ENGINE.md) | `backend/src/brokers/`, `mt5_bridge/`, `backend/src/api/routes_{paper*,research,scripts,live*,futures,multi_asset,mt5}.py`, `src/pages/trading/order-panel/`, `src/pages/trading/backtester/`, `src/components/trading-dialogs/` | `brokers/{paper,risk_guard,binance_live,mt5_adapter}.py`, `OrderPanel.tsx`, `BacktesterPanel.tsx`, `MonteCarloView.tsx`, `PortfolioFrontierPanel.tsx`, `PythonScriptModal.tsx`, `LiveRiskOpsTab.tsx`, `MultiAssetBridgeTab.tsx`, `useTradingActions.ts` |
+| **Paper Trading, Orders & Dialogs** | [docs/TRADING_ENGINE.md](./TRADING_ENGINE.md) | `backend/src/brokers/`, `mt5_bridge/`, `backend/src/api/routes_{paper*,research,scripts,backtests,data,live*,futures,multi_asset,mt5}.py`, `src/pages/trading/order-panel/`, `src/pages/trading/backtester/`, `src/components/trading-dialogs/` | `brokers/{paper,risk_guard,binance_live,mt5_adapter}.py`, `OrderPanel.tsx`, `BacktesterView.tsx`, `BacktesterPanel.tsx`, `DownloadDataDialog.tsx`, `MonteCarloView.tsx`, `PortfolioFrontierPanel.tsx`, `PythonScriptModal.tsx`, `LiveRiskOpsTab.tsx`, `MultiAssetBridgeTab.tsx`, `useTradingActions.ts` |
 | **Market Data, Repository & Feeds** | [docs/DATA_LAYER.md](./DATA_LAYER.md) | `src/services/market-data/`, `src/services/api/`, `src/services/queries/`, `src/services/stores/` | `backendClient.ts`, `candleRepository.ts`, `useTradingStore.ts`, `MarketDataBridge.tsx` |
-| **UI Layout, Toolbar, Panels & Theme** | [docs/UI_AND_STYLING.md](./UI_AND_STYLING.md) | `src/pages/trading-page/`, `src/pages/trading/`, `src/styles/`, `src/components/mobile-trading/` | `TradingPage.tsx`, `ChartToolbar.tsx`, `global.css` |
+| **UI Layout, Toolbar, Panels & Theme** | [docs/UI_AND_STYLING.md](./UI_AND_STYLING.md) | `src/pages/trading-page/`, `src/pages/trading/`, `src/styles/`, `src/components/mobile-trading/` | `TradingPage.tsx`, `LeftSidebar.tsx`, `useWorkspaceMode.ts`, `ChartToolbar.tsx`, `global.css` |
 | **Historical Replay** | [docs/REPLAY_SYSTEM.md](./REPLAY_SYSTEM.md) | `src/pages/trading/` (Replay hooks & HUD) | `useReplayPlayback.ts`, `ReplayScrubber.tsx`, `ReplayHUD.tsx` |
 | **Watchlist & Symbol Search** | [docs/WATCHLIST_AND_SEARCH.md](./WATCHLIST_AND_SEARCH.md) | `src/pages/trading/watchlist/`, `src/components/symbol-search/` | `WatchlistPanel.tsx`, `SymbolSearchModal.tsx`, `watchlistSlice.ts` |
 | **Critical Gotchas & Bug Solutions** | [docs/GOTCHAS_AND_LESSONS.md](./GOTCHAS_AND_LESSONS.md) | Cross-cutting traps, subtle bugs, and proven fixes | Canvas crashes, stale closures, layout race conditions |
@@ -47,7 +47,9 @@ Project Quant is a high-performance in-browser quantitative trading terminal bui
 │  ├── ChartPanel         ── Candlesticks, volume, price lines, plugins  │
 │  ├── DrawingOverlay     ── Floating toolbars, drawing property dialogs │
 │  ├── BottomIndicators   ── Sub-chart oscillators (RSI, MACD, STOCH)    │
-│  ├── BottomPanel        ── Positions, active orders, trade history & Backtester │
+│  ├── Top Toolbar        ── Workspace switch (Live Chart ↔ Backtester)  │
+│  ├── BacktesterView     ── Full-screen local-data backtester workspace  │
+│  ├── BottomPanel        ── Indicators, positions, orders, history, AI   │
 │  ├── WatchlistPanel     ── Live market quotes, bid/ask, % change       │
 │  └── OrderPanel         ── Spot v1 MARKET order placement & risk       │
 ├────────────────────────────────────────────────────────────────────────┤

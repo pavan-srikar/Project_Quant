@@ -8,6 +8,7 @@ import {
 import { useAiTraderEnabled, useSymbols } from "../../services/queries.ts";
 import type { Candle } from "../../services/schemas.ts";
 import { useTradingStore } from "../../services/store.tsx";
+import { LeftSidebar } from "./LeftSidebar.tsx";
 import { MobileTradingSection } from "./MobileTradingSection.tsx";
 import { TradingCenterView } from "./TradingCenterView.tsx";
 import { TradingDialogContainer } from "./TradingDialogContainer.tsx";
@@ -19,6 +20,7 @@ import { useTradingJournal } from "./useTradingJournal.ts";
 import { useTradingLayoutResize } from "./useTradingLayoutResize.ts";
 import { useTradingPageData } from "./useTradingPageData.ts";
 import { useTradingShortcuts } from "./useTradingShortcuts.ts";
+import { useWorkspaceMode } from "./useWorkspaceMode.ts";
 import type { ChartBacktestOverlay } from "../trading/backtester/types.ts";
 
 export function TradingPage() {
@@ -34,6 +36,8 @@ export function TradingPage() {
 
   // Layout resize state
   const layout = useTradingLayoutResize();
+  // Chart vs full-screen Backtester workspace mode
+  const workspace = useWorkspaceMode();
 
   // Main chart reference & allCandles
   const [mainChart, setMainChart] = useState<IChartApi | null>(null);
@@ -114,7 +118,13 @@ export function TradingPage() {
   const isDark = !document.documentElement.classList.contains("light");
 
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-[#131722] text-neutral-200">
+    <div className="flex h-full overflow-hidden bg-[#131722] text-neutral-200">
+      {/* Full-height left workspace rail — spans the top toolbar and workspace rows */}
+      <LeftSidebar mode={workspace.mode} onSelectMode={workspace.setMode} />
+
+      <div className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
+      {workspace.mode === "chart" && (
+        <>
       {/* ── Mobile Account Bar (small screens only) ────── */}
       <MobileTradingSection
         account={pageData.account}
@@ -170,9 +180,12 @@ export function TradingPage() {
         chartType={chartPrefs.chartType}
         onChartTypeChange={(type) => updateChartPreferences({ chartType: type })}
       />
+        </>
+      )}
 
       {/* ── Main Layout ──────────────────────────────────── */}
       <TradingCenterView
+        workspaceMode={workspace.mode}
         layout={layout}
         chartControls={chartControls}
         tradingActions={tradingActions}
@@ -201,6 +214,7 @@ export function TradingPage() {
         backtestOverlay={backtestOverlay}
         onBacktestOverlayChange={setBacktestOverlay}
       />
+      </div>
 
       {/* Dialogs */}
       <TradingDialogContainer

@@ -11,6 +11,8 @@ src/
 ├── pages/
 │   ├── trading-page/                 # Master page layout coordinator (<280 lines each)
 │   │   ├── TradingPage.tsx           # Assembles header, main center view, and right sidebar
+│   │   ├── LeftSidebar.tsx           # Full-height left rail with the Live Chart + Backtester icon buttons
+│   │   ├── useWorkspaceMode.ts       # chart | backtest workspace mode, persisted in localStorage "workspaceMode"
 │   │   ├── TradingPageHeader.tsx     # Brand header wrapper, MarketClosedBanner & FeedStatusBanner (HTTP 429 countdown + delay pill)
 │   │   ├── TradingMainArea.tsx       # Center area hosting tool rail, chart, bottom indicators
 │   │   ├── TradingCenterView.tsx     # Main chart canvas and bottom indicator splitters
@@ -70,12 +72,16 @@ src/
 │       │   └── templateSerializer.ts # JSON serializer for indicators and chart options
 │       └── bottom-panel/             # Bottom tabbed tray (<270 lines each)
 │           ├── BottomPanel.tsx       # Tray coordinator with minimize/maximize toggles
-│           ├── BottomPanelTabBar.tsx # Tab bar with badge counters (Positions, Orders, Backtester, etc.)
+│           ├── BottomPanelTabBar.tsx # Tab bar with badge counters (Positions, Orders, Trade History, etc.)
 │           ├── OrdersTab.tsx         # Active working orders table with cancel buttons
 │           ├── PositionsTab.tsx      # Open positions table with live PnL & TP/SL inputs
 │           └── TradeHistoryTable.tsx # Historical ledger of closed trades and fees
 │       └── backtester/               # Strategy Backtester, Monte Carlo, Frontier, Risk & Multi-Asset UI (<300 lines each)
+│           ├── BacktesterView.tsx    # Full-screen backtest workspace (replaces live chart): symbol picker, Download Data, Live Chart exit
 │           ├── BacktesterPanel.tsx   # Main Backtester, Frontier, Futures & Multi-Asset coordinator
+│           ├── CoverageBar.tsx       # Local-data coverage banner (ready vs missing months for the selected window)
+│           ├── DownloadDataDialog.tsx # Binance Vision crypto download modal (symbol/interval/month range, force, polling)
+│           ├── DownloadProgress.tsx  # Per-month download status chips for an active job
 │           ├── StrategyRunForm.tsx   # Compact backtest launch controls card
 │           ├── BacktestResultsView.tsx # Equity/drawdown SVGs, fills table & Monte Carlo section
 │           ├── MonteCarloView.tsx    # Trade reshuffle, block bootstrap & slippage fan/table UI
@@ -121,14 +127,12 @@ src/
 
 ## 2. Layout Structure & Resizing (`src/pages/trading-page/`)
 
-The terminal utilizes a three-column CSS flex layout:
-1. **Left Drawing Rail**: Fixed width (48px default, 36px compact).
-2. **Center Main Area**:
-   - `ChartToolbar`: Top toolbar strip (`px-3 py-1.5`, horizontal scroll on mobile, wrap on desktop).
-   - `ChartPanel`: Takes remaining height or splits with `BottomIndicatorsPanel`.
-   - Draggable horizontal splitter: Adjusted via `useTradingLayoutResize.ts`, persisted in `localStorage`.
-   - `BottomPanel`: Tabbed tray (Positions, Orders, History) with minimize toggle.
-3. **Right Sidebar**:
+The terminal utilizes a full-height left workspace rail beside a column holding the top toolbar and the two-column workspace (chart+right panel):
+1. **Workspace Rail (`LeftSidebar.tsx`, `useWorkspaceMode.ts`)**: 44px full-height rail rendered at page level in `TradingPage` (so it extends to the very top alongside the toolbar) with two square icon buttons — Live Chart (candlestick) then Backtester (flask). Clicking sets `workspaceMode` (`chart` | `backtest`, persisted in `localStorage`, active icon highlighted). In `backtest` mode the live header, chart, bottom panel and right sidebar unmount and `BacktesterView` fills the workspace (local-data-only backtests). Click the candlestick icon to return.
+2. **Top Toolbar**: `ChartToolbar` strip (`px-3 py-1.5`, horizontal scroll on mobile, wrap on desktop); `ChartPanel` fills remaining height or splits with `BottomIndicatorsPanel` via the draggable horizontal splitter (`useTradingLayoutResize.ts`, persisted in `localStorage`).
+   - `BottomPanel`: Tabbed tray (Indicators, Positions, Orders, Trade History, AI Trader) with minimize toggle. Backtester is no longer a bottom tab — it lives in the left workspace rail.
+3. **Drawing Rail**: Floating tools overlay inside the chart (48px default, 36px compact).
+4. **Right Sidebar**:
    - Resizable width ($260\text{px}$ up to `Math.min(750, window.innerWidth - 350)`), draggable divider with unmount cleanup.
    - Hosts `WatchlistPanel`, `OrderPanel`, `DOMPanel`, or `AiTraderPanel`.
 

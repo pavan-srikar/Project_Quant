@@ -76,7 +76,6 @@ export interface TradingMainAreaProps {
   onUpdateJournal: (id: string, data: UpdateJournalEntryInput) => void;
   onDeleteJournal: (id: string) => void;
   backtestOverlay?: ChartBacktestOverlay | null;
-  onBacktestOverlayChange?: (overlay: ChartBacktestOverlay | null) => void;
 }
 
 export function TradingMainArea({
@@ -136,7 +135,6 @@ export function TradingMainArea({
   onUpdateJournal,
   onDeleteJournal,
   backtestOverlay,
-  onBacktestOverlayChange,
 }: TradingMainAreaProps) {
   const hasActiveBelowIndicators = activeIndicators.some((t) => {
     const cfg = INDICATOR_REGISTRY.find(
@@ -234,8 +232,6 @@ export function TradingMainArea({
         onCreateJournal={onCreateJournal}
         onUpdateJournal={onUpdateJournal}
         onDeleteJournal={onDeleteJournal}
-        selectedSymbol={selectedSymbol}
-        onBacktestOverlayChange={onBacktestOverlayChange}
       />
     </div>
   );

@@ -49,7 +49,7 @@ const SUBSYSTEMS = [
     name: "Data Layer",
     code: true,
     match:
-      /^src\/(services\/(market-data\/|api\/|api\.ts|ws\.ts|queries\/)|components\/(market-data-bridge\/|MarketDataBridge\.tsx|ConnectionIndicator\.tsx))/,
+      /^src\/(lib\/dataCoverage\.ts|services\/(market-data\/|api\/|api\.ts|ws\.ts|queries\/)|components\/(market-data-bridge\/|MarketDataBridge\.tsx|ConnectionIndicator\.tsx))/,
   },
   {
     name: "Watchlist & Symbol Search",
