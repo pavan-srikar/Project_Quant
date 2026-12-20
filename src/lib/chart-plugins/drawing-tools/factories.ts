@@ -145,6 +145,17 @@ export function buildNew(
       pocColor: "#ea3943",
     };
   }
+  if (tool === "anchored-vwap") {
+    return {
+      ...base,
+      type: "anchored-vwap",
+      color: "#42a5f5",
+      time: p1.time,
+      price: p1.price,
+      bandMult: 2,
+      bandColor: "#42a5f5",
+    };
+  }
   if (tool === "text") return { ...two, type: "text", text: "Text" };
   if (tool === "rectangle") return { ...two, type: "rectangle", width: 0 };
   return { ...two, type: tool as DrawingType };

@@ -18,6 +18,7 @@ import {
   TrendingUp,
   Triangle,
   Type,
+  Waves,
 } from "lucide-react";
 import type { DrawingTool } from "./constants.ts";
 
@@ -79,6 +80,7 @@ export const DRAWING_TOOLS_LIST: DrawingToolMeta[] = [
     label: "Fixed Range Volume Profile",
     shortcut: "",
   },
+  { tool: "anchored-vwap", icon: Waves, label: "Anchored VWAP", shortcut: "" },
   { tool: "measure", icon: Ruler, label: "Measure", shortcut: "Alt+M" },
 ];
 

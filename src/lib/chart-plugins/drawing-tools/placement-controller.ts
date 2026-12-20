@@ -56,7 +56,12 @@ export class PlacementController {
     e.preventDefault();
     e.stopPropagation();
 
-    if (tool === "horizontal" || tool === "vertical" || tool === "text") {
+    if (
+      tool === "horizontal" ||
+      tool === "vertical" ||
+      tool === "text" ||
+      tool === "anchored-vwap"
+    ) {
       this.commitDrawing(this.makeNewDrawing(tool, pt, pt));
       return;
     }

@@ -5,6 +5,7 @@ import { timeToX, type ResolveCtx } from "./coords";
 import { resolveFibLevels } from "./resolve-fibonacci";
 import { trendlineSegment, trendlineStats } from "./resolve-trendline";
 import { resolveVolumeProfile } from "./resolve-volume-profile";
+import { resolveAnchoredVwap } from "./resolve-avwap";
 
 /** Convert a drawing's data-space anchors into pane pixel coordinates. */
 export function resolveEntry(d: DrawingLine, ctx: ResolveCtx, state: EntryState): ResolvedEntry {
@@ -162,6 +163,11 @@ export function resolveEntry(d: DrawingLine, ctx: ResolveCtx, state: EntryState)
   }
   if (d.type === "fixed-range-volume-profile") {
     entry.volumeProfile = resolveVolumeProfile(d, ctx);
+  }
+  if (d.type === "anchored-vwap") {
+    entry.avwap = resolveAnchoredVwap(d, ctx);
+    if (entry.avwap?.anchorX != null) entry.x1 = entry.avwap.anchorX;
+    if (entry.avwap?.anchorY != null) entry.y1 = entry.avwap.anchorY;
   }
   return entry;
 }

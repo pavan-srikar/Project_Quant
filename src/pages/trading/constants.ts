@@ -131,7 +131,8 @@ export type DrawingTool =
   | "long-position"
   | "short-position"
   | "measure"
-  | "fixed-range-volume-profile";
+  | "fixed-range-volume-profile"
+  | "anchored-vwap";
 
 /** Stored drawing kinds (excludes placement-only aliases). */
 export type DrawingType = Exclude<
@@ -212,6 +213,11 @@ export interface DrawingLine {
   /** When set, the platform alerts when price crosses this line. */
   alertEnabled?: boolean;
   alertMessage?: string;
+  // ── Anchored VWAP ──
+  /** Standard deviation band multiplier (0 hides bands, defaults to 2). */
+  bandMult?: number;
+  /** Band line/fill color (defaults to the drawing color). */
+  bandColor?: string;
   // ── Fixed Range Volume Profile ──
   /** Value Area percentage (fraction, defaults to 0.70). */
   vaPct?: number;

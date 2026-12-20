@@ -4,11 +4,13 @@ import { HANDLE_TOLERANCE, LINE_TOLERANCE, type Tol } from "./hit-test/common";
 import { hitHorizontal, hitTrendline, hitVertical } from "./hit-test/line-hits";
 import { hitBoxShape, hitChannel, hitRectangle, hitText } from "./hit-test/shape-hits";
 import { hitFibonacci, hitPosition, hitVolumeProfile } from "./hit-test/complex-hits";
+import { hitAnchoredVwap } from "./hit-test/avwap-hits";
 
 export * from "./hit-test/common";
 export * from "./hit-test/line-hits";
 export * from "./hit-test/shape-hits";
 export * from "./hit-test/complex-hits";
+export * from "./hit-test/avwap-hits";
 
 /**
  * Topmost (last-drawn) drawing wins, matching visual stacking order.
@@ -45,6 +47,8 @@ export function hitEntry(e: ResolvedEntry, p: Pt, tol: Tol): Hit | null {
       return hitChannel(e, p, tol);
     case "fixed-range-volume-profile":
       return hitVolumeProfile(e, p, tol);
+    case "anchored-vwap":
+      return hitAnchoredVwap(e, p, tol);
     case "ellipse":
     case "triangle":
       return hitBoxShape(e, p, tol);

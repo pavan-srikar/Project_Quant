@@ -10,6 +10,8 @@ This document details the architecture, math, rendering pipelines, and interacti
 src/lib/chart-plugins/
 ├── drawing-tools/                  # Interactive vector drawing tools subsystem
 │   ├── manager.ts                  # DrawingToolsManager coordinator (<290 lines)
+│   ├── avwap-math.ts               # Anchored VWAP + volume-weighted Welford σ math (ported from OpenBar)
+│   ├── resolve-avwap.ts            # Resolves AVWAP curve points, ±σ bands, and anchor to pixels
 │   ├── pointer-manager.ts          # Mouse and touch event listener coordinator
 │   ├── placement-controller.ts     # Multi-click and press-drag placement state machine
 │   ├── drag-session.ts             # Active drag interaction session lifecycle
@@ -37,6 +39,7 @@ src/lib/chart-plugins/
 │   ├── hit-test/                   # Geometric collision detection
 │   │   ├── common.ts               # Shared point/bounding hit helpers
 │   │   ├── complex-hits.ts         # Channel, fibonacci, position & volume profile hit tests
+│   │   ├── avwap-hits.ts           # Anchored VWAP anchor-handle, curve & band hit tests
 │   │   ├── line-hits.ts            # Trendline, ray & arrow hit tests
 │   │   └── shape-hits.ts           # Rectangle, circle & text hit tests
 │   ├── renderers.ts                # Top-level drawing renderer dispatch
@@ -49,7 +52,8 @@ src/lib/chart-plugins/
 │       ├── position-tracker-renderer.ts # Live position PnL badge and trailing target tag
 │       ├── shape-renderers.ts      # Rectangles, circles, and shaded zones renderer
 │       ├── text-renderer.ts        # Text callout annotations renderer
-│       └── volume-profile-renderer.ts # Horizontal volume profile histogram renderer
+│       ├── volume-profile-renderer.ts # Horizontal volume profile histogram renderer
+│       └── avwap-renderer.ts       # Anchored VWAP curve, ±σ band fill/lines & anchor marker
 ├── footprint/                      # Order Flow Volume Footprint Subsystem
 │   ├── footprint-primitive.ts      # Custom ISeriesPrimitive attaching footprint ladder
 │   ├── footprint-renderer.ts       # Canvas2D rasterizer: Bid × Ask ladders, POC, delta cards
@@ -180,6 +184,12 @@ Drawing Persisted ──► Broadcast to onAdd callback ──► Save in useCha
   - Left vertical boundary with bottom circular anchor handle and stepped horizontal volume profile histogram bars.
   - Right vertical boundary with top circular anchor handle.
 - **Histogram & Value Area**: Resolves volume distribution across price buckets bounded between start time (`time`) and end time (`time2`), highlighting Point of Control (POC) and Value Area (VA).
+
+### H. Anchored VWAP Drawing Tool (`anchored-vwap`)
+- **Math (`avwap-math.ts`)**: cumulative volume-weighted average price and volume-weighted Welford standard deviation from the first bar with `time >= anchorTime` to the latest bar. Falls back to equal-weight TWAP when no bar from the anchor onward has positive volume (e.g. Forex), and carries the previous VWAP/σ across non-positive-volume bars once volume exists.
+- **Placement & drag**: single-click tool (like horizontal/vertical/text). The stored `time` is the anchor bar; `price` is informational and re-resolved from the anchor bar's typical price. Dragging the anchor or the curve moves the anchor time only (never price).
+- **Resolution & rendering (`resolve-avwap.ts`, `avwap-renderer.ts`)**: resolves every bar from the anchor onward to `{ x, y, yUpper, yLower }`, draws the VWAP curve using the drawing color/style, dashed `±bandMult·σ` bands (default `bandMult = 2`; `0` hides bands) with an 8% fill between bands, and an anchor ring/dot. `bandColor` overrides the band color.
+- **Hit testing (`hit-test/avwap-hits.ts`)**: anchor handle returns a time-only point hit (`priceKey: null`); curve and band segments return body hits.
 
 ---
 

@@ -43,7 +43,7 @@ describe("Favorite Drawing Tools", () => {
   });
 
   it("provides valid metadata and icons for all drawing tools in registry", () => {
-    expect(DRAWING_TOOLS_LIST.length).toBe(17);
+    expect(DRAWING_TOOLS_LIST.length).toBe(18);
     for (const tool of DRAWING_TOOLS_LIST) {
       expect(tool.tool).toBeDefined();
       expect(tool.label.length).toBeGreaterThan(0);

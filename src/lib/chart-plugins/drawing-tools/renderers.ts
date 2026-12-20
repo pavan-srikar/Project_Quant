@@ -11,6 +11,7 @@ import {
 import { renderPosition } from "./renderers/position-renderer";
 import { renderFibonacci } from "./renderers/fibonacci-renderer";
 import { renderVolumeProfile } from "./renderers/volume-profile-renderer";
+import { renderAvwap } from "./renderers/avwap-renderer";
 import { renderText } from "./renderers/text-renderer";
 
 export * from "./renderers/canvas-utils";
@@ -19,6 +20,7 @@ export * from "./renderers/shape-renderers";
 export * from "./renderers/position-renderer";
 export * from "./renderers/fibonacci-renderer";
 export * from "./renderers/volume-profile-renderer";
+export * from "./renderers/avwap-renderer";
 export * from "./renderers/text-renderer";
 
 export function renderEntry(
@@ -65,6 +67,9 @@ export function renderEntry(
       break;
     case "fixed-range-volume-profile":
       renderVolumeProfile(scope, e);
+      break;
+    case "anchored-vwap":
+      renderAvwap(scope, e);
       break;
     default:
       break;

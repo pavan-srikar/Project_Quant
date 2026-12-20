@@ -21,6 +21,8 @@ src/pages/trading/chart/
 ├── chartOverlays.ts             # Manages SMA, EMA, VWAP, Bollinger overlay lines
 ├── ChartOverlaysContainer.tsx   # Floating DOM layer for OHLC legend & countdown
 ├── ChartLegendHeader.tsx        # Top-left OHLC legend with MarketStatusPill, atomic tick selector & indicator controls
+├── ChartIndicatorBadges.tsx     # Overlay indicator badges with hover settings/hide/{}/remove actions
+├── ChartEmptyOverlay.tsx        # Loading / no-data skeleton shown while chartData is empty
 ├── ChartRealtimeBridge.tsx      # Headless leaf subscriber isolating WS tick/liveCandle/bid-ask/alert effects from ChartPanel renders
 ├── MarketStatusPill.tsx         # Inline chart-header Closed / {N} min delayed / No live stream / Live pills
 ├── PriceAxisCountdown.tsx       # Unified right price-axis pill (ref-synced position, atomic tick selector, hidden when closed)

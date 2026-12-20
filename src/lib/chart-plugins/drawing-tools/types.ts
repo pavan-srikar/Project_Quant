@@ -49,6 +49,26 @@ export interface ResolvedVolumeProfile {
   pocColor: string;
 }
 
+/** One resolved Anchored VWAP point (anchor bar through the latest bar). */
+export interface ResolvedAvwapPoint {
+  time: number;
+  x: number | null;
+  y: number | null;
+  yUpper: number | null;
+  yLower: number | null;
+  vwap: number;
+  stdev: number;
+}
+
+/** Complete resolved state of an Anchored VWAP drawing. */
+export interface ResolvedAvwap {
+  points: ResolvedAvwapPoint[];
+  anchorX: number | null;
+  anchorY: number | null;
+  bandMult: number;
+  bandColor: string;
+}
+
 /** A drawing with its anchor points resolved to pane pixel coordinates. */
 export interface ResolvedEntry {
   d: DrawingLine;
@@ -81,6 +101,8 @@ export interface ResolvedEntry {
   y3?: number | null;
   /** Fixed Range Volume Profile calculated buckets and levels. */
   volumeProfile?: ResolvedVolumeProfile;
+  /** Anchored VWAP curve, ±σ bands and anchor coordinates. */
+  avwap?: ResolvedAvwap;
   state: EntryState;
   isHovered?: boolean;
 }

@@ -9,6 +9,7 @@ import { ChartRealtimeBridge } from "./ChartRealtimeBridge.tsx";
 import { PineTablesOverlay } from "./PineTablesOverlay.tsx";
 import { PriceAxisCountdown } from "./PriceAxisCountdown.tsx";
 import { ChartPanelDialogs } from "./ChartPanelDialogs.tsx";
+import { ChartEmptyOverlay } from "./ChartEmptyOverlay.tsx";
 import { DragPriceTooltip } from "./DragPriceTooltip.tsx";
 import type { ChartPanelProps, OhlcvLegend, RtCtx } from "./types.ts";
 import { useCandlesMerge } from "./useCandlesMerge.ts";
@@ -275,18 +276,7 @@ export function ChartPanel({
       />
 
       {chartData.length === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 bg-background/20 backdrop-blur-[1px]">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-background/90 border border-border/50 text-xs text-muted-foreground shadow-md">
-            {candlesLoading ? (
-              <>
-                <div className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                <span>Loading {selectedSymbol}...</span>
-              </>
-            ) : (
-              <span>No candle data available for {selectedSymbol}</span>
-            )}
-          </div>
-        </div>
+        <ChartEmptyOverlay candlesLoading={candlesLoading} selectedSymbol={selectedSymbol} />
       )}
       <div ref={refs.containerRef} className="w-full h-full" onContextMenu={menuActions.handleChartContextMenu} />
       <DrawingToolRail drawingTool={drawingTool} onDrawingTool={(t) => onDrawingToolSelect?.(t)} />

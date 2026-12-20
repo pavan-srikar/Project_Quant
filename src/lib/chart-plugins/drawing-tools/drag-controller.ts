@@ -96,6 +96,10 @@ export function shiftDrawing(
   }
   if (origin.type === "position") return shiftPosition(toPoint, origin, entry, dx, dy);
   if (origin.type === "channel") return shiftChannel(toPoint, origin, entry, dx, dy);
+  if (origin.type === "anchored-vwap") {
+    const p = shiftPoint(toPoint, entry.x1, entry.y1 ?? 0, dx, 0);
+    return p ? { ...origin, time: p.time } : null;
+  }
   const p1 = shiftPoint(toPoint, entry.x1, entry.y1, dx, dy);
   const p2 = shiftPoint(toPoint, entry.x2, entry.y2, dx, dy);
   if (!p1 || !p2) return null;
