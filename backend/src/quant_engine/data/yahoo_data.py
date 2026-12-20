@@ -271,6 +271,10 @@ def fetch_yahoo_bars(
         dt = datetime.fromtimestamp(int(ts_sec), tz=UTC)
         if is_daily:
             dt = dt.replace(hour=0, minute=0, second=0, microsecond=0)
+        # Yahoo appends a 0-volume live-quote bar stamped "now" even when period2
+        # is in the past — drop anything beyond the requested window.
+        if dt > eff_end:
+            continue
         vol = float(vols[i]) if i < len(vols) and vols[i] is not None else 0.0
         c_val = float(closes[i])
         raw_rows.append(

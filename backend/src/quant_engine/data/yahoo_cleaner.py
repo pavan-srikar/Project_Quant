@@ -23,6 +23,7 @@ def cleanup_yahoo_bars(
                 and b["high"] == b["low"]
                 and prev is not None
                 and prev["volume"] > 0
+                and prev["ts"].date() == b["ts"].date()
                 and (nxt is None or nxt["ts"].date() != b["ts"].date())
             )
             if is_close_print and prev is not None:
