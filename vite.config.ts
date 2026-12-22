@@ -7,7 +7,6 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
-      "@propsim/types": path.resolve(__dirname, "./src/vendor/types.ts"),
     },
   },
   build: {
@@ -18,7 +17,6 @@ export default defineConfig({
             if (
               id.includes("/react/") ||
               id.includes("/react-dom/") ||
-              id.includes("/react-router") ||
               id.includes("/@radix-ui/") ||
               id.includes("/@tanstack/") ||
               id.includes("/zustand/") ||

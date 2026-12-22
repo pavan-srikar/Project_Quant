@@ -1,5 +1,4 @@
-import type { ChannelHandler } from "../market-data/bus.ts";
-import type { ConnectionState } from "../ws.ts";
+import type { ChannelHandler, ConnectionState } from "../ws.ts";
 
 export class ApiWsClient {
   private _state: ConnectionState = "disconnected";
@@ -74,8 +73,6 @@ export class ApiWsClient {
     this.socket = null;
     this.setState("disconnected");
   }
-
-  reauthenticate(_token: string): void {}
 
   subscribe(channel: string, handler: ChannelHandler): () => void {
     let set = this.channelListeners.get(channel);

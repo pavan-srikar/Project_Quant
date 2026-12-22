@@ -3,10 +3,7 @@ import {
   cn,
   formatCurrency,
   formatNumber,
-  pnlClass,
-  getBaseAsset,
   getErrorMessage,
-  getPriceDecimals,
   hexToRgba,
 } from "@/lib/utils";
 
@@ -71,30 +68,6 @@ describe("formatNumber", () => {
   });
 });
 
-describe("pnlClass", () => {
-  it("returns success for positive values", () => {
-    expect(pnlClass(100)).toBe("text-success");
-  });
-
-  it("returns destructive for negative values", () => {
-    expect(pnlClass(-50)).toBe("text-destructive");
-  });
-
-  it("returns muted for zero", () => {
-    expect(pnlClass(0)).toBe("text-muted-foreground");
-  });
-});
-
-describe("getBaseAsset", () => {
-  it("removes USD and USDT suffixes", () => {
-    expect(getBaseAsset("BTCUSD")).toBe("BTC");
-    expect(getBaseAsset("BTCUSDT")).toBe("BTC");
-    expect(getBaseAsset("ETHUSD")).toBe("ETH");
-    expect(getBaseAsset("SOLUSDT")).toBe("SOL");
-    expect(getBaseAsset("EURUSD")).toBe("EUR");
-  });
-});
-
 describe("getErrorMessage", () => {
   it("handles string errors", () => {
     expect(getErrorMessage("Direct error")).toBe("Direct error");
@@ -112,24 +85,6 @@ describe("getErrorMessage", () => {
   it("handles null/undefined with fallback", () => {
     expect(getErrorMessage(null)).toBe("Request failed");
     expect(getErrorMessage(undefined)).toBe("Request failed");
-  });
-});
-
-describe("getPriceDecimals", () => {
-  it("returns 8 if tickSize < 0.0001", () => {
-    expect(getPriceDecimals(1.23, 0.00001)).toBe(8);
-  });
-
-  it("returns 6 if price < 0.1", () => {
-    expect(getPriceDecimals(0.05)).toBe(6);
-  });
-
-  it("returns 4 if price < 10", () => {
-    expect(getPriceDecimals(5.5)).toBe(4);
-  });
-
-  it("returns 2 for larger prices", () => {
-    expect(getPriceDecimals(50000)).toBe(2);
   });
 });
 

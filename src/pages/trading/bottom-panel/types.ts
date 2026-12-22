@@ -1,10 +1,5 @@
 import type { CandlestickData, Time, IChartApi } from "lightweight-charts";
 import type { IndicatorType } from "../../../lib/indicators.ts";
-import type {
-  JournalEntry,
-  CreateJournalEntryInput,
-  UpdateJournalEntryInput,
-} from "../../../services/api/journal.ts";
 import type { Account, Order, Position } from "../../../services/schemas.ts";
 
 export type TradingActionError = {
@@ -20,8 +15,6 @@ export type BottomPanelTab =
   | "positions"
   | "orders"
   | "history"
-  | "journal"
-  | "ai-trader"
   | "indicators";
 
 export interface BottomPanelProps {
@@ -34,12 +27,6 @@ export interface BottomPanelProps {
   onModifyOrder?: (order: Order) => void;
   onSelectPositionSymbol?: (symbolName: string) => void;
   onSelectOrderSymbol?: (symbolName: string) => void;
-  journalEntries: JournalEntry[];
-  journalLoading: boolean;
-  onCreateJournal: (data: CreateJournalEntryInput) => void;
-  onUpdateJournal: (id: string, data: UpdateJournalEntryInput) => void;
-  onDeleteJournal: (id: string) => void;
-  aiTraderEnabled?: boolean;
   height?: number;
   isFeedConnected?: boolean;
   // Sub-chart indicators props

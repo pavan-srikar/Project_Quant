@@ -39,7 +39,7 @@ npm install && npm run dev
 
 ## Docs
 
-Technical docs for each subsystem live in [`docs/`](./docs/) and the phased architecture upgrade logs live in [`docs/architecture-upgrade/`](./docs/architecture-upgrade/).
+Technical docs for each subsystem live in [`docs/`](./docs/).
 
 ## Testing
 

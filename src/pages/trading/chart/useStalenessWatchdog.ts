@@ -5,7 +5,6 @@ import { TF_INTERVAL_MS, type Timeframe } from "../constants.ts";
 import { isSeriesAtLiveEdge, requestGapRefetch } from "./realtimeFeed.ts";
 
 export function useStalenessWatchdog(
-  isReplaying: boolean | undefined,
   timeframe: Timeframe,
   lastCandleRef: React.RefObject<CandlestickData<Time> | null>,
   lastGapRefetchAtRef: React.RefObject<number>,
@@ -13,7 +12,6 @@ export function useStalenessWatchdog(
   selectedSymbol: string,
 ) {
   useEffect(() => {
-    if (isReplaying) return;
     const intervalSec = (TF_INTERVAL_MS[timeframe] ?? 60_000) / 1000;
     const id = setInterval(() => {
       if (!lastCandleRef.current) return;
@@ -33,7 +31,6 @@ export function useStalenessWatchdog(
     selectedSymbol,
     timeframe,
     queryClient,
-    isReplaying,
     lastCandleRef,
     lastGapRefetchAtRef,
   ]);

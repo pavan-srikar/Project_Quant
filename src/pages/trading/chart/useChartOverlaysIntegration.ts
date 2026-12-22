@@ -1,10 +1,8 @@
 import type { CandlestickData, IChartApi, ISeriesApi, Time } from "lightweight-charts";
-import { useMemo, type RefObject } from "react";
-import type { useChartPreferences } from "../../../hooks/useChartPreferences.ts";
+import type { RefObject } from "react";
 import type { IndicatorType } from "../../../lib/indicators.ts";
-import type { Position, Symbol } from "../../../services/schemas.ts";
+import type { Symbol } from "../../../services/schemas.ts";
 import type { DrawingTool } from "../constants.ts";
-import { useChallengeLevels } from "../useChallengeLevels.ts";
 import { useIndicators } from "../useIndicators.ts";
 import { useSlTpDrag } from "../useSlTpDrag.ts";
 import type { SlTpMap } from "./types.ts";
@@ -22,11 +20,7 @@ export interface ChartOverlaysIntegrationParams {
   pipDigits: number;
   symbolInfo?: Symbol;
   chartEpoch: number;
-  chartPrefs: ReturnType<typeof useChartPreferences>;
-  accountId?: string | null;
   selectedSymbol: string;
-  positions: Position[];
-  accountEquity: number;
   chartData: CandlestickData<Time>[];
   activeIndicators: IndicatorType[];
   isDark: boolean;
@@ -43,11 +37,7 @@ export function useChartOverlaysIntegration(params: ChartOverlaysIntegrationPara
     pipDigits,
     symbolInfo,
     chartEpoch,
-    chartPrefs,
-    accountId,
     selectedSymbol,
-    positions,
-    accountEquity,
     chartData,
     activeIndicators,
     isDark,
@@ -64,33 +54,6 @@ export function useChartOverlaysIntegration(params: ChartOverlaysIntegrationPara
     symbolInfo,
     chartEpoch,
   );
-
-  const challengeFlags = useMemo(
-    () => ({
-      enabled: chartPrefs.challengeOverlay && !!accountId,
-      dailyLoss: chartPrefs.challengeDailyLossLine,
-      maxDrawdown: chartPrefs.challengeMaxDrawdownLine,
-      profitTarget: chartPrefs.challengeProfitTargetLine,
-    }),
-    [
-      chartPrefs.challengeOverlay,
-      chartPrefs.challengeDailyLossLine,
-      chartPrefs.challengeMaxDrawdownLine,
-      chartPrefs.challengeProfitTargetLine,
-      accountId,
-    ],
-  );
-
-  useChallengeLevels({
-    accountId,
-    selectedSymbol,
-    positions,
-    contractSize: symbolInfo?.contractSize || 100000,
-    accountEquity,
-    candleSeriesRef,
-    flags: challengeFlags,
-    chartEpoch,
-  });
 
   const { pineTables } = useIndicators(
     chartRef,

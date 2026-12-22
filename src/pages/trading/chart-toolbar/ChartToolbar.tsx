@@ -1,6 +1,4 @@
-import { REPLAY_ENABLED } from "../constants.ts";
 import { ChartTemplatesMenu } from "../ChartTemplatesMenu.tsx";
-import { ReplayHUD } from "../ReplayHUD.tsx";
 import { AlpacaFeedSwitch } from "./AlpacaFeedSwitch.tsx";
 import { DrawingToolsDropdown } from "./DrawingToolsDropdown.tsx";
 import { IndicatorMenu } from "./IndicatorMenu.tsx";
@@ -31,9 +29,6 @@ export function ChartToolbar({
   onToggleRightPanel,
   tick: _tick,
   symbolInfo: _symbolInfo,
-  aiTraderEnabled,
-  isReplaying = false,
-  replayAccountId,
   activePlugins = [],
   onTogglePlugin,
   onSetIndicators,
@@ -58,19 +53,15 @@ export function ChartToolbar({
         onChangeChartType={onChartTypeChange}
       />
 
-      {/* Timeframe Selector — locked to 1m while a replay session is active */}
+      {/* Timeframe Selector */}
       <TimeframeSelector
         timeframe={timeframe}
         onTimeframeChange={onTimeframeChange}
-        isReplaying={isReplaying}
       />
       <AlpacaFeedSwitch
         selectedSymbol={selectedSymbol}
         symbolInfo={symbols.find((s) => s.name === selectedSymbol)}
       />
-
-      {/* Session replay controls — disabled until the feature is QA'd */}
-      {REPLAY_ENABLED && replayAccountId != null && <ReplayHUD accountId={replayAccountId} />}
 
       {/* Chart layout templates (save/load/autosave) */}
       {onSetIndicators && onSetPlugins && (
@@ -119,7 +110,6 @@ export function ChartToolbar({
         onRightPanel={onRightPanel}
         showRightPanel={showRightPanel}
         onToggleRightPanel={onToggleRightPanel}
-        aiTraderEnabled={aiTraderEnabled}
       />
     </div>
   );

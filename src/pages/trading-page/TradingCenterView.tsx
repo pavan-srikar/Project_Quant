@@ -6,7 +6,6 @@ import { TradingMainArea } from "./TradingMainArea.tsx";
 import { TradingRightPanel } from "./TradingRightPanel.tsx";
 import type { useTradingActions } from "./useTradingActions.ts";
 import type { useTradingChartControls } from "./useTradingChartControls.ts";
-import type { useTradingJournal } from "./useTradingJournal.ts";
 import type { useTradingLayoutResize } from "./useTradingLayoutResize.ts";
 import type { useTradingPageData } from "./useTradingPageData.ts";
 import type { WorkspaceMode } from "./useWorkspaceMode.ts";
@@ -18,7 +17,6 @@ export interface TradingCenterViewProps {
   chartControls: ReturnType<typeof useTradingChartControls>;
   tradingActions: ReturnType<typeof useTradingActions>;
   pageData: ReturnType<typeof useTradingPageData>;
-  journal: ReturnType<typeof useTradingJournal>;
   selectedSymbol: string;
   setSelectedSymbol: (symbol: string) => void;
   timeframe: Timeframe;
@@ -31,11 +29,9 @@ export interface TradingCenterViewProps {
   setAllCandles: (candles: Candle[]) => void;
   symbols: Symbol[];
   openSymbolSearch: (mode?: "switch" | "add_to_watchlist", initialQuery?: string) => void;
-  aiTraderEnabled: boolean;
   isFeedConnected: boolean;
   activeAccountId: string | null;
-  isReplaying: boolean;
-  rightPanel: "watchlist" | "order" | "dom" | "ai-trader";
+  rightPanel: "watchlist" | "order" | "dom";
   showRightPanel: boolean;
   magnetMode: MagnetMode;
   stayInDrawingMode: boolean;
@@ -49,7 +45,6 @@ export function TradingCenterView({
   chartControls,
   tradingActions,
   pageData,
-  journal,
   selectedSymbol,
   setSelectedSymbol,
   timeframe,
@@ -62,10 +57,8 @@ export function TradingCenterView({
   setAllCandles,
   symbols,
   openSymbolSearch,
-  aiTraderEnabled,
   isFeedConnected,
   activeAccountId,
-  isReplaying,
   rightPanel,
   showRightPanel,
   magnetMode,
@@ -87,7 +80,6 @@ export function TradingCenterView({
           <TradingMainArea
             candles={candles}
             candlesLoading={candlesLoading}
-            replayCandles={pageData.replayCandles}
             selectedSymbol={selectedSymbol}
             timeframe={timeframe}
             isDark={isDark}
@@ -108,8 +100,6 @@ export function TradingCenterView({
             pipDigits={pageData.pipDigits}
             symbolInfo={pageData.symbolInfo}
             onModifyPosition={tradingActions.handleChartModifyPosition}
-            replayTradeEvents={pageData.replayTradeEvents}
-            isReplaying={isReplaying}
             activePlugins={chartControls.activePlugins}
             onTogglePlugin={chartControls.handleTogglePlugin}
             accountEquity={pageData.account?.equity ?? pageData.account?.balance ?? 0}
@@ -130,16 +120,10 @@ export function TradingCenterView({
             onModifyOrderDialog={tradingActions.setModifyingOrder}
             onSelectPositionSymbol={setSelectedSymbol}
             onSelectOrderSymbol={setSelectedSymbol}
-            aiTraderEnabled={aiTraderEnabled}
             bottomPanelHeight={layout.bottomPanelHeight}
             isFeedConnected={isFeedConnected}
             allCandles={allCandles}
             mainChart={mainChart}
-            journalEntries={journal.journalEntries}
-            journalLoading={journal.journalLoading}
-            onCreateJournal={journal.handleCreateJournal}
-            onUpdateJournal={journal.handleUpdateJournal}
-            onDeleteJournal={journal.handleDeleteJournal}
             backtestOverlay={backtestOverlay}
           />
 
@@ -188,7 +172,6 @@ export function TradingCenterView({
             onToggleMute={tradingActions.toggleSoundMute}
             onOrderSuccess={() => {
               tradingActions.playTradeSound();
-              tradingActions.handleFirstTrade();
             }}
           />
         </>

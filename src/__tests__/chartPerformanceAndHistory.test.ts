@@ -24,7 +24,7 @@ import {
   setChartPriceRange,
 } from "../pages/trading/chart/chartFraming.ts";
 import { getChartPreferencesFromStorage } from "../hooks/useChartPreferences.ts";
-import { areCandlesConnecting, hasDiscontinuity } from "../services/market-data/candleRepository.ts";
+import { areCandlesConnecting, hasDiscontinuity } from "../services/market-data/candleContiguity.ts";
 import { handlePriceScaleWheel } from "../pages/trading/chart/chartWheelHandler.ts";
 import { resolvePreservedTimeScale } from "../pages/trading/chart/useChartStateRefs.ts";
 import { hasForwardExtendedToLive } from "../pages/trading-page/useChartViewportController.ts";

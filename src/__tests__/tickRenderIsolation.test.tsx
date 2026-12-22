@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Profiler } from "react";
-import { MemoryRouter } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTradingStore } from "../services/store.tsx";
 
@@ -54,7 +53,6 @@ vi.mock("../services/queries.ts", async () => {
         { id: "2", name: "ETHUSD", displayName: "Ethereum", category: "CRYPTO", tickSize: 0.01, isActive: true },
       ],
     }),
-    useAiTraderEnabled: () => ({ data: false }),
     useCandles: () => ({ data: [], isFetching: false }),
     usePositions: () => ({ data: [] }),
     useOrders: () => ({ data: [] }),
@@ -88,9 +86,7 @@ describe("Tick render isolation", () => {
     render(
       <QueryClientProvider client={qc}>
         <TooltipProvider>
-          <MemoryRouter>
-            <TradingPage />
-          </MemoryRouter>
+          <TradingPage />
         </TooltipProvider>
       </QueryClientProvider>,
     );

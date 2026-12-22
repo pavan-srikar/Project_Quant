@@ -110,9 +110,9 @@ This document catalogs non-obvious engineering gotchas, solved bugs, and archite
   2. Increase default historical window to 2000 bars centered symmetrically so the initial frame does not land within the 20-bar load threshold.
   3. Add a 1500ms debounce reset to sub-chart wheel events.
 
-### D. Circular Import Trap Between Zustand and Repository
-- **Symptom**: Importing `useTradingStore` inside `candleRepository.ts` caused a circular bundle dependency: `candleRepository` $\rightarrow$ `useTradingStore` $\rightarrow$ `api.ts` $\rightarrow$ `demo/candles.ts` $\rightarrow$ `candleRepository`, leaving `candleRepository` undefined during test bootstrap.
-- **Fix**: Keep low-level data repositories strictly decoupled from Zustand store modules. Pass state downwards via standalone exported functions (`setRepositoryAnchor`) called by the coordinator hook (`useChartViewportController`).
+### D. Circular Import Trap Between Zustand and Low-Level Data Modules
+- **Symptom**: Importing `useTradingStore` inside a low-level market-data module (the old `candleRepository.ts`) caused a circular bundle dependency: `store` $\rightarrow$ `api.ts` $\rightarrow$ `data module` $\rightarrow$ `store`, leaving the module undefined during test bootstrap.
+- **Fix**: Keep low-level data modules in `src/services/market-data/` strictly decoupled from Zustand store modules. Pass viewport state through hook params / `useTradingStore.setChartViewportAnchor` from the coordinator hook (`useChartViewportController`) instead.
 
 ---
 

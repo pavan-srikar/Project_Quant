@@ -17,8 +17,6 @@ export function App() {
     let cancelled = false;
     async function boot() {
       await demoLogin();
-      localStorage.setItem("is_demo", "false");
-      useAuthStore.setState({ isDemo: false });
       await Promise.all([loadSymbols(), loadAccounts()]);
       if (!cancelled) setReady(true);
     }

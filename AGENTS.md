@@ -6,7 +6,7 @@ This file is the law. `GEMINI.md` and `.agents/rules/` are pointers to it. Read 
 
 1. `docs/ARCHITECTURE.md` → Section 1 routing index. Identify the subsystem.
 2. `docs/testing/FEATURE_MAP.md` → the owner directories and covering tests for that subsystem.
-3. The one feature doc in `docs/` for that subsystem (for architecture upgrade work: `docs/architecture-upgrade/upgrade-plan.md` and the latest `phase-*.md`).
+3. The one feature doc in `docs/` for that subsystem.
 4. For **any UI/component work**, read `docs/DESIGN_SYSTEM.md` before writing JSX: reuse `src/components/ui/` primitives (Button, Card, Tooltip), use theme tokens, and never rebuild a card/button/tooltip.
 5. Open **only** the 1–2 source files the task needs.
 
@@ -68,7 +68,6 @@ UI-touching changes also run `npm run test:e2e` (and `npm run test:e2e:api` once
 
 - Code change → update the matching feature doc in `docs/` and, if structure moved, `docs/ARCHITECTURE.md`.
 - Add, rename, or remove a primitive in `src/components/ui/` → update `docs/DESIGN_SYSTEM.md` §2 and the directory listing in `docs/UI_AND_STYLING.md`.
-- Architecture upgrade phase completed → write a new phase summary in `docs/architecture-upgrade/phase-<N>-<topic>.md` alongside updating the matching feature docs.
 - Button, workflow, or owner change → update `docs/testing/FEATURE_MAP.md`.
 - Test or gate change → update `docs/testing/TESTING.md`.
 - If a rule here changes, update this file first; pointers follow it.

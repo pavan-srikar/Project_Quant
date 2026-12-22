@@ -14,5 +14,9 @@ test-results
 /backend/.pytest_cache/
 /backend/.mypy_cache/
 /backend/.ruff_cache/
+/.hypothesis/
+/.mypy_cache/
+/.pytest_cache/
+/.ruff_cache/
 **/__pycache__/
 *.pyc

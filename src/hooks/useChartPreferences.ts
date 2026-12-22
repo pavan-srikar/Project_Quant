@@ -50,12 +50,6 @@ export interface ChartPreferences {
   showWatermark: boolean;
   showCountdown: boolean;
   showOhlcLegend: boolean;
-  // ── Challenge-aware overlays ──
-  /** Master switch for rule-derived price lines (daily loss / max DD / target). */
-  challengeOverlay: boolean;
-  challengeDailyLossLine: boolean;
-  challengeMaxDrawdownLine: boolean;
-  challengeProfitTargetLine: boolean;
   /** Auto scale price axis to fit visible data. Default is false (manual). */
   autoScale: boolean;
   /** Active chart type (candles, footprint, or heatmap). */
@@ -108,10 +102,6 @@ const DEFAULT_CHART_PREFS: ChartPreferences = {
   showWatermark: false,
   showCountdown: true,
   showOhlcLegend: true,
-  challengeOverlay: false,
-  challengeDailyLossLine: false,
-  challengeMaxDrawdownLine: false,
-  challengeProfitTargetLine: false,
   autoScale: false,
   chartType: "candles",
   heatmapBrightness: 2.0,
@@ -130,9 +120,7 @@ const BOOL_PREF_KEYS = [
   "showBidLine", "showAskLine", "overlayPositionsOnChart", "drawingMagnet",
   "stayInDrawingMode", "showWicks", "showCandleBorders", "showVolume",
   "showGrid", "showWatermark", "showCountdown", "showOhlcLegend",
-  "challengeOverlay", "challengeDailyLossLine", "challengeMaxDrawdownLine",
-  "challengeProfitTargetLine", "chartTemplateAutosave", "autoScale",
-  "footprintShowSummary",
+  "chartTemplateAutosave", "autoScale", "footprintShowSummary",
 ] as const;
 
 /** Number preference keys parsed via `toNumber`. */
@@ -157,8 +145,7 @@ const STRING_PREF_KEYS = [
 export const TEMPLATE_PREF_KEYS = [
   "showBidLine", "showAskLine", "overlayPositionsOnChart", "showWicks",
   "showCandleBorders", "showVolume", "showGrid", "showWatermark",
-  "showCountdown", "showOhlcLegend", "challengeOverlay",
-  "challengeDailyLossLine", "challengeMaxDrawdownLine", "challengeProfitTargetLine",
+  "showCountdown", "showOhlcLegend",
   "candleUpColor", "candleDownColor", "colorBackground", "colorGrid",
   "colorScaleText", "colorCrosshair", "colorBidLine", "colorAskLine",
   "colorPositionLong", "colorPositionShort", "colorOrderLine",

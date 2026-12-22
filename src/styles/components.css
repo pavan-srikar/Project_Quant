@@ -13,95 +13,6 @@
   @apply bg-muted-foreground/40;
 }
 
-/* ─── Glow Effects ───────────────────────────────────────── */
-.glow-buy {
-  text-shadow: 0 0 8px hsl(var(--buy) / 0.4);
-}
-.glow-sell {
-  text-shadow: 0 0 8px hsl(var(--sell) / 0.4);
-}
-.glow-accent {
-  text-shadow: 0 0 8px hsl(var(--accent) / 0.4);
-}
-
-/* ─── Stat Cards ─────────────────────────────────────────── */
-.stat-value {
-  @apply font-mono font-semibold tabular-nums tracking-tight;
-}
-.stat-label {
-  @apply text-[10px] text-muted-foreground uppercase tracking-wider font-medium;
-}
-
-/* ─── Panel Styles ───────────────────────────────────────── */
-.panel-glass {
-  @apply bg-card/80 backdrop-blur-sm border border-border/40 rounded-lg;
-}
-
-/* ─── Elegant tab styles ─────────────────────────────────── */
-.tab-active {
-  @apply text-foreground border-b-2 border-accent;
-}
-.tab-inactive {
-  @apply text-muted-foreground hover:text-foreground/80 border-b-2 border-transparent transition-colors;
-}
-
-/* ─── Legacy compat ──────────────────────────────────────── */
-.pnl-positive {
-  @apply text-success;
-}
-.pnl-negative {
-  @apply text-destructive;
-}
-.pnl-zero {
-  @apply text-muted-foreground;
-}
-.mono {
-  @apply font-mono;
-}
-.text-muted {
-  @apply text-muted-foreground;
-}
-
-/* Legacy buttons */
-.btn {
-  @apply inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-border rounded-md bg-secondary text-foreground text-[13px] transition-all duration-150;
-}
-.btn:hover {
-  @apply bg-muted;
-}
-.btn-primary {
-  @apply bg-accent border-accent text-accent-foreground;
-}
-.btn-primary:hover {
-  @apply opacity-90;
-}
-.btn-buy {
-  @apply bg-buy border-buy text-white;
-}
-.btn-sell {
-  @apply bg-sell border-sell text-white;
-}
-.btn-sm {
-  @apply px-2 py-0.5 text-xs;
-}
-.btn-danger {
-  @apply bg-destructive border-destructive text-destructive-foreground;
-}
-
-/* Legacy panels */
-.panel {
-  @apply bg-card border border-border rounded-lg overflow-hidden;
-}
-.panel-header {
-  @apply flex items-center justify-between px-3 py-2 border-b border-border bg-secondary;
-}
-.panel-header h3 {
-  @apply text-xs font-semibold uppercase tracking-wider text-muted-foreground;
-}
-.panel-body {
-  @apply p-2 overflow-auto;
-}
-
 /* ─── Responsive ─────────────────────────────────────────── */
 @media (max-width: 768px) {
   body {
@@ -110,9 +21,6 @@
   th,
   td {
     @apply px-1.5 py-1;
-  }
-  .panel-body {
-    @apply p-1.5;
   }
 
   /* Touch-friendly tap targets (#65) */
@@ -131,40 +39,8 @@
 }
 
 /* Safe area for bottom nav on notched devices */
-.safe-bottom,
 .safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-/* Safe area for headers near the iOS notch / Dynamic Island */
-.safe-top {
-  padding-top: env(safe-area-inset-top, 0px);
-}
-
-/* Mobile card adjustments */
-@media (max-width: 640px) {
-  .max-w-6xl {
-    @apply px-3;
-  }
-}
-
-/* ─── Skeleton animation ─────────────────────────────────── */
-.skeleton {
-  @apply rounded animate-skeleton-pulse bg-muted;
-}
-
-/* ─── Badge pulse for live data ──────────────────────────── */
-@keyframes pulse-glow {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-.live-pulse {
-  animation: pulse-glow 2s ease-in-out infinite;
 }
 
 /* ─── Mobile utilities ───────────────────────────────────── */
@@ -176,28 +52,11 @@
   scrollbar-width: none;
 }
 
-/* Touch utilities */
-
-/* Prevent text selection on touch targets */
-.touch-action-pan-x {
-  touch-action: pan-x;
-}
-.touch-action-pan-y {
-  touch-action: pan-y;
-}
-
 /* Larger touch targets on mobile */
 @media (max-width: 767px) {
   button,
   [role="button"],
   a {
     min-height: 36px;
-  }
-
-  /* Disable hover effects on touch */
-  @media (hover: none) {
-    .hover\:bg-secondary:active {
-      background: hsl(var(--secondary));
-    }
   }
 }

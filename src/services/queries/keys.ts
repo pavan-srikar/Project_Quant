@@ -20,9 +20,6 @@ export const queryKeys = {
     candles: (symbol: string, tf: string) => ["candles", symbol, tf] as const,
     economicCalendar: (currencies: string[]) => ["economicCalendar", ...currencies] as const,
   },
-  replay: {
-    session: (accountId: string, date: string) => ["replay", "session", accountId, date] as const,
-  },
   data: {
     coverage: (symbol: string) => ["data", "coverage", symbol] as const,
   },

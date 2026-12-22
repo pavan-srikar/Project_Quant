@@ -14,7 +14,7 @@ This document defines the official engineering standards, architecture boundarie
 | **Styling** | Tailwind CSS | 3.x | Utility-first CSS with custom CSS variables for dark/light themes |
 | **Charts** | Lightweight Charts | 4.2.0 | Canvas-based high-performance financial charting engine |
 | **Canvas Utilities** | Fancy Canvas | 2.1.0 | Device pixel ratio scaling for custom chart primitives |
-| **Client State** | Zustand | 5.x | High-frequency in-memory state (ticks, active candle, replay) |
+| **Client State** | Zustand | 5.x | High-frequency in-memory state (ticks, active candle) |
 | **Server Cache** | TanStack Query | 5.x | Asynchronous data fetching, deduplication, and caching |
 | **Icons** | Lucide React | Latest | Consistent UI iconography |
 | **Validation** | Zod | 3.x | Runtime schema validation for API payloads and settings |

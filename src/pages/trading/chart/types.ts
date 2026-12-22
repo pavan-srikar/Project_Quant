@@ -107,10 +107,6 @@ export interface OverlayOpts {
   contractSize: number;
 }
 
-export type ReplayTradeEvent = NonNullable<
-  ChartPanelProps["replayTradeEvents"]
->[number];
-
 export interface ChartPanelProps {
   hideTimeScale?: boolean;
   candles: Candle[];
@@ -144,16 +140,6 @@ export interface ChartPanelProps {
     positionId: string,
     mods: { takeProfit?: number | null; stopLoss?: number | null },
   ) => void;
-  replayTradeEvents?: Array<{
-    id: string;
-    type: "entry" | "exit" | "violation";
-    timestamp: string;
-    symbolName: string | null;
-    side: string | null;
-    price: number | null;
-    pnl: number | null;
-    ruleCode?: string;
-  }>;
   activePlugins?: string[];
   /** Toggle a chart plugin (session breaks etc.) — used by the settings dialog. */
   onTogglePlugin?: (id: string) => void;
@@ -171,11 +157,6 @@ export interface ChartPanelProps {
   onClearDrawings?: () => void;
   /** Context-menu "Remove N indicators". */
   onClearIndicators?: () => void;
-  /**
-   * Session replay is active — candles are a historical slice, so the
-   * staleness watchdog must not treat the old last-bar as a data gap.
-   */
-  isReplaying?: boolean;
   /** Callback when the main lightweight-chart instance is created or destroyed */
   onChartReady?: (chart: IChartApi | null) => void;
   /** Callback when the merged candles (historicalExtra + live) changes */

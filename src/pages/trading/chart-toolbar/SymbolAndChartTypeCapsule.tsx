@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChartType } from "../../../hooks/useChartPreferences.ts";
 import { cn } from "../../../lib/utils.ts";
 import { ChartTypeSettingsModal } from "./ChartTypeSettingsModal.tsx";
-import { CHART_TYPE_OPTIONS, type ChartTypeOption } from "./ChartTypeSelector.tsx";
+import { CHART_TYPE_OPTIONS, type ChartTypeOption } from "./chartTypeOptions.tsx";
 import type { ToolbarSymbolItem } from "./types.ts";
 
 export interface SymbolAndChartTypeCapsuleProps {

@@ -19,14 +19,7 @@ export type MarketDataEvent =
       volume: number;
       timestamp: number;
     }
-  | { eventType: "CandleClosed"; symbol: string; timeframe: string }
-  | {
-      eventType: "ReplayStateChanged";
-      action?: string;
-      speed?: number;
-      userId?: string;
-      cursorTimestamp?: number;
-    };
+  | { eventType: "CandleClosed"; symbol: string; timeframe: string };
 
 // Position WS event types — enriched server-side with _entity for direct cache updates
 export type PositionWsEvent = {

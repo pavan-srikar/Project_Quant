@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useAuthStore, useTradingStore } from "../../services/store.tsx";
+import { useTradingStore } from "../../services/store.tsx";
 import { wsClient } from "../../services/ws.ts";
 import { queryKeys } from "../../services/queries.ts";
 import { type MarketDataEvent, toTimestamp } from "./types.ts";
@@ -9,10 +9,9 @@ export function useMarketDataWs() {
   const updateTick = useTradingStore((s) => s.updateTick);
   const updateLiveTick = useTradingStore((s) => s.updateLiveTick);
   const updateCandleFromWs = useTradingStore((s) => s.updateCandleFromWs);
-  const onReplayStateChanged = useTradingStore((s) => s.onReplayStateChanged);
   const queryClient = useQueryClient();
 
-  // Market-data: ticks, candles, replay.
+  // Market-data: ticks, candles.
   useEffect(() => {
     const unsub = wsClient.subscribe("market-data", (event) => {
       const wsEvent = event as MarketDataEvent;
@@ -34,18 +33,10 @@ export function useMarketDataWs() {
         queryClient.invalidateQueries({
           queryKey: queryKeys.market.candles(wsEvent.symbol, wsEvent.timeframe),
         });
-      } else if (wsEvent.eventType === "ReplayStateChanged") {
-        const currentUserId = useAuthStore.getState().user?.id;
-        if (wsEvent.userId && currentUserId && wsEvent.userId !== currentUserId) return;
-        onReplayStateChanged(wsEvent.action || "started", {
-          speed: wsEvent.speed,
-          cursorTimestamp: wsEvent.cursorTimestamp,
-        });
-        queryClient.invalidateQueries({ queryKey: ["candles"] });
       }
     });
     return () => {
       unsub();
     };
-  }, [updateTick, updateLiveTick, updateCandleFromWs, onReplayStateChanged, queryClient]);
+  }, [updateTick, updateLiveTick, updateCandleFromWs, queryClient]);
 }

@@ -60,7 +60,6 @@ If Layer A fails, stop and fix it. Never "eyeball it" past a red gate.
 | Shared utils / UI primitives | `utils`, `colorUtils`, `button` |
 | Watchlist & Symbol Search | `watchlist`, `watchlistUi`, `searchResults` |
 | UI Shell & trading helpers | `uiShell`, `tradingUtils`, `button` |
-| Replay | none dedicated — rely on the e2e smoke and flag the gap |
 | Backend Engine, SDK, Worker & Brokers | `backend/tests/` (`test_binance_vision`, `test_cleaner_and_resampler`, `test_cli_and_properties`, `test_fill_core_golden`, `test_causality_and_oracle`, `test_phase3_api_and_worker`, `test_phase4_paper_broker`, `test_phase5_research_and_sandbox`, `test_phase6_futures_risk_live`, `test_phase7_multi_asset_and_mt5`) |
 
 ```bash

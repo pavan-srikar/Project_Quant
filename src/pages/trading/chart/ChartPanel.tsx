@@ -51,7 +51,6 @@ export function ChartPanel({
   pipDigits,
   symbolInfo,
   onModifyPosition,
-  replayTradeEvents,
   activePlugins = [],
   onTogglePlugin,
   accountEquity = 0,
@@ -59,7 +58,6 @@ export function ChartPanel({
   onQuickOrder,
   onClearDrawings,
   onClearIndicators,
-  isReplaying = false,
   onChartReady,
   onAllCandlesChange,
   hideTimeScale = false,
@@ -153,8 +151,7 @@ export function ChartPanel({
   const { dragPrice, pineTables } = useChartOverlaysIntegration({
     containerRef: refs.containerRef, chartRef: refs.chartRef, candleSeriesRef: refs.candleSeriesRef,
     slTpLinesRef: refs.slTpLinesRef, drawingTool, onModifyPosition, pipDigits, symbolInfo,
-    chartEpoch, chartPrefs, accountId, selectedSymbol, positions, accountEquity,
-    chartData, activeIndicators, isDark,
+    chartEpoch, selectedSymbol, chartData, activeIndicators, isDark,
   });
 
   useBacktestMarkers(refs.candleSeriesRef, selectedSymbol, chartEpoch, backtestOverlay);
@@ -184,8 +181,8 @@ export function ChartPanel({
 
   useRealtimeEffects({
     ...refs, chartData, volumeData, selectedSymbol, timeframe, makeRtCtx, setLegend,
-    isReplaying, queryClient, chartPrefs, positions, orders, colors, symbolInfo,
-    replayTradeEvents, setCountdown, chartEpoch,
+    queryClient, chartPrefs, positions, orders, colors, symbolInfo,
+    setCountdown,
   });
 
   useChartPluginAttachment({
@@ -226,7 +223,6 @@ export function ChartPanel({
         symbolInfo={symbolInfo}
         timeframe={timeframe}
         legend={legend}
-        suppressLiveTick={isReplaying}
         pipDigits={pipDigits}
         showOhlcLegend={chartPrefs.showOhlcLegend}
         overlayIndicators={indicatorState.overlayIndicators}
@@ -242,14 +238,14 @@ export function ChartPanel({
         drawingsRef={drawingRefs.drawingsRef} chartData={chartData} selectedSymbol={selectedSymbol}
         timeframe={timeframe} makeRtCtx={makeRtCtx} pipDigits={pipDigits} symbolInfo={symbolInfo}
         showBidLine={chartPrefs.showBidLine} showAskLine={chartPrefs.showAskLine}
-        suppressLiveTick={isReplaying} propTick={tick} propLiveCandle={liveCandle} chartEpoch={chartEpoch}
+        propTick={tick} propLiveCandle={liveCandle} chartEpoch={chartEpoch}
       />
       <DragPriceTooltip dragPrice={dragPrice} pipDigits={pipDigits} />
       <PineTablesOverlay tables={pineTables} />
       <PriceAxisCountdown
         containerRef={refs.containerRef} chartRef={refs.chartRef} candleSeriesRef={refs.candleSeriesRef}
         chartData={chartData} selectedSymbol={selectedSymbol} symbolInfo={symbolInfo}
-        suppressLiveTick={isReplaying} pipDigits={pipDigits} countdown={countdown}
+        pipDigits={pipDigits} countdown={countdown}
         showCountdown={chartPrefs.showCountdown} showBidLine={chartPrefs.showBidLine}
         showAskLine={chartPrefs.showAskLine} chartEpoch={chartEpoch}
       />

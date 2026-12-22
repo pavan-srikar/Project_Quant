@@ -58,12 +58,6 @@ const SUBSYSTEMS = [
       /^src\/(pages\/trading\/(watchlist\/|WatchlistPanel\.tsx)|components\/(symbol-search\/|SymbolSearchModal\.tsx))/,
   },
   {
-    name: "Replay",
-    code: true,
-    match:
-      /^src\/pages\/trading\/(useReplayChartData\.ts|useReplayPlayback\.ts|ReplayHUD\.tsx|ReplayScrubber\.tsx)/,
-  },
-  {
     name: "UI Shell & Layout",
     code: true,
     match:

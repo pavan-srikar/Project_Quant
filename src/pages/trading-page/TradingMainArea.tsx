@@ -1,9 +1,5 @@
 import type { IChartApi } from "lightweight-charts";
 import { type MouseEvent as ReactMouseEvent, type TouchEvent as ReactTouchEvent } from "react";
-import type {
-  CreateJournalEntryInput,
-  UpdateJournalEntryInput,
-} from "../../services/api/journal.ts";
 import type { Candle, Order, Position, Symbol } from "../../services/schemas.ts";
 import { BottomPanel, type BottomPanelTab } from "../trading/BottomPanel.tsx";
 import type { ChartBacktestOverlay } from "../trading/backtester/types.ts";
@@ -12,16 +8,13 @@ import {
   type DrawingLine,
   type DrawingTool,
   type MagnetMode,
-  REPLAY_ENABLED,
   type Timeframe,
 } from "../trading/constants.ts";
 import { INDICATOR_REGISTRY } from "../../lib/indicators.ts";
-import { ReplayScrubber } from "../trading/ReplayScrubber.tsx";
 
 export interface TradingMainAreaProps {
   candles: Candle[];
   candlesLoading?: boolean;
-  replayCandles: Candle[] | null;
   selectedSymbol: string;
   timeframe: Timeframe;
   isDark: boolean;
@@ -42,8 +35,6 @@ export interface TradingMainAreaProps {
   pipDigits: number;
   symbolInfo?: Symbol;
   onModifyPosition: (id: string, mods: { takeProfit?: number | null; stopLoss?: number | null }) => void;
-  replayTradeEvents?: any[];
-  isReplaying: boolean;
   activePlugins: string[];
   onTogglePlugin: (id: string) => void;
   accountEquity: number;
@@ -65,23 +56,16 @@ export interface TradingMainAreaProps {
   onModifyOrderDialog: (o: Order) => void;
   onSelectPositionSymbol: (sym: string) => void;
   onSelectOrderSymbol: (sym: string) => void;
-  aiTraderEnabled: boolean;
   bottomPanelHeight: number;
   isFeedConnected: boolean;
   allCandles: Candle[];
   mainChart: IChartApi | null;
-  journalEntries: any[];
-  journalLoading: boolean;
-  onCreateJournal: (data: CreateJournalEntryInput) => void;
-  onUpdateJournal: (id: string, data: UpdateJournalEntryInput) => void;
-  onDeleteJournal: (id: string) => void;
   backtestOverlay?: ChartBacktestOverlay | null;
 }
 
 export function TradingMainArea({
   candles,
   candlesLoading,
-  replayCandles,
   selectedSymbol,
   timeframe,
   isDark,
@@ -102,8 +86,6 @@ export function TradingMainArea({
   pipDigits,
   symbolInfo,
   onModifyPosition,
-  replayTradeEvents,
-  isReplaying,
   activePlugins,
   onTogglePlugin,
   accountEquity,
@@ -124,16 +106,10 @@ export function TradingMainArea({
   onModifyOrderDialog,
   onSelectPositionSymbol,
   onSelectOrderSymbol,
-  aiTraderEnabled,
   bottomPanelHeight,
   isFeedConnected,
   allCandles,
   mainChart,
-  journalEntries,
-  journalLoading,
-  onCreateJournal,
-  onUpdateJournal,
-  onDeleteJournal,
   backtestOverlay,
 }: TradingMainAreaProps) {
   const hasActiveBelowIndicators = activeIndicators.some((t) => {
@@ -151,10 +127,10 @@ export function TradingMainArea({
       <div className="flex-1 min-h-[200px] relative">
         <ChartPanel
           hideTimeScale={isBottomIndicatorActive}
-          candles={replayCandles ?? candles}
+          candles={candles}
           candlesLoading={candlesLoading}
           selectedSymbol={selectedSymbol}
-          timeframe={replayCandles ? "1m" : timeframe}
+          timeframe={timeframe}
           isDark={isDark}
           activeIndicators={activeIndicators}
           onToggleIndicator={onToggleIndicator}
@@ -174,8 +150,6 @@ export function TradingMainArea({
           pipDigits={pipDigits}
           symbolInfo={symbolInfo}
           onModifyPosition={onModifyPosition}
-          replayTradeEvents={replayTradeEvents ?? []}
-          isReplaying={isReplaying}
           activePlugins={activePlugins}
           onTogglePlugin={onTogglePlugin}
           accountEquity={accountEquity}
@@ -188,11 +162,6 @@ export function TradingMainArea({
           backtestOverlay={backtestOverlay}
         />
       </div>
-
-      {/* Replay timeline scrubber */}
-      {REPLAY_ENABLED && isReplaying && accountId != null && (
-        <ReplayScrubber accountId={accountId} />
-      )}
 
       {/* ── Resize Handle ── */}
       {!isBottomCollapsed && (
@@ -218,20 +187,14 @@ export function TradingMainArea({
         onModifyOrder={onModifyOrderDialog}
         onSelectPositionSymbol={onSelectPositionSymbol}
         onSelectOrderSymbol={onSelectOrderSymbol}
-        aiTraderEnabled={aiTraderEnabled}
         height={bottomPanelHeight}
         isFeedConnected={isFeedConnected}
-        candles={allCandles.length > 0 ? (allCandles as any) : (replayCandles ?? candles)}
+        candles={allCandles.length > 0 ? (allCandles as any) : candles}
         mainChart={mainChart}
         activeIndicators={activeIndicators}
         onToggleIndicator={onToggleIndicator}
         isDark={isDark}
         timeframe={timeframe}
-        journalEntries={journalEntries}
-        journalLoading={journalLoading}
-        onCreateJournal={onCreateJournal}
-        onUpdateJournal={onUpdateJournal}
-        onDeleteJournal={onDeleteJournal}
       />
     </div>
   );

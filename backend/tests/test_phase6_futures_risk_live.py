@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from api.app import create_app
 from api.config import AppConfig
-from brokers.binance_ws_user import parse_user_data_event
 from brokers.risk_guard import RiskViolationError, assert_live_script_allowed
 from quant_engine.backtest import run_futures_backtest
 from quant_engine.data.contracts import CANDLE_COLUMNS
@@ -544,18 +543,3 @@ def test_phase6_risk_guard_credentials_clock_reconcile_and_kill_all(
             == 403
         )
         assert client.get("/api/live/risk-config").json()["kill_switch_active"] is True
-
-    parsed = parse_user_data_event(
-        {
-            "e": "executionReport",
-            "c": "c1",
-            "i": 12,
-            "s": "BTCUSDT",
-            "S": "BUY",
-            "X": "PARTIALLY_FILLED",
-            "l": "0.02",
-            "z": "0.05",
-            "L": "50000",
-        }
-    )
-    assert parsed is not None and parsed["status"] == "PARTIALLY_FILLED"

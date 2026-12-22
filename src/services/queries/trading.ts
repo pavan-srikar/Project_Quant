@@ -2,7 +2,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import type {
   ClosedPosition,
-  Fill,
   Order,
   Position,
   PlaceOrderInput,
@@ -20,15 +19,6 @@ export function usePositions(accountId: string | null) {
   });
 }
 
-/** Cross-account total open position count */
-export function useOpenPositionCount() {
-  return useQuery<number>({
-    queryKey: ["openPositionCount"],
-    queryFn: () => api.getOpenPositionCount(),
-    refetchInterval: 5_000,
-  });
-}
-
 export function useOrders(accountId: string | null, status?: string) {
   return useQuery<Order[]>({
     queryKey: queryKeys.trading.orders(accountId!, status),
@@ -37,21 +27,6 @@ export function useOrders(accountId: string | null, status?: string) {
     staleTime: 10_000,
     refetchInterval: 30_000,
     refetchOnWindowFocus: false,
-  });
-}
-
-export function useFills(accountId: string | null, page = 1) {
-  return useQuery<{
-    data: Fill[];
-    total: number;
-    page: number;
-    pageSize: number;
-    totalPages: number;
-  }>({
-    queryKey: queryKeys.trading.fills(accountId!, page),
-    queryFn: () => api.getFills(accountId!, page),
-    enabled: !!accountId,
-    staleTime: 30_000,
   });
 }
 
@@ -67,42 +42,6 @@ export function useClosedPositions(accountId: string | null, page = 1) {
     queryFn: () => api.getClosedPositions(accountId!, page),
     enabled: !!accountId,
     staleTime: 30_000,
-  });
-}
-
-export function useClosedPositionsSummary(
-  accountId: string | null,
-  from: string | null,
-  to: string | null,
-) {
-  return useQuery<{ pnl: number; commission: number; swap: number; tradeCount: number }>({
-    queryKey: ["closedPositionsSummary", accountId, from, to] as const,
-    queryFn: () => api.getClosedPositionsSummary(accountId!, from!, to!),
-    enabled: !!(accountId && from && to),
-    staleTime: 15_000,
-    refetchInterval: 30_000,
-  });
-}
-
-export function useFillQuality(accountId: string | null) {
-  return useQuery<{
-    avgScore: number | null;
-    count: number;
-    entries: Array<{
-      id: string;
-      symbol: string;
-      side: string;
-      slippageBps: number;
-      latencyMs: number;
-      integrityCoupled: boolean;
-      qualityScore: number | null;
-      createdAt: string;
-    }>;
-  }>({
-    queryKey: ["fillQuality", accountId] as const,
-    queryFn: () => api.getFillQuality(accountId!),
-    enabled: !!accountId,
-    staleTime: 60_000,
   });
 }
 
@@ -169,25 +108,6 @@ export function useClosePosition() {
   });
 }
 
-export function useModifyPosition() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      positionId,
-      modifications,
-    }: {
-      positionId: string;
-      accountId: string;
-      modifications: { takeProfit?: number | null; stopLoss?: number | null };
-    }) => api.modifyPosition(positionId, modifications),
-    onSuccess: (_data, { accountId }) => {
-      qc.invalidateQueries({
-        queryKey: queryKeys.trading.positions(accountId),
-      });
-    },
-  });
-}
-
 export function useCloseAllPositions() {
   const qc = useQueryClient();
   return useMutation({
@@ -197,30 +117,6 @@ export function useCloseAllPositions() {
         queryKey: queryKeys.trading.positions(accountId),
       });
       qc.invalidateQueries({ queryKey: queryKeys.accounts.detail(accountId) });
-    },
-  });
-}
-
-export function useModifyOrder() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      orderId,
-      modifications,
-    }: {
-      orderId: string;
-      accountId: string;
-      modifications: {
-        price?: number;
-        quantity?: number;
-        takeProfit?: number | null;
-        stopLoss?: number | null;
-      };
-    }) => api.modifyOrder(orderId, modifications),
-    onSuccess: (_d, vars) => {
-      qc.invalidateQueries({
-        queryKey: queryKeys.trading.orders(vars.accountId),
-      });
     },
   });
 }

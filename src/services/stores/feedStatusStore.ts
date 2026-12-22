@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { MarketSessionMetadata } from "../api/market-data.ts";
+import type { MarketSessionMetadata } from "../api/marketDataTypes.ts";
 
 export type AlpacaFeedMode = "iex" | "sip";
 

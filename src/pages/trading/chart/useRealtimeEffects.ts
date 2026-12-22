@@ -11,10 +11,9 @@ import { addOrderOverlay, addPositionOverlay, clearPriceLines } from "./chartOve
 import { removePriceLineSafe } from "./bidAskLines.ts";
 import { syncSeriesDataWithLocks } from "./chartDataSync.ts";
 import { replayBufferedLive, reapplyLive, scheduleStaleRefetch } from "./realtimeFeed.ts";
-import type { ChartColors, LiveCandleData, OhlcvLegend, OverlayOpts, ReplayTradeEvent, RtCtx, TickData } from "./types.ts";
+import type { ChartColors, LiveCandleData, OhlcvLegend, OverlayOpts, RtCtx, TickData } from "./types.ts";
 import { useCandleCountdown } from "./useCandleCountdown.ts";
 import { resolvePreservedTimeScale } from "./useChartStateRefs.ts";
-import { useReplayMarkers } from "./useReplayMarkers.ts";
 import { useStalenessWatchdog } from "./useStalenessWatchdog.ts";
 
 export interface RealtimeEffectsParams {
@@ -35,12 +34,11 @@ export interface RealtimeEffectsParams {
   preservedTimeScaleRef?: RefObject<{ symbol: string; state: ChartTimeScaleState } | null>;
   setLegend: Dispatch<SetStateAction<OhlcvLegend | null>>;
   liveCandle?: LiveCandleData; tick?: TickData; drawingsRef?: RefObject<DrawingLine[]>;
-  pipDigits?: number; isReplaying?: boolean; queryClient: ReturnType<typeof useQueryClient>;
+  pipDigits?: number; queryClient: ReturnType<typeof useQueryClient>;
   chartPrefs: ReturnType<typeof useChartPreferences>; priceLineRef: RefObject<IPriceLine[]>;
   slTpLinesRef: RefObject<any>; positions: Position[]; orders: Order[]; colors: ChartColors;
-  symbolInfo?: Symbol; replayTradeEvents?: ReplayTradeEvent[];
+  symbolInfo?: Symbol;
   setCountdown: Dispatch<SetStateAction<string>>;
-  chartEpoch?: number;
 }
 
 export function useRealtimeEffects(params: RealtimeEffectsParams) {
@@ -51,9 +49,9 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     initialLoadCompleteRef, hasUserPannedOrZoomedRef, isApplyingHistoryRef, isPointerDownRef, deferredDataSyncRef, deferredSyncSeq,
     isScrolledBackRef, needsTfReframeRef, isChangingTfRef, pendingHistoricalTargetRef,
     lastVisibleTimeRangeRef, preservedPriceRangeRef, preservedTimeScaleRef, setLegend,
-    isReplaying, queryClient, chartPrefs, priceLineRef,
+    queryClient, chartPrefs, priceLineRef,
     slTpLinesRef, positions, orders, colors, symbolInfo,
-    replayTradeEvents, setCountdown, chartEpoch,
+    setCountdown,
   } = params;
 
   const lastSetDataKeyRef = useRef<string>("");
@@ -219,7 +217,7 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
   ]);
 
   // Staleness watchdog
-  useStalenessWatchdog(isReplaying, timeframe, lastCandleRef, lastGapRefetchAtRef, queryClient, selectedSymbol);
+  useStalenessWatchdog(timeframe, lastCandleRef, lastGapRefetchAtRef, queryClient, selectedSymbol);
 
   const feedInfo = useFeedStatusStore((s) => s.symbolFeeds[selectedSymbol.toUpperCase()]);
 
@@ -240,7 +238,6 @@ export function useRealtimeEffects(params: RealtimeEffectsParams) {
     chartPrefs.overlayPositionsOnChart, candleSeriesRef, priceLineRef, slTpLinesRef,
   ]);
 
-  // Replay trade event markers & candle close countdown timer
-  useReplayMarkers(candleSeriesRef, replayTradeEvents, timeframe, chartEpoch);
+  // Candle close countdown timer
   useCandleCountdown(timeframe, setCountdown, selectedSymbol, feedInfo, symbolInfo);
 }

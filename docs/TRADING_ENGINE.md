@@ -17,7 +17,6 @@ backend/src/brokers/               # PaperBroker + Live Binance, Security, Risk 
 ├── risk_guard.py                  # Pre-trade notional limits, whitelist, UTC drawdown kill-switch & builtin lock
 ├── binance_signing.py             # HMAC-SHA256 query signing & testnet/mainnet URL resolution
 ├── binance_live.py                # Spot/Futures live adapter, /time drift check, clientOrderId idempotency & kill-all
-├── binance_ws_user.py             # listenKey lifecycle & executionReport / ORDER_TRADE_UPDATE parser
 └── mt5_adapter.py                 # MT5BridgeAdapter connecting securely to authenticated Windows mt5_bridge/
 mt5_bridge/                        # Standalone Windows MetaTrader 5 FastAPI bridge (<250 lines each)
 ├── app.py & auth.py               # Constant-time Bearer auth + /health, /account, /symbol, /quote, /bars, /orders, /cancel-all
@@ -61,24 +60,17 @@ src/
 │   ├── backtestClient.ts            # /api/scripts, /api/backtests & /api/research clients
 │   ├── liveClient.ts                # /api/futures & /api/live typed HTTP client
 │   └── multiAssetClient.ts          # /api/multi-asset/* typed HTTP client
-├── components/trading-dialogs/      # Confirmation, modification & journal dialogs
+├── components/trading-dialogs/      # Confirmation & modification dialogs
 │   ├── OrderConfirmDialog.tsx       # Safety confirmation modal before non-1-Click order submission
 │   ├── OrderModifyDialog.tsx        # Legacy working-order dialog (Spot v1 MARKET executes immediately)
 │   ├── PositionModifyDialog.tsx     # Re-export barrel for position-modify/PositionModifyDialog
-│   ├── TradeJournalPanel.tsx        # Re-export barrel for journal/TradeJournalPanel
-│   ├── position-modify/             # Position TP/SL and partial close tabs
-│   │   ├── PositionModifyDialog.tsx # Modal coordinator
-│   │   ├── ModifyTpSlTab.tsx        # Price input & breakeven shortcut for TP and SL
-│   │   ├── PartialCloseTab.tsx      # Partial quantity close (25/50/75/100%) via PaperBroker
-│   │   └── types.ts                 # Form data contracts
-│   └── journal/                     # Trade journal log subsystem
-│       ├── TradeJournalPanel.tsx    # Journal entries container
-│       ├── JournalCard.tsx          # Render card showing trade tags, notes, and metrics
-│       ├── JournalEntryForm.tsx     # Add/edit entry form
-│       └── types.ts                 # Journal data contracts
-├── pages/trading-page/
-│   └── useTradingActions.ts         # Hook bridging UI actions to FastAPI /api/paper/* & dialogs
-└── services/market-data/bus.ts      # Client-side Pub/Sub toast/audio UI event bus
+│   └── position-modify/             # Position TP/SL and partial close tabs
+│       ├── PositionModifyDialog.tsx # Modal coordinator
+│       ├── ModifyTpSlTab.tsx        # Price input & breakeven shortcut for TP and SL
+│       ├── PartialCloseTab.tsx      # Partial quantity close (25/50/75/100%) via PaperBroker
+│       └── types.ts                 # Form data contracts
+└── pages/trading-page/
+    └── useTradingActions.ts         # Hook bridging UI actions to FastAPI /api/paper/* & dialogs
 ```
 
 ---
@@ -144,6 +136,6 @@ All paper trades execute server-side in FastAPI (`/api/paper/orders`, `/api/pape
 - **Encrypted Credentials & Pre-Trade Risk Guard (`brokers/credentials.py`, `brokers/risk_guard.py`)**:
   - `BrokerCredentialRow` stores Fernet-encrypted payloads keyed from a `0600` master keyfile outside the repository (`QUANT_MASTER_KEY_FILE`, default `~/.config/project_quant/master.key`), never leaking secrets to HTTP responses or subprocesses.
   - `validate_pre_trade_risk` enforces `max_order_notional`, `max_position_notional`, symbol whitelist, automatic UTC daily drawdown kill-switch engagement, and strict **built-in/vetted scripts only** execution in live mode (`allow_custom_scripts_live=False`).
-- **Live Binance Adapter & User Data Stream (`brokers/binance_live.py`, `binance_signing.py`, `binance_ws_user.py`, `api/routes_live.py`, `api/routes_futures.py`)**:
-  - Enforces `/time` clock-sync drift guard (`ClockDriftError`), `clientOrderId` idempotency, partial-fill tracking (`executionReport` / `ORDER_TRADE_UPDATE`), `listenKey` keepalive, `placed → unknown → reconciled / canceled` recovery (`LiveOrderReconciliationRow`, Alembic `0003_phase6_futures_risk_live`), and server-side `POST /api/live/kill-all`.
+- **Live Binance Adapter (`brokers/binance_live.py`, `binance_signing.py`, `api/routes_live.py`, `api/routes_futures.py`)**:
+  - Enforces `/time` clock-sync drift guard (`ClockDriftError`), `clientOrderId` idempotency, `placed → unknown → reconciled / canceled` recovery via signed REST order queries (`reconcile_unknown_orders` → `GET /order` by `origClientOrderId`, filling `executed_qty`/`avg_fill_price` from exchange order state; `LiveOrderReconciliationRow`, Alembic `0003_phase6_futures_risk_live`), and server-side `POST /api/live/kill-all`. There is no Binance user-data WebSocket stream; live order state is recovered by REST polling/reconciliation only.
   - Exposed in the UI via `src/services/api/liveClient.ts` and `src/pages/trading/backtester/LiveRiskOpsTab.tsx`.

@@ -16,13 +16,12 @@ src/
 │   │   ├── TradingPageHeader.tsx     # Brand header wrapper, MarketClosedBanner & FeedStatusBanner (HTTP 429 countdown + delay pill)
 │   │   ├── TradingMainArea.tsx       # Center area hosting tool rail, chart, bottom indicators
 │   │   ├── TradingCenterView.tsx     # Main chart canvas and bottom indicator splitters
-│   │   ├── TradingRightPanel.tsx     # Right sidebar switching: Watchlist / Order / DOM / AI Trader
+│   │   ├── TradingRightPanel.tsx     # Right sidebar switching: Watchlist / Order / DOM
 │   │   ├── TradingDialogContainer.tsx# Wrapper mounting symbol search, confirm & modify dialogs
 │   │   ├── MobileTradingSection.tsx  # Responsive mobile account bar & trading panel launcher
 │   │   ├── useTradingPageData.ts     # Aggregates account, positions, orders, ticks & PnL queries
 │   │   ├── useTradingActions.ts      # Order confirmation, one-click & quick-order handlers
 │   │   ├── useTradingChartControls.ts# Active indicators, drawings & plugin toggles
-│   │   ├── useTradingJournal.ts      # Journal panel & closed trade feedback hooks
 │   │   ├── useTradingLayoutResize.ts # Splitter dragging and panel width resize hooks
 │   │   ├── useTradingShortcuts.ts    # Type-to-search keyboard shortcut for opening symbol search
 │   │   ├── useChartViewportController.ts # Coordinates calendar-time & zoom across switches
@@ -31,9 +30,8 @@ src/
 │       ├── chart-toolbar/            # Top horizontal chart toolbar (<275 lines each)
 │       │   ├── ChartToolbar.tsx      # Main toolbar bar container
 │       │   ├── SymbolAndChartTypeCapsule.tsx # Unified enlarged symbol badge & chart type selector
-│       │   ├── SymbolPicker.tsx      # Active symbol trigger dropdown
 │       │   ├── TimeframeSelector.tsx # 1m, 5m, 15m, 1h, 4h, 1d, 1w quick buttons
-│       │   ├── ChartTypeSelector.tsx # Candles vs Footprint vs Liquidation Heatmap selector & options
+│       │   ├── chartTypeOptions.tsx  # Candles vs Footprint vs Liquidation Heatmap options & FootprintIcon
 │       │   ├── ChartTypeSettingsModal.tsx # Dedicated modal for Footprint & Heatmap settings
 │       │   ├── HeatmapSettingsTab.tsx # Heatmap intensity, band height, and colormap options
 │       │   ├── DrawingToolsDropdown.tsx # Quick drawing tools dropdown menu
@@ -42,11 +40,9 @@ src/
 │       │   ├── IndicatorMenuRow.tsx  # Indicator menu item with heart favorite toggle
 │       │   ├── PineScriptEditorModal.tsx # Universal indicator Pine Script editor & test runner
 │       │   ├── PineEditorSubparts.tsx # Line-numbered editor, cursor bar & worker console
-│       │   ├── PineScriptImportModal.tsx # Backward-compatible facade for Pine imports
 │       │   ├── PluginsDropdown.tsx   # Toggles crosshair, session, session-breaks, bands, tooltip, delta-tooltip
-│       │   ├── RightPanelSelector.tsx# Switches right sidebar (Watchlist, Order, DOM, AI Trader)
+│       │   ├── RightPanelSelector.tsx# Switches right sidebar (Watchlist, Order, DOM)
 │       │   ├── AlpacaFeedSwitch.tsx  # Live (IEX) vs SIP (15m Delay) toggle & delay pill for US equities
-│       │   ├── LivePriceBadge.tsx    # Live price ticker badge with 24h % change
 │       │   └── types.ts              # Shared toolbar symbol & option types
 │       ├── drawing-rail/             # Left vertical tool rail (<200 lines each)
 │       │   ├── DrawingToolRail.tsx   # Primary tool rail with active indicators & magnets
@@ -130,11 +126,11 @@ src/
 The terminal utilizes a full-height left workspace rail beside a column holding the top toolbar and the two-column workspace (chart+right panel):
 1. **Workspace Rail (`LeftSidebar.tsx`, `useWorkspaceMode.ts`)**: 44px full-height rail rendered at page level in `TradingPage` (so it extends to the very top alongside the toolbar) with two square icon buttons — Live Chart (candlestick) then Backtester (flask). Clicking sets `workspaceMode` (`chart` | `backtest`, persisted in `localStorage`, active icon highlighted). In `backtest` mode the live header, chart, bottom panel and right sidebar unmount and `BacktesterView` fills the workspace (local-data-only backtests). Click the candlestick icon to return.
 2. **Top Toolbar**: `ChartToolbar` strip (`px-3 py-1.5`, horizontal scroll on mobile, wrap on desktop); `ChartPanel` fills remaining height or splits with `BottomIndicatorsPanel` via the draggable horizontal splitter (`useTradingLayoutResize.ts`, persisted in `localStorage`).
-   - `BottomPanel`: Tabbed tray (Indicators, Positions, Orders, Trade History, AI Trader) with minimize toggle. Backtester is no longer a bottom tab — it lives in the left workspace rail.
+   - `BottomPanel`: Tabbed tray (Indicators, Positions, Orders, Trade History) with minimize toggle. Backtester is no longer a bottom tab — it lives in the left workspace rail.
 3. **Drawing Rail**: Floating tools overlay inside the chart (48px default, 36px compact).
 4. **Right Sidebar**:
    - Resizable width ($260\text{px}$ up to `Math.min(750, window.innerWidth - 350)`), draggable divider with unmount cleanup.
-   - Hosts `WatchlistPanel`, `OrderPanel`, `DOMPanel`, or `AiTraderPanel`.
+   - Hosts `WatchlistPanel`, `OrderPanel`, or `DOMPanel`.
 
 ### Persisted Splitter & Sidebar Sizes
 - `bottomPanelHeight` is accepted only in `[100, 600]` (default 220) and `rightPanelWidth` only in `[250, 800]` (default 320); invalid stored values fall back to defaults.
@@ -158,7 +154,7 @@ Inspired by TradingView's compact header layout, the symbol search trigger and t
 - **Clean Dropdown Menu**: Individual gear settings buttons next to options are removed. Each option displays its icon, title, description, and an active checkmark. Clicking any row selects the mode and closes the dropdown immediately.
 - **Dedicated Settings Gear**: A quick settings gear button sits right after the capsule, immediately before the timeframe selector, opening the `ChartTypeSettingsModal` for configuring Footprint and Liquidation Heatmap parameters.
 
-### Chart Visualization Icons (`ChartTypeSelector.tsx`, `SymbolAndChartTypeCapsule.tsx`)
+### Chart Visualization Icons (`chartTypeOptions.tsx`, `SymbolAndChartTypeCapsule.tsx`)
 The toolbar uses professional TradingView/CoinGlass-aligned vector iconography:
 - **Candles**: `CandlestickChart` from `lucide-react` representing standard Japanese candlesticks.
 - **Footprint**: `FootprintIcon` custom SVG depicting split Bid × Ask order flow volume cluster ladders with wicks.
@@ -173,7 +169,9 @@ See [`docs/DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) for the canonical primitive in
 
 ---
 
-## 3. Color System & Theme Tokens (`src/styles/theme.css`)
+## 3. Color System, Theme Tokens & CSS (`src/styles/`)
+
+`src/styles/global.css` imports `theme.css` and `components.css` alongside Tailwind layers. `components.css` provides custom scrollbars, `.safe-area-bottom`, `.no-scrollbar`, and mobile touch-target rules (`max-width: 768px`).
 
 Project Quant implements HSL CSS custom properties in `src/styles/theme.css`:
 

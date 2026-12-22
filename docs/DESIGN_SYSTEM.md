@@ -73,7 +73,6 @@ All colors come from CSS variables in `src/styles/theme.css`, exposed as Tailwin
 | Focus ring | `ring-ring` |
 | Radius | `rounded-lg` / `rounded-md` / `rounded-sm` (derived from `--radius`) |
 | Font | default `font-sans` (Inter); `font-mono` for prices/numbers |
-| Motion | `animate-fade-in`, `animate-slide-up`, `animate-skeleton-pulse` |
 
 Rules:
 - **No raw hex or arbitrary color values** (e.g. `bg-[#1e222d]`) in new code. Legacy hardcoded colors exist in old files; do not copy them. If a token is genuinely missing, add it to `theme.css` (both `:root` and `.light`) and `tailwind.config.js`, then use the token.

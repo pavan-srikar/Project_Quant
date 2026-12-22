@@ -7,15 +7,6 @@ import { backendApi } from "./api/backendClient.ts";
 export const BACKEND_MODE = "api" as const;
 export const API_BASE = "/api";
 
-export class ApiError extends Error {
-  status: number;
-  constructor(message: string, status = 0) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-  }
-}
-
 // react-query rejects `undefined` query results, so resolve benign read stubs to null.
 const benign = () => Promise.resolve(null);
 

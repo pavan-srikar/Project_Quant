@@ -1,14 +1,12 @@
-import { Activity, Bot, Clock, History, TrendingUp } from "lucide-react";
+import { Activity, Clock, History, TrendingUp } from "lucide-react";
 import { INDICATOR_REGISTRY } from "../../../lib/indicators.ts";
 import { BottomIndicatorsPanel } from "../BottomIndicatorsPanel.tsx";
-import { useAuthStore, useTradingStore } from "../../../services/store.tsx";
+import { useTradingStore } from "../../../services/store.tsx";
 import {
   useCancelOrder,
   useClosePosition,
   useCloseAllPositions,
 } from "../../../services/queries.ts";
-import { TradeJournalPanel } from "../../../components/TradingDialogs.tsx";
-import { AiTraderPanel } from "../../AiTraderPage.tsx";
 import { toast } from "../../../services/toast.ts";
 import { cn } from "@/lib/utils";
 import { PositionsTable } from "../PositionsTable.tsx";
@@ -31,12 +29,6 @@ export function BottomPanel({
   onModifyOrder,
   onSelectPositionSymbol,
   onSelectOrderSymbol,
-  journalEntries,
-  journalLoading,
-  onCreateJournal,
-  onUpdateJournal,
-  onDeleteJournal,
-  aiTraderEnabled,
   height = 220,
   isFeedConnected = true,
   candles = [],
@@ -48,7 +40,6 @@ export function BottomPanel({
   isCollapsed = false,
   onToggleCollapse,
 }: BottomPanelProps) {
-  const isDemo = useAuthStore((s) => s.isDemo);
   const cancelOrder = useCancelOrder();
   const closePosition = useClosePosition();
   const closeAllPositions = useCloseAllPositions();
@@ -56,10 +47,7 @@ export function BottomPanel({
   const activeAccount = accounts.find((account) => account.id === accountId);
 
   const handleCancel = (orderId: string) => {
-    if (!accountId || isDemo) {
-      if (isDemo) toast.warning("Demo Mode", "Trading actions are disabled in demo mode");
-      return;
-    }
+    if (!accountId) return;
     if (!isFeedConnected) {
       toast.warning("No Data Feed", "Cannot cancel orders while disconnected");
       return;
@@ -75,10 +63,7 @@ export function BottomPanel({
   };
 
   const handleClosePosition = (positionId: string) => {
-    if (!accountId || isDemo) {
-      if (isDemo) toast.warning("Demo Mode", "Trading actions are disabled in demo mode");
-      return;
-    }
+    if (!accountId) return;
     if (!isFeedConnected) {
       toast.warning("No Data Feed", "Cannot close positions while disconnected");
       return;
@@ -94,10 +79,7 @@ export function BottomPanel({
   };
 
   const handlePartialClose = (positionId: string, quantity: number) => {
-    if (!accountId || isDemo) {
-      if (isDemo) toast.warning("Demo Mode", "Trading actions are disabled in demo mode");
-      return;
-    }
+    if (!accountId) return;
     if (!isFeedConnected) {
       toast.warning("No Data Feed", "Cannot close positions while disconnected");
       return;
@@ -114,10 +96,7 @@ export function BottomPanel({
   };
 
   const handleCloseAll = () => {
-    if (!accountId || isDemo) {
-      if (isDemo) toast.warning("Demo Mode", "Trading actions are disabled in demo mode");
-      return;
-    }
+    if (!accountId) return;
     if (!isFeedConnected) {
       toast.warning("No Data Feed", "Cannot close positions while disconnected");
       return;
@@ -161,8 +140,6 @@ export function BottomPanel({
     { key: "positions", label: "Positions", icon: TrendingUp, count: openPositions.length },
     { key: "orders", label: "Orders", icon: Clock, count: pendingOrders.length },
     { key: "history", label: "Trade History", icon: History },
-    // { key: "journal", label: "Journal", icon: BookOpen }, // hidden pending QA (PS-285)
-    ...(aiTraderEnabled ? [{ key: "ai-trader" as const, label: "AI Trader", icon: Bot }] : []),
   ];
 
   return (
@@ -209,32 +186,6 @@ export function BottomPanel({
           />
         )}
         {tab === "history" && <TradeHistoryTable accountId={accountId} />}
-        {tab === "journal" && (
-          <TradeJournalPanel
-            entries={journalEntries}
-            isLoading={journalLoading}
-            accountId={accountId}
-            onCreateEntry={
-              onCreateJournal as unknown as (
-                data: Partial<{ notes: string; tags: string[] }> & {
-                  notes: string;
-                  tags: string[];
-                },
-              ) => void
-            }
-            onUpdateEntry={
-              onUpdateJournal as unknown as (
-                id: string,
-                data: Partial<{ notes: string; tags: string[] }> & {
-                  notes: string;
-                  tags: string[];
-                },
-              ) => void
-            }
-            onDeleteEntry={onDeleteJournal}
-          />
-        )}
-        {tab === "ai-trader" && <AiTraderPanel accountId={accountId} />}
       </div>
 
       {/* Tab bar - Docked at the bottom */}
@@ -248,7 +199,6 @@ export function BottomPanel({
         openPositionCount={openPositions.length}
         onCloseAll={handleCloseAll}
         isClosingAllPending={closeAllPositions.isPending}
-        isDemo={isDemo}
         isFeedConnected={isFeedConnected}
         activeAccountLabel={activeAccount?.label || accountId?.slice(0, 8)}
       />

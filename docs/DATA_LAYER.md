@@ -10,6 +10,7 @@ This document details the market data pipeline, caching mechanisms, WebSocket br
 src/services/
 ├── api/                        # FastAPI & WS clients (<300 lines each)
 │   ├── backendClient.ts        # Core REST client for instruments, candles, paper & persistence
+│   ├── marketDataTypes.ts      # Shared candle, tick & market session metadata contracts
 │   ├── instrumentMapper.ts     # Maps backend instrument DTOs (crypto, equities, forex, cfd) & session windows
 │   ├── request.ts              # Fetch client intercepting HTTP 429 rate limits -> feedStatusStore
 │   ├── backtestClient.ts       # Backtests, Monte Carlo, Efficient Frontier & AST scripts
@@ -21,31 +22,21 @@ src/services/
 │   └── chart-templates.ts      # Chart layout template persistence helpers
 ├── market-data/                # Unified Market Data Subsystem (<280 lines each)
 │   ├── index.ts                # Central barrel export
-│   ├── types.ts                # Market data mode, query, and metadata interfaces
 │   ├── binanceClient.ts        # Binance REST client: spot v3 + USDⓈ-M futures routing, mirror racing (errors explicitly on failure; zero fake fallback)
-│   ├── candleRepository.ts     # Single Source of Truth for candles with contiguity checks
+│   ├── candleContiguity.ts     # Pure gap-check & merge helpers (areCandlesConnecting, hasDiscontinuity, mergeCandleArrays)
 │   ├── binance.ts              # Barrel re-export for binance/* helpers
-│   ├── bus.ts                  # Client UI toast/audio pub-sub bus
 │   └── binance/                # Binance REST facade & ticker storage
 │       ├── tickers.ts          # Fetches 24h ticker price change and volumes (spot + futures)
 │       ├── priceStorage.ts     # LocalStorage cache for last known prices & 24h changes
 │       └── symbolMapping.ts    # Market inference (spot/futures/equities/forex/cfd), pair aliases, search mapping
 ├── queries/                    # TanStack React Query hooks (<240 lines each)
 │   ├── keys.ts                 # Deterministic query key factories
-│   ├── market.ts               # useSymbols, useEconomicCalendar, useCandles (with alpacaFeedMode key), prefetchCandles
-│   ├── trading.ts              # usePositions, useOrders, useFills, useClosedPositions, etc.
-│   ├── accounts.ts             # useMyAccounts, stats, equity, ledger, payouts & metrics
-│   ├── journal.ts              # useJournalEntries, create/update/delete journal mutations
-│   ├── analytics.ts            # Performance analytics and win-rate queries
-│   ├── features.ts             # Profiles, scaling, split, merge, useReplaySession, useDailyPnl
-│   ├── aiTrader.ts             # AI trader toggle & status hooks
-│   ├── competitions.ts         # Trading competition queries & mutations
-│   ├── supportAndFirm.ts       # Support tickets & useFeatureFlags hooks
-│   └── botAndNotifications.ts  # Bot activity logs, status & alert notifications
+│   ├── market.ts               # useSymbols & useCandles (with alpacaFeedMode key)
+│   └── trading.ts              # usePositions, useOrders, useClosedPositions, usePlaceOrder, useCancelOrder, useClosePosition, useCloseAllPositions
 └── stores/                     # Zustand stores & tick buffers
     ├── feedStatusStore.ts      # Alpaca Live (IEX) vs SIP (15m Delay) mode, per-symbol delay metadata & HTTP 429 countdown state
-    ├── useAuthStore.ts         # Auth session, JWT refresh scheduling & logout cleanup
-    ├── useTradingStore.ts      # High-frequency ticks, candle updates, replay & account state
+    ├── useAuthStore.ts         # Local trader session bootstrap (`user`, `demoLogin`)
+    ├── useTradingStore.ts      # High-frequency ticks, candle updates & account state
     ├── watchlistSlice.ts       # Watchlist tabs, symbol ordering, and bookmarks (Postgres-synced in live mode)
     ├── watchlistStorage.ts     # Test-mode fallback adapter (live mode persists to Postgres via /api/persistence/watchlists)
     └── useTickStore.ts         # RAF tick buffer maps, enqueueRafTick batcher & _pipDecimals helper
@@ -53,7 +44,7 @@ components/market-data-bridge/  # Headless WebSocket -> Store / Query cache brid
 ├── MarketDataBridge.tsx        # Mounts WS listeners for market, account, orders & positions
 ├── types.ts                    # WebSocket event contracts
 ├── coalesceInvalidation.ts     # 150ms debounced cache invalidation helper
-├── useMarketDataWs.ts          # Ticks, HftLiveTick, CandleUpdate, CandleClosed & Replay events
+├── useMarketDataWs.ts          # Ticks, HftLiveTick, CandleUpdate & CandleClosed events
 ├── useAccountWs.ts             # Live equity updates and account status refresh
 ├── useOrderWsCache.ts          # Direct order cache patching & WS reconnect gap-fill
 └── usePositionWsCache.ts       # 50ms batched position cache patching & cleanup
@@ -64,13 +55,10 @@ components/market-data-bridge/  # Headless WebSocket -> Store / Query cache brid
 ## 2. Market Data Ingestion Pipeline
 
 ```
-Binance Cluster Endpoints (api.binance.com, api1, api2, api3) ──► Promise.any Race (2.5s timeout)
-            │ (no offline JSON fallback — explicit error on failure)
-            ▼
-candleRepository.ts ──► priceStorage.ts (spot prices/24h cache) & seriesMap
+FastAPI /api/market/candles (Parquet lake + REST tail) ──► useCandles (React Query)
             │
             ▼
-useCandles (React Query) ──► Chart Data Pipeline
+candleContiguity.ts (gap checks / merge) ──► Chart Data Pipeline
 ```
 
 ### Binance Multi-Cluster Mirror Racing
@@ -95,7 +83,7 @@ Binance kline arrays `[time, open, high, low, close, volume, ...]` are mapped in
 ## 3. WebSocket Integration (`src/components/market-data-bridge/`)
 
 `MarketDataBridge.tsx` runs headlessly to connect live WebSocket feeds with stores and queries:
-- `useMarketDataWs.ts`: Subscribes to market events (`Tick`, `HftLiveTick`, `CandleUpdate`, `CandleClosed`, `ReplayStateChanged`) and pushes into `useTradingStore`.
+- `useMarketDataWs.ts`: Subscribes to market events (`Tick`, `HftLiveTick`, `CandleUpdate`, `CandleClosed`) and pushes into `useTradingStore`.
 - `useAccountWs.ts`: Listens for equity and account lifecycle updates.
 - `useOrderWsCache.ts` & `usePositionWsCache.ts`: Patch already-cached order/position queries directly (preserving unmounted REST fetches and handling WS reconnect invalidations).
 - `coalesceInvalidation.ts`: Debounces high-frequency invalidations with a `150ms` default window.
@@ -104,12 +92,12 @@ Binance kline arrays `[time, open, high, low, close, volume, ...]` are mapped in
 
 ## 4. Query Key Factory Pattern (`keys.ts`)
 
-To avoid cache collision across symbols, timeframes, and replay states, all React Query keys use strongly typed factories:
+To avoid cache collision across symbols, timeframes, and feed modes, all React Query keys use strongly typed factories:
 ```ts
 export const queryKeys = {
   market: {
     symbols: ["symbols"] as const,
-    candles: (symbol: string, tf: string) => ["candles", symbol, tf] as const, // + [limit, replayVer, targetTimeSec] in market.ts
+    candles: (symbol: string, tf: string) => ["candles", symbol, tf] as const, // + [limit, targetTimeSec, alpacaFeedMode] in market.ts
     economicCalendar: (currencies: string[]) => ["economicCalendar", ...currencies] as const,
   },
   trading: {
@@ -124,17 +112,15 @@ export const queryKeys = {
 
 ---
 
-## 5. Unified Candle Repository & Contiguity Invariant (`src/services/market-data/`)
+## 5. Candle Contiguity Helpers (`src/services/market-data/candleContiguity.ts`)
 
-The `CandleRepository` is the terminal's Single Source of Truth for candlestick series. It enforces strict invariants to prevent data corruption and charting anomalies:
+Chart candles are loaded from FastAPI (`/api/market/candles`). The client keeps three pure helpers to stop malformed series when chunks are merged or checked:
 
-1. **Request Deduplication**: `binanceClient.ts` maintains an in-flight promise map (`inflightRequests`) keyed by `${binancePair}:${timeframe}:${safeLimit}:${start}:${end}`. Concurrent calls collapse into a single fetch.
-2. **Strict Contiguity Check (`areCandlesConnecting`)**: Two candle chunks are only stitched if the gap between them does not exceed 4 intervals or 4 calendar days (accounting for weekend forex closures). If disconnected, the repository replaces the current series with the requested chunk instead of creating Frankenstein charts.
-3. **Monotonic Timestamps**: Any candle array loaded into memory is validated for strict monotonic order (`t[i] > t[i-1]`). Duplicate timestamps are merged or discarded.
-4. **Targeted Historical Windows (`loadHistoricalWindow`)**: Fetches a centered window dynamically sized around the requested anchor timestamp.
-5. **Bidirectional Range Fetching (`fetchOlder` & `fetchNewer`)**: Supports scrolling backward (`fetchOlder`) and forward (`fetchNewer`), with `loadLive` enforcing `nowSec - lastTime <= intervalSec * 3` before serving cached intraday live series.
-6. **No Import-Time Network I/O**: Tests (`import.meta.env.MODE === "test"`) mock transport at the module boundary and never fire background prefetches at import time.
-7. **Market-Safe Symbol Keys**: Repository keys are `${symbol}_${timeframe}`; futures symbols (`AGTUSDT`) and spot aliases (`BTCUSD`) never collide. Any new data path must derive spot/futures from the app symbol, not from `symbolToBinancePair()`.
+1. **`areCandlesConnecting(a, b, timeframe)`**: Two candle chunks are only stitched if the gap between them does not exceed 4 intervals or 4 calendar days (accounting for weekend forex closures). If disconnected, the caller replaces the series instead of creating Frankenstein charts. Used by `useCandlesMerge.ts` to glue forward-loaded history onto the live series.
+2. **`hasDiscontinuity(bars, timeframe)`**: Detects any internal multi-interval gap in a series (and is covered by tests).
+3. **`mergeCandleArrays(a, b)`**: Deduplicates by timestamp (later chunk wins) and sorts ascending.
+
+`binanceClient.ts` keeps the Binance REST routing helpers (`fetchBinanceKlinesRaw`/`Batch`/`RangePaged`, `TF_SECONDS`); they are not on the live chart path (FastAPI serves candles) and are exercised by `binanceMarketRouting.test.ts`.
 
 ---
 

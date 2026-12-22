@@ -30,27 +30,6 @@ export function formatDate(date: string | Date): string {
   }).format(new Date(date));
 }
 
-export function formatDateFull(date: string | Date): string {
-  return new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(new Date(date));
-}
-
-export function pnlClass(value: number): string {
-  if (value > 0) return "text-success";
-  if (value < 0) return "text-destructive";
-  return "text-muted-foreground";
-}
-
-export function getBaseAsset(symbol: string): string {
-  return symbol.replace(/USD[T]?$/, "");
-}
-
 export function getErrorMessage(error: unknown): string {
   if (!error) return "Request failed";
   if (typeof error === "string") return error;
@@ -67,13 +46,6 @@ export function getErrorMessage(error: unknown): string {
     }
   }
   return "Request failed";
-}
-
-export function getPriceDecimals(price: number, tickSize?: number | null): number {
-  if (tickSize != null && tickSize < 0.0001) return 8;
-  if (price < 0.1) return 6;
-  if (price < 10) return 4;
-  return 2;
 }
 
 export function hexToRgba(color: string, alpha: number): string {

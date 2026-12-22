@@ -1,6 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { Symbol } from "../../services/schemas.ts";
-import { AiTraderPanel } from "../AiTraderPage.tsx";
 import { DOMPanel } from "../trading/DOMPanel.tsx";
 import { OrderPanel } from "../trading/OrderPanel.tsx";
 import { WatchlistPanel } from "../trading/WatchlistPanel.tsx";
@@ -8,7 +7,7 @@ import type { ConfirmOrderState } from "./types.ts";
 
 export interface TradingRightPanelProps {
   showRightPanel: boolean;
-  rightPanel: "watchlist" | "order" | "dom" | "ai-trader";
+  rightPanel: "watchlist" | "order" | "dom";
   rightPanelWidth: number;
   symbols: Symbol[];
   selectedSymbol: string;
@@ -79,11 +78,6 @@ export function TradingRightPanel({
         />
       )}
       {rightPanel === "dom" && <DOMPanel symbol={selectedSymbol} />}
-      {rightPanel === "ai-trader" && (
-        <div className="flex-1 overflow-hidden">
-          <AiTraderPanel accountId={activeAccountId} />
-        </div>
-      )}
     </div>
   );
 }

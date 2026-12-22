@@ -5,7 +5,7 @@ import {
   updateChartPreferences,
   useChartPreferences,
 } from "../../hooks/useChartPreferences.ts";
-import { useAiTraderEnabled, useSymbols } from "../../services/queries.ts";
+import { useSymbols } from "../../services/queries.ts";
 import type { Candle } from "../../services/schemas.ts";
 import { useTradingStore } from "../../services/store.tsx";
 import { LeftSidebar } from "./LeftSidebar.tsx";
@@ -16,7 +16,6 @@ import { TradingPageHeader } from "./TradingPageHeader.tsx";
 import { useChartViewportController } from "./useChartViewportController.ts";
 import { useTradingActions } from "./useTradingActions.ts";
 import { useTradingChartControls } from "./useTradingChartControls.ts";
-import { useTradingJournal } from "./useTradingJournal.ts";
 import { useTradingLayoutResize } from "./useTradingLayoutResize.ts";
 import { useTradingPageData } from "./useTradingPageData.ts";
 import { useTradingShortcuts } from "./useTradingShortcuts.ts";
@@ -28,8 +27,6 @@ export function TradingPage() {
   const setSelectedSymbol = useTradingStore((s) => s.setSelectedSymbol);
   const updateTick = useTradingStore((s) => s.updateTick);
   const activeAccountId = useTradingStore((s) => s.activeAccountId);
-  const replayVersion = useTradingStore((s) => s.replayVersion);
-  const isReplaying = useTradingStore((s) => s.isReplaying);
 
   const isFeedConnected = useIsFeedConnected();
   const { data: symbols = [] } = useSymbols();
@@ -52,7 +49,6 @@ export function TradingPage() {
       selectedSymbol,
       mainChart,
       allCandles,
-      replayVersion,
     );
 
   const handleTimeframeChange = (tf: Parameters<typeof onTimeframeChange>[0]) => {
@@ -96,9 +92,8 @@ export function TradingPage() {
   });
 
   // Right panel selector state
-  const { data: aiTraderEnabled } = useAiTraderEnabled();
   const [rightPanel, setRightPanel] = useState<
-    "watchlist" | "order" | "dom" | "ai-trader"
+    "watchlist" | "order" | "dom"
   >("watchlist");
   const [showRightPanel, setShowRightPanel] = useState(true);
   const [backtestOverlay, setBacktestOverlay] = useState<ChartBacktestOverlay | null>(null);
@@ -111,9 +106,6 @@ export function TradingPage() {
     symbols,
     chartPrefs,
   });
-
-  // Trade journal
-  const journal = useTradingJournal(activeAccountId);
 
   const isDark = !document.documentElement.classList.contains("light");
 
@@ -164,9 +156,6 @@ export function TradingPage() {
         showRightPanel={showRightPanel}
         onToggleRightPanel={() => setShowRightPanel((v) => !v)}
         symbolInfo={pageData.symbolInfo}
-        aiTraderEnabled={Boolean(aiTraderEnabled)}
-        isReplaying={isReplaying}
-        replayAccountId={activeAccountId}
         activePlugins={chartControls.activePlugins}
         onTogglePlugin={chartControls.handleTogglePlugin}
         onSetIndicators={chartControls.setActiveIndicators}
@@ -190,7 +179,6 @@ export function TradingPage() {
         chartControls={chartControls}
         tradingActions={tradingActions}
         pageData={pageData}
-        journal={journal}
         selectedSymbol={selectedSymbol}
         setSelectedSymbol={setSelectedSymbol}
         timeframe={timeframe}
@@ -203,10 +191,8 @@ export function TradingPage() {
         setAllCandles={setAllCandles}
         symbols={symbols}
         openSymbolSearch={openSymbolSearch}
-        aiTraderEnabled={Boolean(aiTraderEnabled)}
         isFeedConnected={isFeedConnected}
         activeAccountId={activeAccountId}
-        isReplaying={isReplaying}
         rightPanel={rightPanel}
         showRightPanel={showRightPanel}
         magnetMode={chartPrefs.magnetMode}

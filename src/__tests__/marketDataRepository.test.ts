@@ -1,17 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   areCandlesConnecting,
-  candleRepository,
   hasDiscontinuity,
   mergeCandleArrays,
 } from "../services/market-data/index.ts";
 import { isSeriesAtLiveEdge } from "../pages/trading/chart/realtimeFeed.ts";
 
-describe("Market Data Repository Tests", () => {
-  beforeEach(() => {
-    candleRepository.clear();
-  });
-
+describe("Market Data Contiguity & Live Edge Tests", () => {
   it("mergeCandleArrays deduplicates bars and sorts ascending by time", () => {
     const chunkA = [
       { time: 1000, open: 10, high: 12, low: 9, close: 11, volume: 100 },
@@ -63,37 +58,6 @@ describe("Market Data Repository Tests", () => {
     expect(hasDiscontinuity(withGap, "15m")).toBe(true);
   });
 
-  it("loadHistoricalWindow does not merge disconnected islands into a Frankenstein chart", async () => {
-    // Seed repository with live October candles
-    const octBars = [
-      { time: 1790000000, open: 84000, high: 84500, low: 83900, close: 84200, volume: 20 },
-      { time: 1790000900, open: 84200, high: 84600, low: 84100, close: 84500, volume: 25 },
-    ];
-    candleRepository.setSeries("BTCUSD", "15m", octBars);
-
-    // Mock fetch to return February candles around targetTime
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      Promise.resolve({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            [1770000000 * 1000, "66000", "66500", "65800", "66200", "10"],
-            [1770000900 * 1000, "66200", "66400", "66100", "66300", "15"],
-          ]),
-      } as any),
-    );
-
-    const result = await candleRepository.loadHistoricalWindow("BTCUSD", "15m", 1770000000, 100);
-
-    // Result should ONLY have the February candles, not October joined next to Feb!
-    expect(result.length).toBe(2);
-    expect(result[0]!.time).toBe(1770000000);
-    expect(result[1]!.time).toBe(1770000900);
-    expect(hasDiscontinuity(result, "15m")).toBe(false);
-
-    fetchSpy.mockRestore();
-  });
-
   it("isSeriesAtLiveEdge correctly distinguishes live edge from historical charts", () => {
     const nowSec = Math.floor(Date.now() / 1000);
 
@@ -105,36 +69,5 @@ describe("Market Data Repository Tests", () => {
 
     // Historical date (e.g. 2 months ago in August)
     expect(isSeriesAtLiveEdge(nowSec - 86400 * 60, "15m")).toBe(false);
-  });
-
-  it("fetchNewer loads contiguous newer candles forwards in time", async () => {
-    // Seed with February candles
-    const febBars = [
-      { time: 1770000000, open: 66000, high: 66500, low: 65800, close: 66200, volume: 10 },
-      { time: 1770000900, open: 66200, high: 66400, low: 66100, close: 66300, volume: 15 },
-    ];
-    candleRepository.setSeries("BTCUSD", "15m", febBars);
-
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      Promise.resolve({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            [(1770000900 + 900) * 1000, "66300", "66700", "66250", "66600", "18"],
-            [(1770000900 + 1800) * 1000, "66600", "66800", "66500", "66750", "22"],
-          ]),
-      } as any),
-    );
-
-    const newer = await candleRepository.fetchNewer("BTCUSD", "15m", 10);
-    expect(newer.length).toBe(2);
-    expect(newer[0]!.time).toBe(1770001800);
-    expect(newer[1]!.time).toBe(1770002700);
-
-    const series = candleRepository.getSeries("BTCUSD", "15m");
-    expect(series.length).toBe(4);
-    expect(hasDiscontinuity(series, "15m")).toBe(false);
-
-    fetchSpy.mockRestore();
   });
 });

@@ -48,42 +48,6 @@ export default {
         sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
         mono: ["JetBrains Mono", "Fira Code", "SF Mono", "monospace"],
       },
-      keyframes: {
-        "skeleton-pulse": {
-          "0%, 100%": { opacity: "0.4" },
-          "50%": { opacity: "0.1" },
-        },
-        "slide-up": {
-          "0%": { transform: "translateY(100%)" },
-          "100%": { transform: "translateY(0)" },
-        },
-        "fade-in": {
-          "0%": { opacity: "0" },
-          "100%": { opacity: "1" },
-        },
-        "candle-grow": {
-          "0%": { transform: "scaleY(0)", transformOrigin: "bottom" },
-          "100%": { transform: "scaleY(1)", transformOrigin: "bottom" },
-        },
-        "pulse-ring": {
-          "0%": { transform: "scale(0.9)", opacity: "0.8" },
-          "50%": { transform: "scale(1.1)", opacity: "0.4" },
-          "100%": { transform: "scale(0.9)", opacity: "0.8" },
-        },
-        "bar-rise": {
-          "0%": { transform: "scaleY(0)", transformOrigin: "bottom" },
-          "60%": { transform: "scaleY(1.05)", transformOrigin: "bottom" },
-          "100%": { transform: "scaleY(1)", transformOrigin: "bottom" },
-        },
-      },
-      animation: {
-        "skeleton-pulse": "skeleton-pulse 2s ease-in-out infinite",
-        "slide-up": "slide-up 0.28s cubic-bezier(0.32, 0.72, 0, 1)",
-        "fade-in": "fade-in 0.2s ease-out",
-        "candle-grow": "candle-grow 0.6s ease-out forwards",
-        "pulse-ring": "pulse-ring 2s ease-in-out infinite",
-        "bar-rise": "bar-rise 0.7s ease-out forwards",
-      },
     },
   },
   plugins: [],

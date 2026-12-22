@@ -12,13 +12,6 @@ export const UserSchema = z.object({
 });
 export type User = z.infer<typeof UserSchema>;
 
-export const AuthResponseSchema = z.object({
-  accessToken: z.string(),
-  refreshToken: z.string(),
-  user: UserSchema,
-});
-export type AuthResponse = z.infer<typeof AuthResponseSchema>;
-
 // ── Accounts ──────────────────────────────────────────────
 export const AccountSchema = z.object({
   id: z.string(),
@@ -189,16 +182,6 @@ export const CandleSchema = z.object({
 });
 export type Candle = z.infer<typeof CandleSchema>;
 
-// ── Paginated responses ───────────────────────────────────
-export const PaginatedSchema = <T extends z.ZodTypeAny>(itemSchema: T) =>
-  z.object({
-    data: z.array(itemSchema),
-    total: z.number(),
-    page: z.number(),
-    pageSize: z.number(),
-    totalPages: z.number(),
-  });
-
 // ── Input schemas (for validation) ────────────────────────
 export const PlaceOrderInputSchema = z.object({
   accountId: z.string().uuid(),
@@ -212,17 +195,3 @@ export const PlaceOrderInputSchema = z.object({
   stopLoss: z.number().positive().optional(),
 });
 export type PlaceOrderInput = z.infer<typeof PlaceOrderInputSchema>;
-
-export const LoginInputSchema = z.object({
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-});
-export type LoginInput = z.infer<typeof LoginInputSchema>;
-
-export const RegisterInputSchema = z.object({
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-  firstName: z.string().min(1, "First name is required"),
-  lastName: z.string().min(1, "Last name is required"),
-});
-export type RegisterInput = z.infer<typeof RegisterInputSchema>;

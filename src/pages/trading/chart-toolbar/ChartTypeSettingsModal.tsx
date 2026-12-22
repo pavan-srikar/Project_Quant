@@ -6,7 +6,7 @@ import {
   useChartPreferences,
   type ChartType,
 } from "../../../hooks/useChartPreferences.ts";
-import { FootprintIcon } from "./ChartTypeSelector.tsx";
+import { FootprintIcon } from "./chartTypeOptions.tsx";
 import { HeatmapSettingsTab } from "./HeatmapSettingsTab.tsx";
 
 export interface ChartTypeSettingsModalProps {

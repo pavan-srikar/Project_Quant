@@ -25,14 +25,11 @@ export interface TradingPageHeaderProps {
   onDrawingTool: (tool: DrawingTool) => void;
   drawings: DrawingLine[];
   onClearDrawings: () => void;
-  rightPanel: "watchlist" | "order" | "dom" | "ai-trader";
-  onRightPanel: (panel: "watchlist" | "order" | "dom" | "ai-trader") => void;
+  rightPanel: "watchlist" | "order" | "dom";
+  onRightPanel: (panel: "watchlist" | "order" | "dom") => void;
   showRightPanel: boolean;
   onToggleRightPanel: () => void;
   symbolInfo?: Symbol;
-  aiTraderEnabled: boolean;
-  isReplaying: boolean;
-  replayAccountId: string | null;
   activePlugins: string[];
   onTogglePlugin: (id: string) => void;
   onSetIndicators: (indicators: any[]) => void;
@@ -65,9 +62,6 @@ export function TradingPageHeader({
   showRightPanel,
   onToggleRightPanel,
   symbolInfo,
-  aiTraderEnabled,
-  isReplaying,
-  replayAccountId,
   activePlugins,
   onTogglePlugin,
   onSetIndicators,
@@ -101,9 +95,6 @@ export function TradingPageHeader({
         showRightPanel={showRightPanel}
         onToggleRightPanel={onToggleRightPanel}
         symbolInfo={symbolInfo}
-        aiTraderEnabled={aiTraderEnabled}
-        isReplaying={isReplaying}
-        replayAccountId={replayAccountId}
         activePlugins={activePlugins}
         onTogglePlugin={onTogglePlugin}
         onSetIndicators={onSetIndicators}

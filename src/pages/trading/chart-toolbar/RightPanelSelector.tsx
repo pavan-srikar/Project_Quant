@@ -1,12 +1,11 @@
-import { ArrowUpDown, BarChart3, Bot, Layers, Maximize2 } from "lucide-react";
+import { ArrowUpDown, BarChart3, Layers, Maximize2 } from "lucide-react";
 import { ToolButton } from "./ToolButton.tsx";
 
 export interface RightPanelSelectorProps {
   rightPanel: string;
-  onRightPanel: (p: "watchlist" | "order" | "dom" | "ai-trader") => void;
+  onRightPanel: (p: "watchlist" | "order" | "dom") => void;
   showRightPanel: boolean;
   onToggleRightPanel: () => void;
-  aiTraderEnabled?: boolean;
 }
 
 export function RightPanelSelector({
@@ -14,7 +13,6 @@ export function RightPanelSelector({
   onRightPanel,
   showRightPanel,
   onToggleRightPanel,
-  aiTraderEnabled,
 }: RightPanelSelectorProps) {
   return (
     <div className="hidden md:flex items-center gap-1">
@@ -36,14 +34,6 @@ export function RightPanelSelector({
         active={showRightPanel && rightPanel === "dom"}
         onClick={() => onRightPanel("dom")}
       />
-      {aiTraderEnabled && (
-        <ToolButton
-          icon={Bot}
-          tooltip="AI Trader"
-          active={showRightPanel && rightPanel === "ai-trader"}
-          onClick={() => onRightPanel("ai-trader")}
-        />
-      )}
       <div className="h-4 border-l border-[#2a2e39] mx-1" />
       <button
         onClick={onToggleRightPanel}

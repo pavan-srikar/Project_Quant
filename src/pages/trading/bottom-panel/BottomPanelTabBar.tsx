@@ -19,7 +19,6 @@ export interface BottomPanelTabBarProps {
   openPositionCount: number;
   onCloseAll: () => void;
   isClosingAllPending: boolean;
-  isDemo: boolean;
   isFeedConnected: boolean;
   activeAccountLabel?: string | null;
 }
@@ -34,7 +33,6 @@ export function BottomPanelTabBar({
   openPositionCount,
   onCloseAll,
   isClosingAllPending,
-  isDemo,
   isFeedConnected,
   activeAccountLabel,
 }: BottomPanelTabBarProps) {
@@ -83,7 +81,7 @@ export function BottomPanelTabBar({
           <button
             onClick={onCloseAll}
             className="px-2 py-0.5 text-[10px] font-bold rounded bg-[#f6465d]/15 text-[#f6465d] hover:bg-[#f6465d] hover:text-white border border-[#f6465d]/30 transition-colors disabled:opacity-50"
-            disabled={isClosingAllPending || isDemo || !isFeedConnected}
+            disabled={isClosingAllPending || !isFeedConnected}
           >
             Close All
           </button>

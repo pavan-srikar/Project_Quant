@@ -53,15 +53,11 @@ export interface ChartToolbarProps {
   drawings: DrawingLine[];
   onClearDrawings: () => void;
   rightPanel: string;
-  onRightPanel: (p: "watchlist" | "order" | "dom" | "ai-trader") => void;
-  aiTraderEnabled?: boolean;
+  onRightPanel: (p: "watchlist" | "order" | "dom") => void;
   showRightPanel: boolean;
   onToggleRightPanel: () => void;
   tick?: ToolbarTick;
   symbolInfo?: ToolbarSymbolInfo;
-  isReplaying?: boolean;
-  /** Account whose sessions can be replayed — mounts the replay HUD when set. */
-  replayAccountId?: string | null;
   activePlugins?: string[];
   onTogglePlugin?: (id: string) => void;
   /** Replace the full indicator list (template load). Enables the templates menu. */

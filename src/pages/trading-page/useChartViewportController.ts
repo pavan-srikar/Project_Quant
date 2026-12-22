@@ -2,7 +2,6 @@ import type { IChartApi } from "lightweight-charts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCandles } from "../../services/queries.ts";
 import { useTradingStore } from "../../services/store.tsx";
-import { setRepositoryAnchor } from "../../services/market-data/index.ts";
 import type { Candle } from "../../services/schemas.ts";
 import { TF_INTERVAL_MS, TIMEFRAMES, type Timeframe } from "../trading/constants.ts";
 import { getChartPriceRange, getChartTimeScaleState } from "../trading/chart/chartFraming.ts";
@@ -66,7 +65,6 @@ export function useChartViewportController(
   selectedSymbol: string,
   mainChart: IChartApi | null,
   allCandles: Candle[],
-  replayVersion?: number,
 ) {
   // Chart timeframe persistence across symbols
   const [timeframe, setTimeframe] = useState<Timeframe>(() => {
@@ -89,7 +87,6 @@ export function useChartViewportController(
     selectedSymbol,
     timeframe,
     candleLimit,
-    replayVersion,
     historicalTargetTime,
   );
 
@@ -194,7 +191,6 @@ export function useChartViewportController(
 
       useTradingStore.getState().setChartViewportAnchor(anchor);
       if (anchor && anchor.fromTime > 0) {
-        setRepositoryAnchor(anchor);
         // Pass the right edge so /market/candles (which treats target_time_sec as end_ms)
         // includes both the right visible candle and the preceding window.
         const nowSec = Math.floor(Date.now() / 1000);
@@ -202,7 +198,6 @@ export function useChartViewportController(
           Math.min(nowSec, Math.round(anchor.lastVisibleEndTime ?? anchor.toTime ?? anchor.centerTime)),
         );
       } else {
-        setRepositoryAnchor(null);
         setHistoricalTargetTime(undefined);
       }
       setTimeframe(tf);
@@ -213,7 +208,6 @@ export function useChartViewportController(
 
   const resetToLive = useCallback(() => {
     useTradingStore.getState().setChartViewportAnchor(null);
-    setRepositoryAnchor(null);
     setHistoricalTargetTime(undefined);
   }, []);
 

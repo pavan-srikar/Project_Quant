@@ -69,8 +69,7 @@ src/
 │       ├── IndicatorMenu.tsx         # Compact dropdown with search, ♥ Favorites/Active/Pine tabs & {/}
 │       ├── IndicatorMenuRow.tsx      # Compact row with heart favorites toggle & localStorage sync
 │       ├── PineScriptEditorModal.tsx # Universal script editor, file upload & worker test runner
-│       ├── PineEditorSubparts.tsx    # Line-numbered editor, footer & worker test console
-│       └── PineScriptImportModal.tsx # Backward-compatible facade for Pine imports
+│       └── PineEditorSubparts.tsx    # Line-numbered editor, footer & worker test console
 └── components/indicator-settings/     # Indicator settings modal dialog
     ├── IndicatorSettingsModal.tsx    # Modal coordinator with real-time live chart preview & revert
     ├── IndicatorInputsTab.tsx        # Numeric steppers and Pine input delegator

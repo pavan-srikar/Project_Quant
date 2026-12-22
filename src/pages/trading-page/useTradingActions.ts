@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTradeSound } from "../../hooks/useTradeSound";
-import { posthog } from "../../lib/posthog";
 import { api } from "../../services/api.ts";
 import type { PlaceOrderInput, Position, Order } from "../../services/schemas.ts";
 import { toast } from "../../services/toast.ts";
@@ -21,14 +20,6 @@ export function useTradingActions({
   updateTick,
 }: UseTradingActionsParams) {
   const queryClient = useQueryClient();
-
-  const hasTrackedFirstTrade = useRef(false);
-  const handleFirstTrade = useCallback(() => {
-    if (!hasTrackedFirstTrade.current) {
-      hasTrackedFirstTrade.current = true;
-      posthog.capture("funnel.trade.first_executed", { sessionId: posthog.get_session_id?.() });
-    }
-  }, []);
 
   // One-click trading mode (#4)
   const [oneClick, setOneClick] = useState(
@@ -154,7 +145,6 @@ export function useTradingActions({
         ._submit()
         .then(() => {
           playTradeSound();
-          handleFirstTrade();
         })
         .catch((err) => {
           toast.error("Order failed", getErrorMessage(err));
@@ -164,7 +154,7 @@ export function useTradingActions({
           setConfirmOrder(null);
         });
     }
-  }, [confirmOrder, playTradeSound, handleFirstTrade]);
+  }, [confirmOrder, playTradeSound]);
 
   return {
     oneClick,
@@ -173,7 +163,6 @@ export function useTradingActions({
     soundMuted,
     toggleSoundMute,
     playTradeSound,
-    handleFirstTrade,
     modifyingPosition,
     setModifyingPosition,
     modifyingOrder,

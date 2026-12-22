@@ -40,20 +40,6 @@ export interface TradingState extends WatchlistSlice {
   liveTicks: Record<string, TickEntry>;
   /** Latest WS candle update keyed by "symbol:timeframe" */
   liveCandleUpdates: Record<string, CandleBar>;
-  /** Monotonic counter bumped on each ReplayStateChanged event — included in
-   *  the candle query key so React Query treats every replay session as a
-   *  brand-new query, eliminating any stale-data / structural-sharing issues. */
-  replayVersion: number;
-  /** Whether the market-data adapter is currently in replay mode (started, paused, or playing). */
-  isReplaying: boolean;
-  /** True only when replay is active but paused. */
-  replayPaused: boolean;
-  /** Current playback speed multiplier. */
-  replaySpeed: number;
-  /** Cursor position in the replay timeline (epoch ms). */
-  replayCursorTimestamp: number | null;
-  /** Session date (YYYY-MM-DD) of the active replay, set when replay starts. */
-  replaySessionDate: string | null;
   /** Viewport anchor to preserve exact historical position across timeframe switches */
   chartViewportAnchor: ChartViewportAnchor | null;
 
@@ -69,13 +55,7 @@ export interface TradingState extends WatchlistSlice {
   setSelectedSymbol: (symbol: string) => void;
   setPositions: (positions: Position[]) => void;
   setOrders: (orders: Order[]) => void;
-  setReplaySessionDate: (date: string | null) => void;
   setChartViewportAnchor: (anchor: ChartViewportAnchor | null) => void;
-  /** Bump replay version and update replay state — call on ReplayStateChanged WS events */
-  onReplayStateChanged: (
-    action: string,
-    opts?: { speed?: number; cursorTimestamp?: number },
-  ) => void;
 }
 
 export interface ChartTimeScaleState {
@@ -113,12 +93,6 @@ export const useTradingStore = create<TradingState>((set, get) => ({
   ticks: {},
   liveTicks: {},
   liveCandleUpdates: {},
-  replayVersion: 0,
-  isReplaying: false,
-  replayPaused: false,
-  replaySpeed: 1,
-  replayCursorTimestamp: null,
-  replaySessionDate: null,
   chartViewportAnchor: null,
 
   setChartViewportAnchor: (anchor) => set({ chartViewportAnchor: anchor }),
@@ -214,11 +188,6 @@ export const useTradingStore = create<TradingState>((set, get) => ({
     ),
   setPositions: (positions) => set({ positions }),
   setOrders: (orders) => set({ orders }),
-  setReplaySessionDate: (date) => set({ replaySessionDate: date }),
-
-  onReplayStateChanged: (action, opts) => {
-    set((state) => nextReplayState(state, action, opts));
-  },
 }));
 
 registerWatchlistStoreBindings(
@@ -228,29 +197,6 @@ registerWatchlistStoreBindings(
     return { watchlists: s.watchlists, activeWatchlistId: s.activeWatchlistId, flaggedSymbols: s.flaggedSymbols };
   },
 );
-
-function replayPausedAfter(action: string, prevPaused: boolean): boolean {
-  if (action === "stopped" || action === "started" || action === "resumed") return false;
-  if (action === "paused") return true;
-  return prevPaused;
-}
-
-type ReplayStateFields = Pick<
-  TradingState,
-  "replayVersion" | "replayPaused" | "replaySpeed" | "replayCursorTimestamp" | "replaySessionDate"
->;
-function nextReplayState(state: ReplayStateFields, action: string, opts?: { speed?: number; cursorTimestamp?: number }): Partial<TradingState> {
-  const isStopped = action === "stopped";
-  return {
-    replayVersion: state.replayVersion + 1,
-    isReplaying: !isStopped,
-    replayPaused: replayPausedAfter(action, state.replayPaused),
-    replaySpeed: isStopped ? 1 : (opts?.speed ?? state.replaySpeed),
-    replayCursorTimestamp: isStopped ? null : (opts?.cursorTimestamp ?? state.replayCursorTimestamp),
-    replaySessionDate: isStopped ? null : state.replaySessionDate,
-    liveCandleUpdates: {},
-  };
-}
 
 let wasWsConnected = wsClient.state === "connected";
 wsClient.onStateChange((state) => {

@@ -4,8 +4,6 @@ import { useOrders, usePositions } from "../../services/queries.ts";
 import type { Symbol } from "../../services/schemas.ts";
 import { useTradingStore } from "../../services/store.tsx";
 import type { Timeframe } from "../trading/constants.ts";
-import { useReplayChartData } from "../trading/useReplayChartData.ts";
-import { useReplayPlayback } from "../trading/useReplayPlayback.ts";
 import { getPipDigits } from "../trading/utils.ts";
 
 export interface UseTradingPageDataParams {
@@ -22,10 +20,6 @@ export function useTradingPageData({
   symbols,
   chartPrefs,
 }: Omit<UseTradingPageDataParams, "timeframe"> & { timeframe?: Timeframe }) {
-  // Replay
-  const { replayCandles, replayTradeEvents } = useReplayChartData(activeAccountId);
-  useReplayPlayback(activeAccountId ?? "");
-
   // Positions & Orders
   const { data: positions = [] } = usePositions(activeAccountId);
   const { data: orders = [] } = useOrders(activeAccountId);
@@ -57,8 +51,6 @@ export function useTradingPageData({
 
   return useMemo(
     () => ({
-      replayCandles,
-      replayTradeEvents,
       positions,
       orders,
       chartPositions,
@@ -69,8 +61,6 @@ export function useTradingPageData({
       pipDigits,
     }),
     [
-      replayCandles,
-      replayTradeEvents,
       positions,
       orders,
       chartPositions,

@@ -1,6 +1,5 @@
-/** Thin HTTP client for the PropSim API */
+/** Thin HTTP client for the Project Quant API */
 import { useFeedStatusStore } from "../stores/feedStatusStore.ts";
-import { toast as globalToast } from "../toast.ts";
 
 /** API base URL — uses VITE_API_URL env var (for direct gateway access) or /api (nginx proxy) */
 export const API_BASE = import.meta.env.VITE_API_URL
@@ -19,44 +18,6 @@ export class ApiError extends Error {
     super(message);
     this.name = "ApiError";
   }
-}
-
-// Singleton promise prevents concurrent token refresh calls (e.g. multiple
-// simultaneous 401s triggering parallel /auth/refresh requests).
-let _refreshPromise: Promise<string | null> | null = null;
-
-async function tryTokenRefresh(): Promise<string | null> {
-  if (_refreshPromise) return _refreshPromise;
-  _refreshPromise = (async () => {
-    const rt = localStorage.getItem("refresh_token");
-    if (!rt) return null;
-    // Give the refresh its own 10 s deadline so a slow /auth/refresh
-    // can't hold any caller past its own timeoutMs.
-    const refreshController = new AbortController();
-    const refreshTid = setTimeout(() => refreshController.abort(), 10_000);
-    try {
-      const res = await fetch(`${BASE}/auth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refreshToken: rt }),
-        signal: refreshController.signal,
-      });
-      clearTimeout(refreshTid);
-      if (!res.ok) return null;
-      const json = await res.json().catch(() => null);
-      const data = json?.data ?? json;
-      if (!data?.accessToken) return null;
-      localStorage.setItem("access_token", data.accessToken);
-      if (data.refreshToken) localStorage.setItem("refresh_token", data.refreshToken);
-      return data.accessToken as string;
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(refreshTid);
-      _refreshPromise = null;
-    }
-  })();
-  return _refreshPromise;
 }
 
 async function resolveResponse<T>(res: Response): Promise<T> {
@@ -92,9 +53,6 @@ async function resolveResponse<T>(res: Response): Promise<T> {
           ? detail.message
           : undefined;
     const code = err.code || (res.status === 429 ? "RATE_LIMIT" : "UNKNOWN");
-    if (code === "DEMO_READ_ONLY") {
-      globalToast.warning("Demo Mode", "This action is disabled in the read-only demo");
-    }
     const fieldErrors = (err.details?.validation?.fieldErrors ?? {}) as Record<string, string[]>;
     const firstFieldMessage = Object.values(fieldErrors).flat()[0];
     const message = firstFieldMessage || detailMsg || err.message || res.statusText;
@@ -131,24 +89,6 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 
   try {
     const res = await doFetch(headers);
-
-    if (res.status === 401) {
-      // Only attempt a token refresh when we actually sent an Authorization header.
-      // Without one (e.g. POST /auth/login with wrong credentials) a 401 simply
-      // means "bad credentials" — we must NOT dispatch session:expired or show
-      // "Session expired" to the user; the server error message should surface instead.
-      if (token) {
-        const newToken = await tryTokenRefresh();
-        if (newToken) {
-          const retryRes = await doFetch({ ...headers, Authorization: `Bearer ${newToken}` });
-          return resolveResponse<T>(retryRes);
-        }
-        window.dispatchEvent(new CustomEvent("session:expired"));
-        throw new ApiError(401, "UNAUTHORIZED", "Session expired");
-      }
-      // No auth token → fall through; resolveResponse will surface the server error message
-    }
-
     return resolveResponse<T>(res);
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
