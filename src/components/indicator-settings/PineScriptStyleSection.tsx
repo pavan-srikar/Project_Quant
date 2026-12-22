@@ -4,6 +4,7 @@ import type { IndicatorSettings } from "../../hooks/useIndicatorSettings.ts";
 import { getCustomPineIndicators, parsePineScript } from "../../lib/pinescript";
 import { useColorPickerContext } from "../color-picker/ColorPickerContext";
 import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export interface PineScriptStyleSectionProps {
   type: IndicatorType;
@@ -250,23 +251,22 @@ export function PineScriptStyleSection({
         </div>
         <div className="flex items-center justify-between text-xs">
           <span className="text-[#d1d4dc] font-medium">Precision</span>
-          <div className="relative">
-            <select
-              value={draft.precision || "Default"}
-              onChange={(e) => setDraft((d) => ({ ...d, precision: e.target.value }))}
-              className="appearance-none w-28 px-3 py-1.5 pr-7 rounded bg-[#131722] border border-[#434651] text-[#d1d4dc] text-xs font-medium focus:outline-none focus:border-[#2962ff] cursor-pointer"
-            >
-              <option value="Default">Default</option>
+          <Select
+            value={draft.precision || "Default"}
+            onValueChange={(v) => setDraft((d) => ({ ...d, precision: v }))}
+          >
+            <SelectTrigger className="appearance-none w-28 px-3 py-1.5 pr-7 rounded bg-[#131722] border border-[#434651] text-[#d1d4dc] text-xs font-medium focus:outline-none focus:border-[#2962ff] cursor-pointer">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Default">Default</SelectItem>
               {["0", "1", "2", "3", "4", "5", "6", "7", "8"].map((v) => (
-                <option key={v} value={v}>
+                <SelectItem key={v} value={v}>
                   {v}
-                </option>
+                </SelectItem>
               ))}
-            </select>
-            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-neutral-400 text-[10px]">
-              ▼
-            </span>
-          </div>
+            </SelectContent>
+          </Select>
         </div>
 
         <TvCheckbox

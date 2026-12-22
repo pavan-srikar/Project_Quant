@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Code2, Globe, PieChart, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   backtestApi,
   type BacktestArtifactsDto,
@@ -124,41 +125,42 @@ export function BacktesterPanel({
   return (
     <div className="p-3 space-y-3 text-xs" data-testid="backtester-panel">
       <div className="flex flex-wrap items-center gap-1.5">
-        <Button
-          size="sm"
-          variant={subTab === "strategy" ? "secondary" : "ghost"}
-          onClick={() => setSubTab("strategy")}
-          className="h-6 px-2.5 text-[11px]"
+        <Tabs
+          value={subTab}
+          onValueChange={(v) =>
+            setSubTab(v as "strategy" | "frontier" | "live" | "multi_asset")
+          }
         >
-          Strategy & Monte Carlo
-        </Button>
-        <Button
-          size="sm"
-          variant={subTab === "frontier" ? "secondary" : "ghost"}
-          onClick={() => setSubTab("frontier")}
-          className="h-6 px-2.5 text-[11px] gap-1"
-        >
-          <PieChart className="h-3 w-3" />
-          Efficient Frontier
-        </Button>
-        <Button
-          size="sm"
-          variant={subTab === "live" ? "secondary" : "ghost"}
-          onClick={() => setSubTab("live")}
-          className="h-6 px-2.5 text-[11px] gap-1"
-        >
-          <ShieldAlert className="h-3 w-3" />
-          Futures & Risk Guard
-        </Button>
-        <Button
-          size="sm"
-          variant={subTab === "multi_asset" ? "secondary" : "ghost"}
-          onClick={() => setSubTab("multi_asset")}
-          className="h-6 px-2.5 text-[11px] gap-1"
-        >
-          <Globe className="h-3 w-3" />
-          Multi-Asset & MT5
-        </Button>
+          <TabsList className="bg-transparent p-0 h-auto gap-1">
+            <TabsTrigger
+              value="strategy"
+              className="h-6 px-2.5 rounded-md text-[11px] shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            >
+              Strategy & Monte Carlo
+            </TabsTrigger>
+            <TabsTrigger
+              value="frontier"
+              className="h-6 px-2.5 rounded-md text-[11px] gap-1 shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            >
+              <PieChart className="h-3 w-3" />
+              Efficient Frontier
+            </TabsTrigger>
+            <TabsTrigger
+              value="live"
+              className="h-6 px-2.5 rounded-md text-[11px] gap-1 shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            >
+              <ShieldAlert className="h-3 w-3" />
+              Futures & Risk Guard
+            </TabsTrigger>
+            <TabsTrigger
+              value="multi_asset"
+              className="h-6 px-2.5 rounded-md text-[11px] gap-1 shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            >
+              <Globe className="h-3 w-3" />
+              Multi-Asset & MT5
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
         <Button
           size="sm"
           variant="outline"

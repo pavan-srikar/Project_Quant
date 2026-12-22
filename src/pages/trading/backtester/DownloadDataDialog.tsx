@@ -2,7 +2,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { defaultDownloadRange } from "../../../lib/dataCoverage.ts";
 import { dataApi, type DownloadJobDto } from "../../../services/api/dataClient.ts";
 import { useSymbols } from "../../../services/queries.ts";
@@ -138,21 +145,25 @@ export function DownloadDataDialog({ open, onClose, defaultSymbol }: DownloadDat
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Download crypto data"
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
     >
-      <Card
-        className="w-full max-w-md space-y-3 border-border bg-card p-4 text-xs"
+      <DialogContent
+        hideClose
+        aria-label="Download crypto data"
         data-testid="download-data-dialog"
+        className="max-w-md text-xs"
       >
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            <Download className="h-4 w-4 text-primary" />
-            Download crypto data
-          </div>
+          <DialogHeader className="space-y-0">
+            <DialogTitle className="flex items-center gap-1.5">
+              <Download className="h-4 w-4 text-primary" />
+              Download crypto data
+            </DialogTitle>
+          </DialogHeader>
           <Button
             type="button"
             size="icon"
@@ -165,44 +176,52 @@ export function DownloadDataDialog({ open, onClose, defaultSymbol }: DownloadDat
           </Button>
         </div>
 
-        <p className="text-[11px] text-muted-foreground">
+        <DialogDescription className="text-[11px]">
           Binance Vision monthly klines → local Parquet lake. Backtests only read downloaded data.
-        </p>
+        </DialogDescription>
 
         <div className="grid grid-cols-2 gap-2">
           <label className="space-y-1">
             <span className="block text-[10px] uppercase text-muted-foreground">Symbol</span>
-            <select
-              value={symbol}
+            <Select
+              value={symbol === "" ? "__none__" : symbol}
               disabled={running}
-              onChange={(e) => setSymbol(e.target.value)}
-              data-testid="download-symbol"
-              className="h-7 w-full rounded border border-border bg-secondary px-2 text-foreground text-xs"
+              onValueChange={(v) => setSymbol(v === "__none__" ? "" : v)}
             >
-              {crypto.length === 0 && <option value="">Loading…</option>}
-              {crypto.map((s) => (
-                <option key={s.id} value={s.name}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                data-testid="download-symbol"
+                className="h-7 w-full rounded border border-border bg-secondary px-2 text-foreground text-xs"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {crypto.length === 0 && <SelectItem value="__none__">Loading…</SelectItem>}
+                {crypto.map((s) => (
+                  <SelectItem key={s.id} value={s.name}>
+                    {s.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
 
           <label className="space-y-1">
             <span className="block text-[10px] uppercase text-muted-foreground">Timeframe</span>
-            <select
-              value={interval}
-              disabled={running}
-              onChange={(e) => setIntervalVal(e.target.value)}
-              data-testid="download-interval"
-              className="h-7 w-full rounded border border-border bg-secondary px-2 text-foreground text-xs"
-            >
-              {INTERVALS.map((tf) => (
-                <option key={tf} value={tf}>
-                  {tf}
-                </option>
-              ))}
-            </select>
+            <Select value={interval} disabled={running} onValueChange={setIntervalVal}>
+              <SelectTrigger
+                data-testid="download-interval"
+                className="h-7 w-full rounded border border-border bg-secondary px-2 text-foreground text-xs"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {INTERVALS.map((tf) => (
+                  <SelectItem key={tf} value={tf}>
+                    {tf}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </label>
 
           <label className="space-y-1">
@@ -272,7 +291,7 @@ export function DownloadDataDialog({ open, onClose, defaultSymbol }: DownloadDat
             Download
           </Button>
         </div>
-      </Card>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

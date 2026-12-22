@@ -1,6 +1,7 @@
 import { DownloadCloud, FlaskConical } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSymbols } from "../../../services/queries.ts";
 import { useTradingStore } from "../../../services/store.tsx";
 import { BacktesterPanel } from "./BacktesterPanel.tsx";
@@ -54,19 +55,22 @@ export function BacktesterView({ timeframe, onOverlayChange }: BacktesterViewPro
 
         <label className="ml-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
           Symbol
-          <select
-            value={selectedSymbol}
-            onChange={(e) => setSelectedSymbol(e.target.value)}
-            aria-label="Backtest symbol"
-            data-testid="backtest-symbol-select"
-            className="h-7 rounded border border-border bg-secondary px-2 text-foreground text-xs"
-          >
-            {options.map((s) => (
-              <option key={s.id} value={s.name}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+          <Select value={selectedSymbol} onValueChange={setSelectedSymbol}>
+            <SelectTrigger
+              aria-label="Backtest symbol"
+              data-testid="backtest-symbol-select"
+              className="h-7 rounded border border-border bg-secondary px-2 text-foreground text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {options.map((s) => (
+                <SelectItem key={s.id} value={s.name}>
+                  {s.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
 
         <div className="ml-auto flex items-center gap-1.5">

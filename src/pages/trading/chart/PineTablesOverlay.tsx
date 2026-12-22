@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import type { PineTable, PineTableCell } from "../../../lib/pinescript/types.ts";
 
 export interface PineTablesOverlayProps {
@@ -66,10 +67,13 @@ export function PineTablesOverlay({ tables }: PineTablesOverlayProps) {
               border: frameW > 0 ? `${frameW}px solid ${frameColor}` : "none",
             }}
           >
-            <table className="border-collapse text-left" style={{ borderSpacing: 0 }}>
-              <tbody>
+            <Table
+              className="w-auto border-collapse text-left"
+              style={{ borderSpacing: 0 }}
+            >
+              <TableBody>
                 {tbl.cells.map((row, rIdx) => (
-                  <tr key={`r_${rIdx}`}>
+                  <TableRow key={`r_${rIdx}`} className="border-0 hover:bg-transparent">
                     {row.map((cell: PineTableCell, cIdx) => {
                       if (cell.merged) return null;
                       const isRuleRow =
@@ -77,7 +81,7 @@ export function PineTablesOverlay({ tables }: PineTablesOverlayProps) {
                         /^[━─\-_=]+$/.test(cell.text.trim());
                       if (isRuleRow) {
                         return (
-                          <td
+                          <TableCell
                             key={`c_${rIdx}_${cIdx}`}
                             colSpan={cell.colSpan}
                             className="p-0"
@@ -90,7 +94,7 @@ export function PineTablesOverlay({ tables }: PineTablesOverlayProps) {
                                 opacity: 0.75,
                               }}
                             />
-                          </td>
+                          </TableCell>
                         );
                       }
 
@@ -109,7 +113,7 @@ export function PineTablesOverlay({ tables }: PineTablesOverlayProps) {
                             : "align-middle";
 
                       return (
-                        <td
+                        <TableCell
                           key={`c_${rIdx}_${cIdx}`}
                           colSpan={cell.colSpan && cell.colSpan > 1 ? cell.colSpan : undefined}
                           rowSpan={cell.rowSpan && cell.rowSpan > 1 ? cell.rowSpan : undefined}
@@ -122,13 +126,13 @@ export function PineTablesOverlay({ tables }: PineTablesOverlayProps) {
                           }}
                         >
                           {cell.text}
-                        </td>
+                        </TableCell>
                       );
                     })}
-                  </tr>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         );
       })}

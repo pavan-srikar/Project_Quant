@@ -1,6 +1,8 @@
 import { Eye, EyeOff, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { BacktestArtifactsDto, VettedScript } from "../../../services/api/backtestClient.ts";
 
 interface StrategyRunFormProps {
@@ -54,72 +56,74 @@ export function StrategyRunForm({
     <Card className="p-2.5 flex flex-wrap items-end gap-2 bg-card border-border">
       <div className="space-y-1">
         <label className="text-[10px] uppercase text-muted-foreground block">Strategy</label>
-        <select
-          value={scriptId}
-          onChange={(e) => setScriptId(e.target.value)}
-          className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs"
-        >
-          {scripts.length === 0 ? (
-            <option value="sma_crossover">SMA Crossover</option>
-          ) : (
-            scripts.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))
-          )}
-        </select>
+        <Select value={scriptId} onValueChange={setScriptId}>
+          <SelectTrigger className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {scripts.length === 0 ? (
+              <SelectItem value="sma_crossover">SMA Crossover</SelectItem>
+            ) : (
+              scripts.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name}
+                </SelectItem>
+              ))
+            )}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="space-y-1">
         <label className="text-[10px] uppercase text-muted-foreground block">Interval</label>
-        <select
-          value={interval}
-          onChange={(e) => setIntervalVal(e.target.value)}
-          className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs"
-        >
-          {["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"].map((tf) => (
-            <option key={tf} value={tf}>
-              {tf}
-            </option>
-          ))}
-        </select>
+        <Select value={interval} onValueChange={setIntervalVal}>
+          <SelectTrigger className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"].map((tf) => (
+              <SelectItem key={tf} value={tf}>
+                {tf}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="space-y-1">
         <label className="text-[10px] uppercase text-muted-foreground block">Start UTC</label>
-        <input
+        <Input
           type="date"
           value={startDate}
           onChange={(e) => setStartDate(e.target.value)}
-          className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs font-mono"
+          className="font-mono"
         />
       </div>
 
       <div className="space-y-1">
         <label className="text-[10px] uppercase text-muted-foreground block">End UTC</label>
-        <input
+        <Input
           type="date"
           value={endDate}
           onChange={(e) => setEndDate(e.target.value)}
-          className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs font-mono"
+          className="font-mono"
         />
       </div>
 
       <div className="space-y-1">
         <label className="text-[10px] uppercase text-muted-foreground block">Fast / Slow</label>
         <div className="flex items-center gap-1">
-          <input
+          <Input
             type="number"
             value={fast}
             onChange={(e) => setFast(e.target.value)}
-            className="h-7 w-14 px-1.5 rounded bg-secondary border border-border text-foreground text-xs font-mono"
+            className="w-14 font-mono"
           />
-          <input
+          <Input
             type="number"
             value={slow}
             onChange={(e) => setSlow(e.target.value)}
-            className="h-7 w-14 px-1.5 rounded bg-secondary border border-border text-foreground text-xs font-mono"
+            className="w-14 font-mono"
           />
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { BacktestArtifactsDto } from "../../../services/api/backtestClient.ts";
 import { MonteCarloView } from "./MonteCarloView.tsx";
@@ -101,36 +102,36 @@ export function BacktestResultsView({ artifacts }: BacktestResultsViewProps) {
       )}
 
       <Card className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="border-b border-border text-[10px] uppercase text-muted-foreground">
-            <tr>
-              <th className="px-2 py-1.5">Time (UTC)</th>
-              <th className="px-2 py-1.5">Side</th>
-              <th className="px-2 py-1.5">Source</th>
-              <th className="px-2 py-1.5 text-right">Fill Price</th>
-              <th className="px-2 py-1.5 text-right">Qty</th>
-              <th className="px-2 py-1.5 text-right">Fee</th>
-              <th className="px-2 py-1.5 text-right">Realized PnL</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border font-mono">
+        <Table className="text-left">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Time (UTC)</TableHead>
+              <TableHead>Side</TableHead>
+              <TableHead>Source</TableHead>
+              <TableHead className="text-right">Fill Price</TableHead>
+              <TableHead className="text-right">Qty</TableHead>
+              <TableHead className="text-right">Fee</TableHead>
+              <TableHead className="text-right">Realized PnL</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="font-mono">
             {trades.slice(-50).map((t) => {
               const pnl = Number(t.realized_pnl);
               return (
-                <tr key={t.fill_id} className="hover:bg-secondary/40">
-                  <td className="px-2 py-1 text-muted-foreground">
+                <TableRow key={t.fill_id}>
+                  <TableCell className="text-muted-foreground">
                     {t.time.slice(0, 16).replace("T", " ")}
-                  </td>
-                  <td className={cn("px-2 py-1 font-bold", t.side === "BUY" ? "text-buy" : "text-sell")}>
+                  </TableCell>
+                  <TableCell className={cn("font-bold", t.side === "BUY" ? "text-buy" : "text-sell")}>
                     {t.side}
-                  </td>
-                  <td className="px-2 py-1 text-muted-foreground">{t.source}</td>
-                  <td className="px-2 py-1 text-right">{Number(t.fill_price).toFixed(2)}</td>
-                  <td className="px-2 py-1 text-right">{Number(t.qty).toFixed(5)}</td>
-                  <td className="px-2 py-1 text-right">{Number(t.fee).toFixed(2)}</td>
-                  <td
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{t.source}</TableCell>
+                  <TableCell className="text-right">{Number(t.fill_price).toFixed(2)}</TableCell>
+                  <TableCell className="text-right">{Number(t.qty).toFixed(5)}</TableCell>
+                  <TableCell className="text-right">{Number(t.fee).toFixed(2)}</TableCell>
+                  <TableCell
                     className={cn(
-                      "px-2 py-1 text-right",
+                      "text-right",
                       t.side === "BUY"
                         ? "text-muted-foreground"
                         : pnl >= 0
@@ -139,12 +140,12 @@ export function BacktestResultsView({ artifacts }: BacktestResultsViewProps) {
                     )}
                   >
                     {t.side === "BUY" ? "—" : pnl.toFixed(2)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </Card>
 
       <MonteCarloView sourceRunId={artifacts.run_id} />

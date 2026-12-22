@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Building2, Globe, OctagonAlert, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   multiAssetApi,
   type Mt5SyncSymbolResponseDto,
@@ -151,21 +153,25 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
             US Equities / ETFs (Alpaca IEX vs SIP)
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <input
+            <Input
               value={eqSymbol}
               onChange={(e) => setEqSymbol(e.target.value)}
               placeholder="NVDA"
-              className="h-7 w-20 px-2 rounded bg-secondary border border-border font-mono uppercase"
+              className="w-20 font-mono uppercase"
             />
-            <select
+            <Select
               value={feedMode}
-              onChange={(e) => setFeedMode(e.target.value as "iex" | "sip_delayed" | "sip_paid")}
-              className="h-7 px-2 rounded bg-secondary border border-border"
+              onValueChange={(v) => setFeedMode(v as "iex" | "sip_delayed" | "sip_paid")}
             >
-              <option value="iex">Live (IEX Free)</option>
-              <option value="sip_delayed">Full History (SIP · 15m Delay)</option>
-              <option value="sip_paid">SIP (Paid Subscription)</option>
-            </select>
+              <SelectTrigger className="h-7 px-2 rounded bg-secondary border border-border">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="iex">Live (IEX Free)</SelectItem>
+                <SelectItem value="sip_delayed">Full History (SIP · 15m Delay)</SelectItem>
+                <SelectItem value="sip_paid">SIP (Paid Subscription)</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex flex-wrap gap-1.5">
             <Button size="sm" variant="outline" onClick={handleCheckFeed} className="h-7 text-[11px]">
@@ -187,37 +193,37 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            <input
+            <Input
               value={mt5Url}
               onChange={(e) => setMt5Url(e.target.value)}
               placeholder="http://win-host:9001"
-              className="h-7 px-2 rounded bg-secondary border border-border font-mono text-[11px]"
+              className="font-mono text-[11px]"
             />
-            <input
+            <Input
               type="password"
               value={mt5Token}
               onChange={(e) => setMt5Token(e.target.value)}
               placeholder="Bearer token"
-              className="h-7 px-2 rounded bg-secondary border border-border font-mono text-[11px]"
+              className="font-mono text-[11px]"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button size="sm" variant="outline" onClick={handleConnectMt5} className="h-7 text-[11px]">
               Connect
             </Button>
-            <input
+            <Input
               value={mt5Sym}
               onChange={(e) => setMt5Sym(e.target.value)}
               placeholder="EURUSD"
-              className="h-7 w-20 px-2 rounded bg-secondary border border-border font-mono uppercase"
+              className="w-20 font-mono uppercase"
             />
             <Button size="sm" variant="secondary" onClick={handleSyncMt5} className="h-7 text-[11px]">
               Sync Native
             </Button>
-            <input
+            <Input
               value={mt5Lots}
               onChange={(e) => setMt5Lots(e.target.value)}
-              className="h-7 w-14 px-1.5 rounded bg-secondary border border-border font-mono"
+              className="w-14 font-mono"
             />
             <Button size="sm" variant="buy" onClick={() => void handleMt5Order("BUY")} className="h-7 text-[11px]">
               Buy Lot

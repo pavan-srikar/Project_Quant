@@ -7,6 +7,12 @@ import {
   DEFAULT_INDICATOR_SETTINGS,
 } from "../../hooks/useIndicatorSettings.ts";
 import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { IndicatorSettingsModalProps } from "./types";
 import { IndicatorInputsTab } from "./IndicatorInputsTab";
 import { IndicatorStyleTab } from "./IndicatorStyleTab";
@@ -163,24 +169,32 @@ function IndicatorSettingsModalInner({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
-      onClick={() => {
-        if (activeTarget) closePickerRef.current();
-        else handleApply();
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          if (activeTarget) closePickerRef.current();
+          else handleApply();
+        }
       }}
     >
-      <div className="relative">
-        <div
-          ref={modalRef}
-          className="w-full max-w-md rounded-2xl bg-[#1e222d] border border-[#2a2e39] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-          onClick={(e) => e.stopPropagation()}
-        >
+      <DialogContent
+        ref={modalRef}
+        hideClose
+        className="w-full max-w-md max-h-[90vh] flex flex-col overflow-visible p-0 gap-0 rounded-2xl sm:rounded-2xl shadow-2xl"
+      >
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl sm:rounded-2xl">
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#2a2e39] bg-[#171b26]">
-            <h3 className="text-sm font-bold text-white truncate max-w-[280px]" title={title}>
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-secondary/40">
+            <DialogTitle
+              className="text-sm font-bold text-foreground truncate max-w-[280px]"
+              title={title}
+            >
               {title}
-            </h3>
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Indicator settings for {title}
+            </DialogDescription>
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -188,7 +202,7 @@ function IndicatorSettingsModalInner({
                   handleApply();
                   openPineScriptEditor(type);
                 }}
-                className="px-2 py-1 rounded text-neutral-400 hover:text-[#2962ff] hover:bg-[#2962ff]/15 transition-colors font-mono text-xs font-bold"
+                className="px-2 py-1 rounded text-muted-foreground hover:text-primary hover:bg-primary/15 transition-colors font-mono text-xs font-bold"
                 title="Edit Pine Script ({/})"
               >
                 {"{/}"}
@@ -196,7 +210,7 @@ function IndicatorSettingsModalInner({
 
               <button
                 onClick={handleApply}
-                className="p-1 rounded text-neutral-400 hover:text-white hover:bg-[#2a2e39] transition-colors"
+                className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -204,7 +218,7 @@ function IndicatorSettingsModalInner({
           </div>
 
           {/* Tab Navigation (TradingView Layout with our Project Quant Blue Accent) */}
-          <div className="flex items-center gap-6 px-5 border-b border-[#2a2e39] bg-[#171b26]">
+          <div className="flex items-center gap-6 px-5 border-b border-border bg-secondary/40">
             {(["inputs", "style", "visibility"] as const).map((tab) => (
               <button
                 key={tab}
@@ -213,8 +227,8 @@ function IndicatorSettingsModalInner({
                 className={cn(
                   "py-2.5 text-xs tracking-wide transition-all border-b-2 -mb-[1px] capitalize",
                   activeTab === tab
-                    ? "border-[#2962ff] text-[#2962ff] font-bold"
-                    : "border-transparent text-neutral-400 hover:text-neutral-200 font-medium",
+                    ? "border-primary text-primary font-bold"
+                    : "border-transparent text-muted-foreground hover:text-foreground font-medium",
                 )}
               >
                 {tab}
@@ -238,11 +252,11 @@ function IndicatorSettingsModalInner({
           </div>
 
           {/* Footer (TradingView Layout with our Project Quant UI Color Scheme) */}
-          <div className="flex items-center justify-between px-5 py-3 border-t border-[#2a2e39] bg-[#171b26]">
+          <div className="flex items-center justify-between px-5 py-3 border-t border-border bg-secondary/40">
             <button
               type="button"
               onClick={handleReset}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-300 hover:text-white hover:bg-[#2a2e39] transition-colors border border-[#2a2e39]"
+              className="px-3 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors border border-border"
             >
               Defaults ▾
             </button>
@@ -250,14 +264,14 @@ function IndicatorSettingsModalInner({
               <button
                 type="button"
                 onClick={handleCancel}
-                className="px-4 py-1.5 rounded-lg text-xs font-medium text-neutral-300 hover:text-white hover:bg-[#2a2e39] border border-[#2a2e39] transition-colors"
+                className="px-4 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary border border-border transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleApply}
-                className="px-5 py-1.5 rounded-lg text-xs font-semibold bg-[#2962ff] text-white hover:bg-[#1e53e5] shadow-md shadow-[#2962ff]/20 transition-all"
+                className="px-5 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-md shadow-primary/20 transition-all"
               >
                 Ok
               </button>
@@ -267,8 +281,8 @@ function IndicatorSettingsModalInner({
 
         {/* Color Picker Popout Overlay */}
         <ColorPickerOverlay modalRef={modalRef} />
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

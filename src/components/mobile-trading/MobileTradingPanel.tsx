@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from "react";
 import { cn } from "@/lib/utils";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { MobileTradingPanelProps, Tab } from "./types";
 import { TABS } from "./types";
 import { MobileOrderTab } from "./MobileOrderTab";
@@ -46,32 +47,34 @@ export function MobileTradingPanel({
   const openPositionCount = positions.filter((p) => (p.symbol ?? p.symbolName) === symbol).length;
 
   return (
-    <div
+    <Tabs
+      value={activeTab}
+      onValueChange={(value) => setActiveTab(value as Tab)}
       className="md:hidden flex flex-col bg-slate-900 border-t border-slate-700 safe-area-bottom"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
       {/* Tab bar */}
-      <div className="flex border-b border-slate-700">
+      <TabsList className="flex h-auto w-full items-stretch justify-start gap-0 rounded-none border-b border-slate-700 bg-transparent p-0 text-muted-foreground">
         {[
           { key: "order" as const, label: "Order" },
           { key: "positions" as const, label: `Positions (${positions.length})` },
           { key: "alerts" as const, label: "Alerts" },
         ].map((tab) => (
-          <button
+          <TabsTrigger
             key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
+            value={tab.key}
+            onClick={(e) => {
+              if (e.detail === 0) setActiveTab(tab.key);
+            }}
             className={cn(
-              "flex-1 py-3 text-xs font-semibold uppercase tracking-wider transition",
-              activeTab === tab.key
-                ? "text-violet-400 border-b-2 border-violet-500"
-                : "text-slate-500",
+              "flex flex-1 items-center justify-center rounded-none px-0 py-3 text-xs font-semibold uppercase tracking-wider transition text-slate-500 data-[state=active]:border-b-2 data-[state=active]:border-violet-500 data-[state=active]:bg-transparent data-[state=active]:text-violet-400 data-[state=active]:shadow-none",
             )}
           >
             {tab.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
       {/* ORDER TAB */}
       {activeTab === "order" && (
@@ -108,6 +111,6 @@ export function MobileTradingPanel({
           </div>
         </div>
       )}
-    </div>
+    </Tabs>
   );
 }

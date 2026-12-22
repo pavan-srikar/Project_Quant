@@ -5,6 +5,13 @@ import { CategoryFilterBar } from "./CategoryFilterBar";
 import { SymbolSearchResultRow } from "./SymbolSearchResultRow";
 import { useSymbolSearchResults } from "./useSymbolSearchResults";
 import { toast } from "../../services/toast.ts";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export function SymbolSearchModal({
   isOpen,
@@ -59,10 +66,7 @@ export function SymbolSearchModal({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === "ArrowDown") {
+      if (e.key === "ArrowDown") {
         e.preventDefault();
         setSelectedIndex((prev) =>
           filteredResults.length === 0 ? 0 : Math.min(prev + 1, filteredResults.length - 1),
@@ -95,14 +99,20 @@ export function SymbolSearchModal({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[150] flex items-start justify-center pt-16 md:pt-24 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150"
-      onClick={onClose}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div
-        className="w-full max-w-2xl bg-card border border-border/80 rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] md:max-h-[640px] animate-in zoom-in-95 duration-150 mx-4"
-        onClick={(e) => e.stopPropagation()}
+      <DialogContent
+        hideClose
+        className="left-1/2 top-16 md:top-24 translate-y-0 w-[calc(100%-2rem)] max-w-2xl max-h-[80vh] md:max-h-[640px] flex flex-col overflow-hidden p-0 gap-0"
       >
+        <DialogHeader className="sr-only">
+          <DialogTitle>Symbol search</DialogTitle>
+          <DialogDescription>Search and choose a trading symbol</DialogDescription>
+        </DialogHeader>
         {/* Header / Search Input */}
         <div className="flex items-center px-4 py-3 border-b border-border/60 gap-3 bg-secondary/30">
           <Search className="w-5 h-5 text-muted-foreground shrink-0" />
@@ -212,7 +222,7 @@ export function SymbolSearchModal({
           </div>
           <span>Showing {filteredResults.length} symbols</span>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

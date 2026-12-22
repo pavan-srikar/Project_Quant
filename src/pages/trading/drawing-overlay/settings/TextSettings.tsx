@@ -2,6 +2,13 @@ import { cn } from "@/lib/utils";
 import type { DrawingLine } from "../../constants.ts";
 import { ColorPicker } from "../../../../components/color-picker/ColorPicker";
 import { FONT_SIZES } from "../types";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export function TextFormatBar({
   drawing,
@@ -20,18 +27,21 @@ export function TextFormatBar({
         value={drawing.color}
         onChange={(color) => patch({ color })}
       />
-      <select
-        value={drawing.fontSize ?? 14}
-        onChange={(e) => patch({ fontSize: Number.parseInt(e.target.value, 10) })}
-        className="h-7 rounded border border-border bg-secondary px-1.5 text-xs"
-        title="Font size"
+      <Select
+        value={String(drawing.fontSize ?? 14)}
+        onValueChange={(value) => patch({ fontSize: Number.parseInt(value, 10) })}
       >
-        {FONT_SIZES.map((s) => (
-          <option key={s} value={s}>
-            {s}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger className="w-auto" title="Font size">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {FONT_SIZES.map((s) => (
+            <SelectItem key={s} value={String(s)}>
+              {s}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <button
         type="button"
         title="Bold"

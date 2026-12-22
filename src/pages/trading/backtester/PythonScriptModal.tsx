@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { Check, ShieldAlert, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { backtestApi, type VettedScript } from "../../../services/api/backtestClient.ts";
 import { toast } from "../../../services/toast.ts";
 
@@ -107,15 +113,24 @@ export function PythonScriptModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <Card className="w-full max-w-3xl p-4 bg-card border-border space-y-3" data-testid="python-script-modal">
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <DialogContent
+        hideClose
+        data-testid="python-script-modal"
+        className="max-w-3xl"
+      >
         <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">Python Strategy Editor (Sandboxed AST)</h3>
-            <p className="text-[11px] text-muted-foreground">
+          <DialogHeader>
+            <DialogTitle>Python Strategy Editor (Sandboxed AST)</DialogTitle>
+            <DialogDescription className="text-[11px]">
               Allowlisted modules only (polars, numpy, math, decimal, quant_sdk). No network, file IO, or lookahead.
-            </p>
-          </div>
+            </DialogDescription>
+          </DialogHeader>
           <Button size="icon" variant="ghost" onClick={onClose} aria-label="Close Python Editor">
             <X className="h-4 w-4" />
           </Button>
@@ -210,7 +225,7 @@ export function PythonScriptModal({
             </Button>
           </div>
         </div>
-      </Card>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

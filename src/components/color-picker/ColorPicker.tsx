@@ -1,10 +1,12 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { COLOR_PALETTE } from "../indicator-settings/types";
 import { parseColor, applyHexToColor } from "../../lib/colorUtils.ts";
 import { RgbPickerPanel } from "./RgbPickerPanel";
 import { useColorPickerContext } from "./ColorPickerContext";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Input } from "@/components/ui/input";
 
 export interface ColorPickerProps {
   value: string;
@@ -26,36 +28,20 @@ export function ColorPicker({
   side = "bottom",
 }: ColorPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
   const sideContext = useColorPickerContext();
 
   const parsed = parseColor(value);
-
-  // Close fallback popover on click outside
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isOpen]);
 
   const handleSelectHex = (hex: string) => {
     onChange(applyHexToColor(value || "#2962ff", hex));
   };
 
   const handleOpenPicker = () => {
-    if (sideContext) {
-      if (sideContext.activeTarget?.label === label && sideContext.activeTarget?.value === value) {
-        sideContext.closePicker();
-      } else {
-        sideContext.openPicker({ label, value, onChange });
-      }
+    if (!sideContext) return;
+    if (sideContext.activeTarget?.label === label && sideContext.activeTarget?.value === value) {
+      sideContext.closePicker();
     } else {
-      setIsOpen((prev) => !prev);
+      sideContext.openPicker({ label, value, onChange });
     }
   };
 
@@ -70,70 +56,121 @@ export function ColorPicker({
 
   // Compact Mode (for table rows, toolbars, settings dialogs)
   if (compact) {
-    return (
-      <div ref={containerRef} className={cn("relative inline-block", className)}>
-        <button
-          type="button"
-          onClick={handleOpenPicker}
-          className={cn(
-            "w-6 h-6 rounded border overflow-hidden relative shadow-sm hover:scale-105 transition-transform",
-            isCurrentActiveInContext || isOpen
-              ? "border-[#2962ff] ring-2 ring-[#2962ff]/40"
-              : "border-[#2a2e39]",
-          )}
-          style={checkerboardStyle}
-          title={label || "Select color"}
-        >
-          <div className="w-full h-full" style={{ backgroundColor: value || "#2962ff" }} />
-        </button>
+    const trigger = (
+      <button
+        type="button"
+        onClick={sideContext ? handleOpenPicker : undefined}
+        className={cn(
+          "w-6 h-6 rounded border overflow-hidden relative shadow-sm hover:scale-105 transition-transform",
+          isCurrentActiveInContext || isOpen
+            ? "border-primary ring-2 ring-primary/40"
+            : "border-border",
+        )}
+        style={checkerboardStyle}
+        title={label || "Select color"}
+      >
+        <div className="w-full h-full" style={{ backgroundColor: value || "#2962ff" }} />
+      </button>
+    );
 
-        {/* Fallback popover when not inside side-picker context */}
-        {!sideContext && isOpen && (
-          <div
-            className={cn(
-              "absolute z-50 animate-in fade-in duration-150 shadow-2xl",
-              side === "top" ? "bottom-full mb-2" : "top-full mt-2",
-              align === "right" ? "right-0" : "left-0",
-            )}
-          >
-            <div className="w-64 bg-[#0c0e14] border border-[#363a45] ring-1 ring-white/10 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.9)] p-3 text-xs select-none space-y-3">
-              {label && <div className="font-bold text-white text-[11px] mb-1">{label}</div>}
-              {/* Quick palette at top */}
-              <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-[#2a2e39]/50">
-                {COLOR_PALETTE.map((c) => {
-                  const isSelected = parsed.hex.toLowerCase() === c.toLowerCase();
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => handleSelectHex(c)}
-                      className="w-5 h-5 rounded-full border border-black/40 flex items-center justify-center transition-transform hover:scale-110 shrink-0"
-                      style={{ backgroundColor: c }}
-                      title={c}
-                    >
-                      {isSelected && <Check className="w-3 h-3 text-white drop-shadow" />}
-                    </button>
-                  );
-                })}
-              </div>
-              <RgbPickerPanel
-                value={value || "#2962ff"}
-                onChange={onChange}
-                label={label}
-                onClose={() => setIsOpen(false)}
-                className="!p-0 !border-0 !shadow-none !w-full !bg-transparent"
-              />
-            </div>
-          </div>
+    const content = (
+      <>
+        {label && <div className="font-bold text-foreground text-[11px] mb-1">{label}</div>}
+        {/* Quick palette at top */}
+        <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-border/50">
+          {COLOR_PALETTE.map((c) => {
+            const isSelected = parsed.hex.toLowerCase() === c.toLowerCase();
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => handleSelectHex(c)}
+                className="w-5 h-5 rounded-full border border-border/40 flex items-center justify-center transition-transform hover:scale-110 shrink-0"
+                style={{ backgroundColor: c }}
+                title={c}
+              >
+                {isSelected && <Check className="w-3 h-3 text-foreground drop-shadow" />}
+              </button>
+            );
+          })}
+        </div>
+        <RgbPickerPanel
+          value={value || "#2962ff"}
+          onChange={onChange}
+          label={label}
+          onClose={() => setIsOpen(false)}
+          className="!p-0 !border-0 !shadow-none !w-full !bg-transparent"
+        />
+      </>
+    );
+
+    return (
+      <div className={cn("relative inline-block", className)}>
+        {sideContext ? (
+          trigger
+        ) : (
+          <Popover open={isOpen} onOpenChange={setIsOpen}>
+            <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+            <PopoverContent
+              align={align === "left" ? "start" : "end"}
+              side={side}
+              sideOffset={8}
+              className="w-64 select-none space-y-3"
+            >
+              {content}
+            </PopoverContent>
+          </Popover>
         )}
       </div>
     );
   }
 
   // Full Inline Mode (for indicator settings tabs)
-  return (
-    <div ref={containerRef} className={cn("space-y-2 relative", className)}>
-      {label && <label className="text-neutral-300 font-medium block text-xs">{label}</label>}
+  const plusButton = (
+    <button
+      type="button"
+      onClick={sideContext ? handleOpenPicker : undefined}
+      className={cn(
+        "w-6 h-6 rounded-full border border-dashed flex items-center justify-center transition-all hover:scale-110 shrink-0",
+        isCurrentActiveInContext || isOpen
+          ? "border-primary text-primary bg-primary/10 ring-2 ring-primary/30"
+          : "border-muted-foreground hover:border-foreground bg-input hover:bg-muted text-foreground hover:text-foreground",
+      )}
+      title="Pick custom color / Opacity"
+    >
+      <Plus className="w-3.5 h-3.5" />
+    </button>
+  );
+
+  const colorBox = (
+    <div
+      className={cn(
+        "w-8 h-8 rounded-lg overflow-hidden border relative cursor-pointer shadow-inner shrink-0 transition-all",
+        isCurrentActiveInContext || isOpen
+          ? "border-primary ring-2 ring-primary/40"
+          : "border-border hover:border-muted-foreground",
+      )}
+      style={checkerboardStyle}
+      onClick={sideContext ? handleOpenPicker : undefined}
+      title="Click to open RGB & opacity picker"
+    >
+      <div className="w-full h-full" style={{ backgroundColor: value || "#2962ff" }} />
+    </div>
+  );
+
+  const hexInput = (
+    <Input
+      type="text"
+      value={value || ""}
+      onChange={(e) => onChange(e.target.value)}
+      className="w-36 font-mono"
+      placeholder="#2962ff or rgba(...)"
+    />
+  );
+
+  const inlineBody = (
+    <>
+      {label && <label className="text-foreground font-medium block text-xs">{label}</label>}
 
       {/* Row 1: Quick palette circles + '+' button */}
       <div className="flex flex-wrap items-center gap-2">
@@ -144,62 +181,39 @@ export function ColorPicker({
               key={c}
               type="button"
               onClick={() => handleSelectHex(c)}
-              className="w-6 h-6 rounded-full border border-black/40 flex items-center justify-center transition-transform hover:scale-110 shrink-0"
+              className="w-6 h-6 rounded-full border border-border/40 flex items-center justify-center transition-transform hover:scale-110 shrink-0"
               style={{ backgroundColor: c }}
               title={c}
             >
-              {isSelected && <Check className="w-3.5 h-3.5 text-white drop-shadow" />}
+              {isSelected && <Check className="w-3.5 h-3.5 text-foreground drop-shadow" />}
             </button>
           );
         })}
 
         {/* Plus button to open RGB & Opacity picker */}
-        <button
-          type="button"
-          onClick={handleOpenPicker}
-          className={cn(
-            "w-6 h-6 rounded-full border border-dashed flex items-center justify-center transition-all hover:scale-110 shrink-0",
-            isCurrentActiveInContext || isOpen
-              ? "border-[#2962ff] text-[#2962ff] bg-[#2962ff]/10 ring-2 ring-[#2962ff]/30"
-              : "border-neutral-400 hover:border-white bg-[#131722] hover:bg-[#2a2e39] text-neutral-300 hover:text-white",
-          )}
-          title="Pick custom color / Opacity"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
+        {sideContext ? plusButton : <PopoverTrigger asChild>{plusButton}</PopoverTrigger>}
       </div>
 
       {/* Row 2: Square color box + text input */}
       <div className="relative inline-flex items-center gap-2.5">
-        <div
-          className={cn(
-            "w-8 h-8 rounded-lg overflow-hidden border relative cursor-pointer shadow-inner shrink-0 transition-all",
-            isCurrentActiveInContext || isOpen
-              ? "border-[#2962ff] ring-2 ring-[#2962ff]/40"
-              : "border-[#2a2e39] hover:border-neutral-400",
-          )}
-          style={checkerboardStyle}
-          onClick={handleOpenPicker}
-          title="Click to open RGB & opacity picker"
-        >
-          <div className="w-full h-full" style={{ backgroundColor: value || "#2962ff" }} />
-        </div>
+        {sideContext ? colorBox : <PopoverTrigger asChild>{colorBox}</PopoverTrigger>}
+        {hexInput}
+      </div>
+    </>
+  );
 
-        <input
-          type="text"
-          value={value || ""}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-36 px-2.5 py-1.5 rounded-lg bg-[#131722] border border-[#2a2e39] text-white font-mono text-xs focus:outline-none focus:border-[#2962ff]"
-          placeholder="#2962ff or rgba(...)"
-        />
-
-        {/* Fallback popover when not inside side-picker context */}
-        {!sideContext && isOpen && (
-          <div
-            className={cn(
-              "absolute z-50 top-full mt-2 animate-in fade-in duration-150 shadow-2xl",
-              align === "right" ? "right-0" : "left-0",
-            )}
+  return (
+    <div className={cn("space-y-2 relative", className)}>
+      {sideContext ? (
+        inlineBody
+      ) : (
+        <Popover open={isOpen} onOpenChange={setIsOpen}>
+          {inlineBody}
+          <PopoverContent
+            align={align === "left" ? "start" : "end"}
+            side={side}
+            sideOffset={8}
+            className="w-auto border-0 bg-transparent p-0 shadow-none"
           >
             <RgbPickerPanel
               value={value || "#2962ff"}
@@ -207,9 +221,9 @@ export function ColorPicker({
               label={label}
               onClose={() => setIsOpen(false)}
             />
-          </div>
-        )}
-      </div>
+          </PopoverContent>
+        </Popover>
+      )}
     </div>
   );
 }

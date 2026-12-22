@@ -58,7 +58,16 @@ async function resolveResponse<T>(res: Response): Promise<T> {
     const message = firstFieldMessage || detailMsg || err.message || res.statusText;
     throw new ApiError(res.status, code, message, err.details);
   }
-  return json?.data ?? json;
+  // Legacy { data: ... } envelopes are unwrapped, but paginated payloads
+  // ({ data, total, page, pageSize, totalPages }) must stay intact — their
+  // `data` is the row list and the pagination fields live beside it.
+  if (json && typeof json === "object" && "data" in json) {
+    const isPaginated = "totalPages" in json || "pageSize" in json;
+    if (!isPaginated) {
+      return json.data;
+    }
+  }
+  return json;
 }
 
 export interface RequestOptions extends RequestInit {

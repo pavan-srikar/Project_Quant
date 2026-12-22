@@ -1,5 +1,7 @@
 import React, { useRef, useState, useEffect, useCallback } from "react";
 import { X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import {
   parseColor,
   formatColor,
@@ -132,21 +134,21 @@ export function RgbPickerPanel({
 
   return (
     <div
-      className={`w-72 bg-[#0c0e14] border border-[#363a45] ring-1 ring-white/10 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.9)] p-3.5 text-xs select-none space-y-3 ${
+      className={`w-72 bg-card border border-border rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.9)] p-3.5 text-xs select-none space-y-3 ${
         className ?? ""
       }`}
       onClick={(e) => e.stopPropagation()}
     >
       {/* Header with Title and Close button */}
-      <div className="flex items-center justify-between text-neutral-300 font-medium pb-2 border-b border-[#2a2e39]/70">
-        <span className="text-[11px] font-bold tracking-wide uppercase text-neutral-200 truncate max-w-[210px]">
+      <div className="flex items-center justify-between text-muted-foreground font-medium pb-2 border-b border-border">
+        <span className="text-[11px] font-bold tracking-wide uppercase text-foreground truncate max-w-[210px]">
           {label || "RGB & Opacity Picker"}
         </span>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors"
+            className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
             title="Close"
           >
             <X className="w-3.5 h-3.5" />
@@ -188,7 +190,7 @@ export function RgbPickerPanel({
 
       {/* Hue Rainbow Slider */}
       <div className="space-y-1">
-        <div className="text-[10px] text-neutral-400 font-medium">Hue</div>
+        <div className="text-[10px] text-muted-foreground font-medium">Hue</div>
         <div
           className="rounded-md h-4 relative overflow-hidden shadow-inner border border-black/30"
           style={{
@@ -214,9 +216,9 @@ export function RgbPickerPanel({
 
       {/* Opacity / Alpha Slider */}
       <div className="space-y-1">
-        <div className="flex items-center justify-between text-[10px] text-neutral-400 font-medium">
+        <div className="flex items-center justify-between text-[10px] text-muted-foreground font-medium">
           <span>Opacity</span>
-          <span className="font-mono text-neutral-200">{opacityPercent}%</span>
+          <span className="font-mono text-foreground">{opacityPercent}%</span>
         </div>
         <div
           className="rounded-md h-4 relative overflow-hidden shadow-inner border border-black/30"
@@ -245,28 +247,24 @@ export function RgbPickerPanel({
       </div>
 
       {/* Preview Swatch, Text Input, and Done Button (All contained cleanly) */}
-      <div className="flex items-center gap-2 pt-1.5 border-t border-[#2a2e39]/60">
+      <div className="flex items-center gap-2 pt-1.5 border-t border-border">
         <div
-          className="w-8 h-8 rounded-lg border border-[#363a45] overflow-hidden shadow-inner shrink-0"
+          className="w-8 h-8 rounded-lg border border-border overflow-hidden shadow-inner shrink-0"
           style={checkerboardStyle}
         >
           <div className="w-full h-full" style={{ backgroundColor: currentFormatted }} />
         </div>
-        <input
+        <Input
           type="text"
           value={inputText}
           onChange={handleTextChange}
-          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#161a25] border border-[#363a45] text-white font-mono text-xs focus:outline-none focus:border-[#2962ff]"
+          className="flex-1 min-w-0 font-mono"
           placeholder="#2962ff or rgba(...)"
         />
         {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="shrink-0 px-3 py-1.5 rounded-lg bg-[#2962ff] hover:bg-[#1e54e4] text-white text-xs font-semibold shadow transition-colors"
-          >
+          <Button type="button" size="sm" onClick={onClose} className="shrink-0 px-3">
             Done
-          </button>
+          </Button>
         )}
       </div>
     </div>

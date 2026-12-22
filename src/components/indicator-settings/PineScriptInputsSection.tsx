@@ -6,6 +6,7 @@ import { getCustomPineIndicators, parsePineScript } from "../../lib/pinescript";
 import type { PineInputDef } from "../../lib/pinescript/types";
 import { useColorPickerContext } from "../color-picker/ColorPickerContext";
 import { NumberStepper } from "./NumberStepper";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export interface PineScriptInputsSectionProps {
   type: IndicatorType;
@@ -119,17 +120,18 @@ export function PineScriptInputsSection({
 
     if (inp.options && inp.options.length > 0) {
       return (
-        <select
-          value={String(val)}
-          onChange={(e) => handleInputChange(inp.id, e.target.value)}
-          className="px-2.5 py-1.5 rounded-lg bg-[#131722] border border-[#2a2e39] text-white font-mono text-xs focus:outline-none focus:border-[#2962ff]"
-        >
-          {inp.options.map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-        </select>
+        <Select value={String(val)} onValueChange={(v) => handleInputChange(inp.id, v)}>
+          <SelectTrigger className="px-2.5 py-1.5 rounded-lg bg-[#131722] border border-[#2a2e39] text-white font-mono text-xs focus:outline-none focus:border-[#2962ff]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {inp.options.map((opt) => (
+              <SelectItem key={opt} value={opt}>
+                {opt}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       );
     }
 

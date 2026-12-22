@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertOctagon, Clock, Database, RefreshCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import {
   liveApi,
   type BrokerCredentialDto,
@@ -132,40 +133,40 @@ export function LiveRiskOpsTab({ selectedSymbol }: LiveRiskOpsTabProps) {
       <Card className="p-2.5 flex flex-wrap items-end gap-2 bg-card border-border">
         <div className="space-y-1">
           <label className="text-[10px] uppercase text-muted-foreground block">Max Order $</label>
-          <input
+          <Input
             type="number"
             value={maxOrder}
             onChange={(e) => setMaxOrder(e.target.value)}
-            className="h-7 w-24 px-2 rounded bg-secondary border border-border font-mono text-xs"
+            className="w-24 font-mono"
           />
         </div>
         <div className="space-y-1">
           <label className="text-[10px] uppercase text-muted-foreground block">Max Pos $</label>
-          <input
+          <Input
             type="number"
             value={maxPos}
             onChange={(e) => setMaxPos(e.target.value)}
-            className="h-7 w-24 px-2 rounded bg-secondary border border-border font-mono text-xs"
+            className="w-24 font-mono"
           />
         </div>
         <div className="space-y-1">
           <label className="text-[10px] uppercase text-muted-foreground block">Daily DD %</label>
-          <input
+          <Input
             type="number"
             value={ddPct}
             onChange={(e) => setDdPct(e.target.value)}
-            className="h-7 w-16 px-2 rounded bg-secondary border border-border font-mono text-xs"
+            className="w-16 font-mono"
           />
         </div>
         <div className="space-y-1 flex-1 min-w-[140px]">
           <label className="text-[10px] uppercase text-muted-foreground block">
             Symbol Whitelist (empty = all)
           </label>
-          <input
+          <Input
             value={whitelist}
             onChange={(e) => setWhitelist(e.target.value)}
             placeholder="BTCUSDT, ETHUSDT"
-            className="h-7 w-full px-2 rounded bg-secondary border border-border font-mono text-xs"
+            className="w-full font-mono"
           />
         </div>
         <Button size="sm" variant="secondary" disabled={busy} onClick={() => handleSaveRisk()} className="h-7">

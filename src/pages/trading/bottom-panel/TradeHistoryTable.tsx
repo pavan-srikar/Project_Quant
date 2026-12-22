@@ -3,6 +3,8 @@ import { useClosedPositions } from "../../../services/queries.ts";
 import { useTradingStore } from "../../../services/store.tsx";
 import type { ClosedPosition } from "../../../services/schemas.ts";
 import { formatDate, formatNumber, cn } from "@/lib/utils";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 import type { AccountOption } from "./types";
 
 export function TradeHistoryTable({ accountId }: { accountId: string | null }) {
@@ -42,71 +44,56 @@ export function TradeHistoryTable({ accountId }: { accountId: string | null }) {
     );
 
   return (
-    <div className="flex flex-col h-full bg-[#131722]">
-      <table className="w-full text-xs">
-        <thead className="sticky top-0 bg-[#1e222d] border-b border-[#2a2e39] z-10">
-          <tr>
-            <th className="py-2 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Closed</th>
-            <th className="py-2 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Symbol</th>
-            <th className="py-2 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Side</th>
-            <th className="py-2 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Volume</th>
-            <th className="py-2 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Entry</th>
-            <th className="py-2 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Exit</th>
-            <th className="py-2 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Commission</th>
-            <th className="py-2 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Gross P&L</th>
-            <th className="py-2 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Net P&L</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-[#1e222d]">
+    <div className="flex flex-col h-full bg-background">
+      <Table>
+        <TableHeader className="sticky top-0 z-10 bg-card">
+          <TableRow>
+            <TableHead>Closed</TableHead>
+            <TableHead>Symbol</TableHead>
+            <TableHead>Side</TableHead>
+            <TableHead>Volume</TableHead>
+            <TableHead>Entry</TableHead>
+            <TableHead>Exit</TableHead>
+            <TableHead>Commission</TableHead>
+            <TableHead>Gross P&L</TableHead>
+            <TableHead>Net P&L</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {trades.map((t) => {
             const comm = t.commission ?? 0;
             const gross = t.realizedPnl ?? 0;
             const net = gross - comm;
             return (
-              <tr key={t.id} className="hover:bg-[#1e222d]/60 transition-colors">
-                <td className="text-neutral-400 font-mono py-1.5 px-3">
+              <TableRow key={t.id}>
+                <TableCell className="text-muted-foreground font-mono">
                   {formatDate(t.closedAt || t.openedAt)}
-                </td>
-                <td className="font-bold text-neutral-100 py-1.5 px-3">{t.symbolName}</td>
-                <td className="py-1.5 px-3">
-                  <span
-                    className={cn(
-                      "font-semibold text-[10px] px-1.5 py-0.5 rounded",
-                      t.side === "LONG"
-                        ? "bg-[#0ecb81]/15 text-[#0ecb81] border border-[#0ecb81]/30"
-                        : "bg-[#f6465d]/15 text-[#f6465d] border border-[#f6465d]/30",
-                    )}
-                  >
-                    {t.side}
-                  </span>
-                </td>
-                <td className="font-mono text-neutral-200 py-1.5 px-3">{t.quantity}</td>
-                <td className="font-mono text-neutral-200 py-1.5 px-3">{t.entryPrice ? formatNumber(t.entryPrice, 5) : "--"}</td>
-                <td className="font-mono text-neutral-200 py-1.5 px-3">{t.exitPrice ? formatNumber(t.exitPrice, 5) : "--"}</td>
-                <td className="font-mono text-neutral-400 py-1.5 px-3">
+                </TableCell>
+                <TableCell className="font-bold text-foreground">{t.symbolName}</TableCell>
+                <TableCell>
+                  <Badge variant={t.side === "LONG" ? "buy" : "sell"}>{t.side}</Badge>
+                </TableCell>
+                <TableCell className="font-mono text-foreground">{t.quantity}</TableCell>
+                <TableCell className="font-mono text-foreground">
+                  {t.entryPrice ? formatNumber(t.entryPrice, 5) : "--"}
+                </TableCell>
+                <TableCell className="font-mono text-foreground">
+                  {t.exitPrice ? formatNumber(t.exitPrice, 5) : "--"}
+                </TableCell>
+                <TableCell className="font-mono text-muted-foreground">
                   {comm > 0 ? `-${comm.toFixed(2)}` : "0.00"}
-                </td>
-                <td
-                  className={cn(
-                    "font-mono py-1.5 px-3 font-medium",
-                    gross >= 0 ? "text-[#0ecb81]" : "text-[#f6465d]",
-                  )}
-                >
+                </TableCell>
+                <TableCell className={cn("font-mono font-medium", gross >= 0 ? "text-buy" : "text-sell")}>
                   {`${gross >= 0 ? "+" : ""}${gross.toFixed(2)}`}
-                </td>
-                <td
-                  className={cn(
-                    "font-mono font-bold py-1.5 px-3",
-                    net >= 0 ? "text-[#0ecb81]" : "text-[#f6465d]",
-                  )}
-                >
+                </TableCell>
+                <TableCell className={cn("font-mono font-bold", net >= 0 ? "text-buy" : "text-sell")}>
                   {`${net >= 0 ? "+" : ""}${net.toFixed(2)}`}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             );
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-2 py-1 border-t border-border text-[10px]">
           <button

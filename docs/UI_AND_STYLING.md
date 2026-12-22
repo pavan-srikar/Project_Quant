@@ -90,7 +90,18 @@ src/
 │   ├── ui/                           # Shared primitives — reuse these first (see docs/DESIGN_SYSTEM.md)
 │   │   ├── button.tsx                # Button with variants (default, destructive, outline, secondary, ghost, link, buy, sell, success, warning) & loading
 │   │   ├── card.tsx                  # Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter
-│   │   └── tooltip.tsx               # Tooltip, TooltipTrigger, TooltipContent, TooltipProvider
+│   │   ├── tooltip.tsx               # Tooltip, TooltipTrigger, TooltipContent, TooltipProvider
+│   │   ├── dialog.tsx                # Radix Dialog shell (overlay, focus trap, Escape, close X)
+│   │   ├── dropdown-menu.tsx         # Radix DropdownMenu parts
+│   │   ├── select.tsx                # Radix Select (compact trigger, portal content)
+│   │   ├── table.tsx                 # Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableFooter, TableCaption
+│   │   ├── tabs.tsx                  # Radix Tabs (role=tab triggers)
+│   │   ├── badge.tsx                 # Badge + badgeVariants (default/secondary/outline/destructive/success/buy/sell/warning)
+│   │   ├── input.tsx                 # Compact form input
+│   │   ├── popover.tsx               # Radix Popover (anchored flyout)
+│   │   ├── sonner.tsx                # Sonner Toaster wrapper (mounted in main.tsx)
+│   │   ├── label.tsx                 # Accessible form label
+│   │   └── separator.tsx             # Divider
 │   ├── color-picker/                 # TradingView-style color picker system
 │   │   ├── ColorPicker.tsx           # Palette swatch button with inline & flyout popovers
 │   │   ├── ColorPickerContext.tsx    # Context managing flyout positioning & active target

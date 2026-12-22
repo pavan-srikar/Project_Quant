@@ -106,9 +106,10 @@ test("boots into the terminal and core surfaces render without crashing", async 
     .toBe("5m");
   await page.getByRole("button", { name: "1m", exact: true }).click();
 
-  for (const tab of ["Indicators", "Positions", "Orders", "Trade History", "Backtester"]) {
-    await expect(page.getByRole("button", { name: tab, exact: true }).first()).toBeVisible();
+  for (const tab of ["Indicators", "Positions", "Orders", "Trade History"]) {
+    await expect(page.getByRole("tab", { name: tab, exact: true }).first()).toBeVisible();
   }
+  await expect(page.getByRole("button", { name: "Backtester", exact: true }).first()).toBeVisible();
 
   await expect(page.getByTestId("tab-all")).toBeVisible();
   await symbolButton.click();

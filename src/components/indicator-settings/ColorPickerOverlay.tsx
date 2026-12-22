@@ -2,6 +2,13 @@ import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { useColorPickerContext } from "../color-picker/ColorPickerContext";
 import { RgbPickerPanel } from "../color-picker/RgbPickerPanel";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export interface ColorPickerOverlayProps {
   modalRef?: React.RefObject<HTMLDivElement | null>;
@@ -37,7 +44,7 @@ export function ColorPickerOverlay({ modalRef }: ColorPickerOverlayProps) {
       {/* Side Panel for screens >= 768px (Desktop/Tablet) */}
       <div
         className={cn(
-          "hidden md:block absolute top-0 z-50 animate-in fade-in duration-150",
+          "hidden md:block absolute top-0 z-50",
           sidePosition === "right" ? "left-[calc(100%+14px)]" : "right-[calc(100%+14px)]",
         )}
         onClick={(e) => e.stopPropagation()}
@@ -54,14 +61,23 @@ export function ColorPickerOverlay({ modalRef }: ColorPickerOverlayProps) {
       </div>
 
       {/* Floating Center Overlay for screens < 768px (Mobile) */}
-      <div
-        className="md:hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-in fade-in"
-        onClick={(e) => {
-          e.stopPropagation();
-          closePicker();
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) closePicker();
         }}
+        modal={false}
       >
-        <div onClick={(e) => e.stopPropagation()}>
+        <DialogContent
+          hideClose
+          className="md:hidden w-auto max-w-[calc(100vw-2rem)] p-0 gap-0 border-0 bg-transparent shadow-none"
+        >
+          <DialogHeader className="sr-only">
+            <DialogTitle className="sr-only">Color picker</DialogTitle>
+            <DialogDescription className="sr-only">
+              Pick a custom color and opacity
+            </DialogDescription>
+          </DialogHeader>
           <RgbPickerPanel
             label={activeTarget.label}
             value={activeTarget.value}
@@ -71,8 +87,8 @@ export function ColorPickerOverlay({ modalRef }: ColorPickerOverlayProps) {
             }}
             onClose={closePicker}
           />
-        </div>
-      </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

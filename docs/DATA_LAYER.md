@@ -12,7 +12,7 @@ src/services/
 │   ├── backendClient.ts        # Core REST client for instruments, candles, paper & persistence
 │   ├── marketDataTypes.ts      # Shared candle, tick & market session metadata contracts
 │   ├── instrumentMapper.ts     # Maps backend instrument DTOs (crypto, equities, forex, cfd) & session windows
-│   ├── request.ts              # Fetch client intercepting HTTP 429 rate limits -> feedStatusStore
+│   ├── request.ts              # Fetch client intercepting HTTP 429 rate limits -> feedStatusStore; unwraps legacy {data} envelopes but preserves paginated {data,total,page,pageSize,totalPages} payloads
 │   ├── backtestClient.ts       # Backtests, Monte Carlo, Efficient Frontier & AST scripts
 │   ├── liveClient.ts           # USDⓈ-M Futures ingestion, credentials, Risk Guard & live orders
 │   ├── multiAssetClient.ts     # Session clocks, Yahoo multi-asset search, Alpaca IEX/SIP & Windows MT5 Bridge

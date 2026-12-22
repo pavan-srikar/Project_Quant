@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { BarChart3, Search, X, Code2, Heart } from "lucide-react";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../../lib/indicators.ts";
 import {
@@ -15,6 +15,12 @@ import {
   type IndicatorMenuItem,
 } from "./IndicatorMenuRow.tsx";
 import { cn } from "../../../lib/utils.ts";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export interface IndicatorMenuProps {
   activeIndicators: IndicatorType[];
@@ -39,6 +45,13 @@ export function IndicatorMenu({
     getCustomPineIndicators(),
   );
   const { favorites, toggleFavorite } = useIndicatorFavorites();
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!showIndicatorMenu) return;
+    const timer = window.setTimeout(() => searchInputRef.current?.focus(), 0);
+    return () => window.clearTimeout(timer);
+  }, [showIndicatorMenu]);
 
   useEffect(() => {
     const handleUpdate = () => setCustomScripts(getCustomPineIndicators());
@@ -114,122 +127,128 @@ export function IndicatorMenu({
   ];
 
   return (
-    <div className="relative hidden md:block">
-      <button
-        onClick={onToggleIndicatorMenu}
-        className={cn(
-          "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors",
-          activeIndicators.length > 0
-            ? "bg-[#2962ff]/15 text-[#2962ff]"
-            : "hover:bg-[#1e222d] text-neutral-400 hover:text-neutral-200",
-        )}
-      >
-        <BarChart3 className="h-3.5 w-3.5" />
-        Indicators
-        {activeIndicators.length > 0 && (
-          <span className="bg-[#2962ff] text-white rounded-full px-1.5 text-[9px] font-bold">
-            {activeIndicators.length}
-          </span>
-        )}
-      </button>
-
-      {showIndicatorMenu && (
-        <>
-          <div
-            className="fixed inset-0 z-40"
-            onClick={onToggleIndicatorMenu}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              onToggleIndicatorMenu();
+    <DropdownMenu
+      open={showIndicatorMenu}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen !== showIndicatorMenu) onToggleIndicatorMenu();
+      }}
+    >
+      <div className="relative hidden md:block">
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={(e) => {
+              if (e.detail === 0) onToggleIndicatorMenu();
             }}
+            className={cn(
+              "h-7 gap-1.5 px-2.5 py-1 text-xs font-medium transition-colors [&_svg]:size-3.5",
+              activeIndicators.length > 0
+                ? "bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+            )}
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            Indicators
+            {activeIndicators.length > 0 && (
+              <span className="rounded-full bg-primary px-1.5 text-[9px] font-bold text-primary-foreground">
+                {activeIndicators.length}
+              </span>
+            )}
+          </Button>
+        </DropdownMenuTrigger>
+      </div>
+
+      <DropdownMenuContent align="start" className="flex w-[390px] flex-col p-2 text-xs">
+        <div className="mb-1.5 flex items-center justify-between border-b border-border pb-1.5">
+          <span className="text-[12px] font-semibold text-foreground">Indicators</span>
+          <button
+            type="button"
+            onClick={() => {
+              onToggleIndicatorMenu();
+              setEditingIndicator(null);
+              setShowImportModal(true);
+            }}
+            className="flex items-center gap-1 rounded-md bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/25"
+          >
+            <Code2 className="h-3.5 w-3.5" />
+            Pine Editor
+          </button>
+        </div>
+
+        <div className="relative mb-1.5">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search indicators & Pine scripts..."
+            className="w-full rounded-lg border border-border bg-background py-1 pl-8 pr-7 text-xs text-foreground transition-colors placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            autoFocus
           />
-          <div className="absolute top-full left-0 z-50 mt-1 w-[390px] bg-[#1e222d] border border-[#2a2e39] rounded-xl shadow-2xl p-2 backdrop-blur-md flex flex-col text-xs">
-            <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#2a2e39]">
-              <span className="font-semibold text-white text-[12px]">Indicators</span>
-              <button
-                onClick={() => {
-                  onToggleIndicatorMenu();
-                  setEditingIndicator(null);
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="no-scrollbar mb-1.5 flex items-center gap-1 overflow-x-auto">
+          {tabs.map((tab) => (
+            <button
+              type="button"
+              key={tab.id}
+              onClick={() => setCategory(tab.id)}
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
+                category === tab.id
+                  ? "bg-primary font-semibold text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="no-scrollbar max-h-72 space-y-0.5 overflow-y-auto pr-0.5">
+          {filteredItems.length === 0 ? (
+            <div className="py-5 text-center text-[11px] text-muted-foreground">
+              {category === "favorites"
+                ? "No favorite indicators yet. Click ♥ on any item to pin it here."
+                : category === "on_chart"
+                  ? "No active indicators on the chart."
+                  : `No indicators found matching "${searchQuery}"`}
+            </div>
+          ) : (
+            filteredItems.map((ind) => (
+              <IndicatorMenuRow
+                key={ind.id}
+                item={ind}
+                isActive={activeIndicators.includes(ind.id)}
+                isFavorite={favorites.includes(ind.id)}
+                onToggle={() => onToggleIndicator(ind.id)}
+                onToggleFavorite={(e) => {
+                  e.stopPropagation();
+                  toggleFavorite(ind.id);
+                }}
+                onEditPine={(e) => {
+                  e.stopPropagation();
+                  setEditingIndicator(ind.id);
                   setShowImportModal(true);
                 }}
-                className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#2962ff]/15 hover:bg-[#2962ff]/25 text-[#2962ff] font-medium text-[11px] transition-colors"
-              >
-                <Code2 className="h-3.5 w-3.5" />
-                Pine Editor
-              </button>
-            </div>
-
-            <div className="relative mb-1.5">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search indicators & Pine scripts..."
-                className="w-full pl-8 pr-7 py-1 rounded-lg bg-[#131722] border border-[#2a2e39] text-white text-xs placeholder:text-neutral-500 focus:outline-none focus:border-[#2962ff] transition-colors"
-                autoFocus
+                onDeleteCustom={(e) => handleDeleteCustom(e, ind.id)}
               />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1 mb-1.5 overflow-x-auto no-scrollbar">
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setCategory(tab.id)}
-                  className={cn(
-                    "px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0",
-                    category === tab.id
-                      ? "bg-[#2962ff] text-white font-semibold shadow-sm"
-                      : "text-neutral-400 hover:text-neutral-200 hover:bg-[#2a2e39]",
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="max-h-72 overflow-y-auto space-y-0.5 pr-0.5 no-scrollbar">
-              {filteredItems.length === 0 ? (
-                <div className="py-5 text-center text-neutral-400 text-[11px]">
-                  {category === "favorites"
-                    ? "No favorite indicators yet. Click ♥ on any item to pin it here."
-                    : category === "on_chart"
-                      ? "No active indicators on the chart."
-                      : `No indicators found matching "${searchQuery}"`}
-                </div>
-              ) : (
-                filteredItems.map((ind) => (
-                  <IndicatorMenuRow
-                    key={ind.id}
-                    item={ind}
-                    isActive={activeIndicators.includes(ind.id)}
-                    isFavorite={favorites.includes(ind.id)}
-                    onToggle={() => onToggleIndicator(ind.id)}
-                    onToggleFavorite={(e) => {
-                      e.stopPropagation();
-                      toggleFavorite(ind.id);
-                    }}
-                    onEditPine={(e) => {
-                      e.stopPropagation();
-                      setEditingIndicator(ind.id);
-                      setShowImportModal(true);
-                    }}
-                    onDeleteCustom={(e) => handleDeleteCustom(e, ind.id)}
-                  />
-                ))
-              )}
-            </div>
-          </div>
-        </>
-      )}
+            ))
+          )}
+        </div>
+      </DropdownMenuContent>
 
       <PineScriptEditorModal
         isOpen={showImportModal}
@@ -251,6 +270,6 @@ export function IndicatorMenu({
           }
         }}
       />
-    </div>
+    </DropdownMenu>
   );
 }

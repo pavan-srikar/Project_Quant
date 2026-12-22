@@ -4,6 +4,12 @@ import { toast } from "../../services/toast";
 import { formatNumber } from "@/lib/utils";
 import { X, SlidersHorizontal } from "lucide-react";
 import { useInstrumentLabels } from "../../hooks/useInstrumentLabels.ts";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface OrderModifyDialogProps {
   order: {
@@ -114,107 +120,121 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
   };
 
   return (
-    <>
-      <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm bg-[#131722] border border-[#2a2e39] rounded-xl shadow-2xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#2a2e39] bg-[#1e222d] flex items-center justify-between">
-            <h3 className="text-sm font-bold text-neutral-100 flex items-center gap-2">
-              <SlidersHorizontal className="h-4 w-4 text-[#2962ff]" />
-              Modify {order.side} {order.type} — {order.symbolName}
-            </h3>
-            <button
-              onClick={onClose}
-              className="p-1 rounded-lg hover:bg-[#2a2e39] text-neutral-400 hover:text-neutral-200 transition-colors"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        hideClose
+        className="max-w-sm gap-0 overflow-hidden rounded-xl bg-background p-0"
+      >
+        <div className="flex items-center justify-between border-b border-border bg-secondary px-5 py-3.5">
+          <DialogTitle className="flex items-center gap-2 text-sm font-bold text-foreground">
+            <SlidersHorizontal className="h-4 w-4 text-primary" />
+            Modify {order.side} {order.type} — {order.symbolName}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Modify the price, quantity, take profit, and stop loss for this order
+          </DialogDescription>
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-          <div className="px-5 py-4 space-y-3.5 bg-[#131722]">
+        <div className="space-y-3.5 bg-background px-5 py-4">
+          <div>
+            <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Price
+            </label>
+            <input
+              type="number"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground outline-none transition-colors focus:border-primary"
+              step="0.00001"
+            />
+          </div>
+          <div>
+            <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Quantity ({unitLabelCap})
+            </label>
+            <input
+              type="number"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground outline-none transition-colors focus:border-primary"
+              step={isFutures ? "1" : "0.01"}
+              min={isFutures ? "1" : "0.01"}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
-                Price
+              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Take Profit
               </label>
               <input
                 type="number"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                className="w-full mt-1 text-sm font-mono rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-100 px-3 py-2 outline-none focus:border-[#2962ff] transition-colors"
+                value={tp}
+                onChange={(e) => setTp(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground outline-none transition-colors focus:border-primary"
                 step="0.00001"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
-                Quantity ({unitLabelCap})
+              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Stop Loss
               </label>
               <input
                 type="number"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                className="w-full mt-1 text-sm font-mono rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-100 px-3 py-2 outline-none focus:border-[#2962ff] transition-colors"
-                step={isFutures ? "1" : "0.01"}
-                min={isFutures ? "1" : "0.01"}
+                value={sl}
+                onChange={(e) => setSl(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground outline-none transition-colors focus:border-primary"
+                step="0.00001"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
-                  Take Profit
-                </label>
-                <input
-                  type="number"
-                  value={tp}
-                  onChange={(e) => setTp(e.target.value)}
-                  className="w-full mt-1 text-sm font-mono rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-100 px-3 py-2 outline-none focus:border-[#2962ff] transition-colors"
-                  step="0.00001"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
-                  Stop Loss
-                </label>
-                <input
-                  type="number"
-                  value={sl}
-                  onChange={(e) => setSl(e.target.value)}
-                  className="w-full mt-1 text-sm font-mono rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-100 px-3 py-2 outline-none focus:border-[#2962ff] transition-colors"
-                  step="0.00001"
-                />
-              </div>
+          </div>
+
+          {tick && (
+            <div className="flex gap-4 pt-1 text-xs text-muted-foreground">
+              <span>
+                Bid:{" "}
+                <span className="font-mono font-semibold text-destructive">
+                  {formatNumber(tick.bid, 5)}
+                </span>
+              </span>
+              <span>
+                Ask:{" "}
+                <span className="font-mono font-semibold text-success">
+                  {formatNumber(tick.ask, 5)}
+                </span>
+              </span>
             </div>
-
-            {tick && (
-              <div className="text-xs text-neutral-400 flex gap-4 pt-1">
-                <span>
-                  Bid: <span className="font-mono font-semibold text-[#f6465d]">{formatNumber(tick.bid, 5)}</span>
-                </span>
-                <span>
-                  Ask: <span className="font-mono font-semibold text-[#0ecb81]">{formatNumber(tick.ask, 5)}</span>
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="px-5 py-3.5 border-t border-[#2a2e39] bg-[#1e222d] flex gap-2">
-            <button
-              type="button"
-              className="flex-1 h-9 rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-300 hover:bg-[#2a2e39] text-xs font-semibold transition-colors"
-              onClick={onClose}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="flex-1 h-9 rounded-lg bg-[#2962ff] hover:bg-[#2962ff]/90 text-white text-xs font-bold shadow-md shadow-[#2962ff]/20 transition-all disabled:opacity-50"
-              onClick={handleSave}
-              disabled={saving}
-            >
-              {saving ? "Saving..." : "Save Changes"}
-            </button>
-          </div>
+          )}
         </div>
-      </div>
-    </>
+
+        <div className="flex gap-2 border-t border-border bg-secondary px-5 py-3.5">
+          <button
+            type="button"
+            className="h-9 flex-1 rounded-lg border border-border bg-background text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted"
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="h-9 flex-1 rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:bg-primary/90 disabled:opacity-50"
+            onClick={handleSave}
+            disabled={saving}
+          >
+            {saving ? "Saving..." : "Save Changes"}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

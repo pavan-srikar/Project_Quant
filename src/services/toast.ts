@@ -1,5 +1,7 @@
-// ── Global toast store ──────────────────────────────────────
-// Lightweight pub-sub so any module can fire toasts without React context.
+// Global toast store backed by sonner.
+// Keeps the same lightweight pub-sub API so call sites don't change.
+
+import { toast as sonnerToast } from "sonner";
 
 export interface ToastPayload {
   type: "info" | "success" | "warning" | "error";
@@ -10,23 +12,38 @@ export interface ToastPayload {
 type Listener = (t: ToastPayload) => void;
 const listeners = new Set<Listener>();
 
+function fireToast(type: ToastPayload["type"], title: string, message: string) {
+  const payload: ToastPayload = { type, title, message };
+  listeners.forEach((fn) => fn(payload));
+
+  const fn =
+    type === "success"
+      ? sonnerToast.success
+      : type === "error"
+        ? sonnerToast.error
+        : type === "warning"
+          ? sonnerToast.warning
+          : sonnerToast.info;
+  fn(title, { description: message });
+}
+
 export const toast = {
-  /** Fire a toast (Layout's ToastContainer picks it up). */
+  /** Fire a toast (rendered by the sonner Toaster mounted at the app root). */
   fire(type: ToastPayload["type"], title: string, message: string) {
-    listeners.forEach((fn) => fn({ type, title, message }));
+    fireToast(type, title, message);
   },
 
   success(title: string, message: string) {
-    toast.fire("success", title, message);
+    fireToast("success", title, message);
   },
   error(title: string, message: string) {
-    toast.fire("error", title, message);
+    fireToast("error", title, message);
   },
   info(title: string, message: string) {
-    toast.fire("info", title, message);
+    fireToast("info", title, message);
   },
   warning(title: string, message: string) {
-    toast.fire("warning", title, message);
+    fireToast("warning", title, message);
   },
 
   /** Subscribe — returns unsubscribe function. */

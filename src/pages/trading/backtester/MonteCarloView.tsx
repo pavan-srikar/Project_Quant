@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
 import {
   backtestApi,
@@ -102,15 +104,16 @@ export function MonteCarloView({ sourceRunId }: MonteCarloViewProps) {
     <Card className="p-2.5 bg-secondary/20 border-border space-y-2.5" data-testid="monte-carlo-card">
       <div className="flex flex-wrap items-end gap-2">
         <div className="text-[11px] font-semibold text-foreground mr-2 self-center">Monte Carlo</div>
-        <select
-          value={method}
-          onChange={(e) => setMethod(e.target.value as MonteCarloMethod)}
-          className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs"
-        >
-          <option value="trade_reshuffle">Trade Reshuffle</option>
-          <option value="block_bootstrap">Block Bootstrap</option>
-          <option value="slippage_sensitivity">Slippage Sensitivity</option>
-        </select>
+        <Select value={method} onValueChange={(v) => setMethod(v as MonteCarloMethod)}>
+          <SelectTrigger className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="trade_reshuffle">Trade Reshuffle</SelectItem>
+            <SelectItem value="block_bootstrap">Block Bootstrap</SelectItem>
+            <SelectItem value="slippage_sensitivity">Slippage Sensitivity</SelectItem>
+          </SelectContent>
+        </Select>
         <input
           type="number"
           value={numPaths}
@@ -186,26 +189,26 @@ export function MonteCarloView({ sourceRunId }: MonteCarloViewProps) {
 
           {result.slippage_curve.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px] font-mono">
-                <thead className="border-b border-border text-muted-foreground uppercase">
-                  <tr>
-                    <th className="py-1 pr-2">Slippage (bps)</th>
-                    <th className="py-1 px-2 text-right">Final Equity</th>
-                    <th className="py-1 px-2 text-right">Return %</th>
-                    <th className="py-1 pl-2 text-right">Max DD %</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+              <Table className="text-left font-mono">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Slippage (bps)</TableHead>
+                    <TableHead className="text-right">Final Equity</TableHead>
+                    <TableHead className="text-right">Return %</TableHead>
+                    <TableHead className="text-right">Max DD %</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {result.slippage_curve.map((pt) => (
-                    <tr key={pt.slippage_bps}>
-                      <td className="py-1 pr-2">{pt.slippage_bps}</td>
-                      <td className="py-1 px-2 text-right">{formatCurrency(pt.final_equity)}</td>
-                      <td className="py-1 px-2 text-right">{pt.total_return_pct.toFixed(2)}%</td>
-                      <td className="py-1 pl-2 text-right text-sell">-{pt.max_drawdown_pct.toFixed(2)}%</td>
-                    </tr>
+                    <TableRow key={pt.slippage_bps}>
+                      <TableCell>{pt.slippage_bps}</TableCell>
+                      <TableCell className="text-right">{formatCurrency(pt.final_equity)}</TableCell>
+                      <TableCell className="text-right">{pt.total_return_pct.toFixed(2)}%</TableCell>
+                      <TableCell className="text-right text-sell">-{pt.max_drawdown_pct.toFixed(2)}%</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </div>

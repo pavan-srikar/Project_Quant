@@ -11,6 +11,7 @@ import {
   ArrowLeftRight,
   WifiOff,
 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { PositionModifyDialogProps } from "./types";
 import { ModifyTpSlTab } from "./ModifyTpSlTab";
 import { PartialCloseTab } from "./PartialCloseTab";
@@ -143,145 +144,154 @@ export function PositionModifyDialog({
   };
 
   return (
-    <>
-      <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-[#131722] border border-[#2a2e39] rounded-xl shadow-2xl overflow-hidden">
-          {/* Header */}
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#2a2e39] bg-[#1e222d]">
-            <div className="flex items-center gap-3">
-              <div
-                className={cn(
-                  "p-2 rounded-lg",
-                  position.side === "LONG"
-                    ? "bg-[#3179f5]/15 text-[#3179f5] border border-[#3179f5]/30"
-                    : "bg-[#ec407a]/15 text-[#ec407a] border border-[#ec407a]/30",
-                )}
-              >
-                {position.side === "LONG" ? (
-                  <TrendingUp className="h-4 w-4" />
-                ) : (
-                  <TrendingDown className="h-4 w-4" />
-                )}
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-neutral-100">Modify {position.symbolName}</h3>
-                <p className="text-[11px] text-neutral-400">
-                  {position.side} {position.quantity} @ {formatNumber(position.entryPrice, 5)}
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-1 rounded-lg hover:bg-[#2a2e39] text-neutral-400 hover:text-neutral-200 transition-colors"
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        hideClose
+        className="max-w-md gap-0 overflow-hidden rounded-xl bg-background p-0"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-border bg-secondary px-5 py-3.5">
+          <div className="flex items-center gap-3">
+            <div
+              className={cn(
+                "rounded-lg border p-2",
+                position.side === "LONG"
+                  ? "border-primary/30 bg-primary/15 text-primary"
+                  : "border-destructive/30 bg-destructive/15 text-destructive",
+              )}
             >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* Current Status */}
-          <div className="px-5 py-3 grid grid-cols-3 gap-3 border-b border-[#2a2e39] bg-[#131722] text-center">
-            <div>
-              <div className="text-[10px] uppercase font-semibold text-neutral-400">Current</div>
-              <div className="text-sm font-mono font-bold text-neutral-100">{formatNumber(currentPrice, 5)}</div>
+              {position.side === "LONG" ? (
+                <TrendingUp className="h-4 w-4" />
+              ) : (
+                <TrendingDown className="h-4 w-4" />
+              )}
             </div>
             <div>
-              <div className="text-[10px] uppercase font-semibold text-neutral-400">P&L</div>
+              <DialogTitle className="text-sm font-bold text-foreground">
+                Modify {position.symbolName}
+              </DialogTitle>
+              <DialogDescription className="text-[11px] text-muted-foreground">
+                {position.side} {position.quantity} @ {formatNumber(position.entryPrice, 5)}
+              </DialogDescription>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Current Status */}
+        <div className="grid grid-cols-3 gap-3 border-b border-border bg-background px-5 py-3 text-center">
+          <div>
+            <div className="text-[10px] font-semibold uppercase text-muted-foreground">Current</div>
+            <div className="font-mono text-sm font-bold text-foreground">
+              {formatNumber(currentPrice, 5)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-semibold uppercase text-muted-foreground">P&L</div>
+            <div
+              className={cn(
+                "font-mono text-sm font-bold",
+                (position.unrealizedPnl || 0) >= 0 ? "text-success" : "text-destructive",
+              )}
+            >
+              {(position.unrealizedPnl || 0) >= 0 ? "+" : ""}
+              {formatCurrency(position.unrealizedPnl || 0)}
+            </div>
+          </div>
+          {instrumentType === "FOREX" && (
+            <div>
+              <div className="text-[10px] font-semibold uppercase text-muted-foreground">Pips</div>
               <div
                 className={cn(
-                  "text-sm font-mono font-bold",
-                  (position.unrealizedPnl || 0) >= 0 ? "text-[#0ecb81]" : "text-[#f6465d]",
+                  "font-mono text-sm font-bold",
+                  pnlPerUnit >= 0 ? "text-success" : "text-destructive",
                 )}
               >
-                {(position.unrealizedPnl || 0) >= 0 ? "+" : ""}
-                {formatCurrency(position.unrealizedPnl || 0)}
+                {(pnlPerUnit * 10000).toFixed(1)}
               </div>
-            </div>
-            {instrumentType === "FOREX" && (
-              <div>
-                <div className="text-[10px] uppercase font-semibold text-neutral-400">Pips</div>
-                <div
-                  className={cn(
-                    "text-sm font-mono font-bold",
-                    pnlPerUnit >= 0 ? "text-[#0ecb81]" : "text-[#f6465d]",
-                  )}
-                >
-                  {(pnlPerUnit * 10000).toFixed(1)}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Disconnected warning */}
-          {!isFeedConnected && (
-            <div className="mx-5 mt-3 bg-[#f6465d]/10 border border-[#f6465d]/30 rounded-lg px-3 py-2 text-center">
-              <div className="flex items-center justify-center gap-1.5 text-[#f6465d] text-xs font-semibold">
-                <WifiOff className="h-3.5 w-3.5" />
-                Data Feed Disconnected
-              </div>
-              <p className="text-[11px] text-neutral-400 mt-0.5">
-                Modifications disabled until connection is restored
-              </p>
             </div>
           )}
-
-          {/* Tabs */}
-          <div className="flex border-b border-[#2a2e39] bg-[#1e222d]">
-            <button
-              className={cn(
-                "flex-1 py-2.5 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5",
-                activeTab === "modify"
-                  ? "text-[#2962ff] border-b-2 border-[#2962ff] bg-[#2a2e39]/30"
-                  : "text-neutral-400 hover:text-neutral-200",
-              )}
-              onClick={() => setActiveTab("modify")}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" /> Modify TP/SL
-            </button>
-            <button
-              className={cn(
-                "flex-1 py-2.5 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5",
-                activeTab === "partial"
-                  ? "text-[#2962ff] border-b-2 border-[#2962ff] bg-[#2a2e39]/30"
-                  : "text-neutral-400 hover:text-neutral-200",
-              )}
-              onClick={() => setActiveTab("partial")}
-            >
-              <ArrowLeftRight className="h-3.5 w-3.5" /> Partial Close
-            </button>
-          </div>
-
-          {/* Content */}
-          <div className="px-5 py-4 space-y-3.5 bg-[#131722]">
-            {activeTab === "modify" && (
-              <ModifyTpSlTab
-                position={position}
-                tp={tp}
-                setTp={setTp}
-                sl={sl}
-                setSl={setSl}
-                saving={saving}
-                isFeedConnected={isFeedConnected}
-                onModify={handleModify}
-                onSetBreakeven={handleSetBreakeven}
-              />
-            )}
-
-            {activeTab === "partial" && (
-              <PartialCloseTab
-                position={position}
-                partialQty={partialQty}
-                setPartialQty={setPartialQty}
-                saving={saving}
-                isFeedConnected={isFeedConnected}
-                onPartialClose={handlePartialClose}
-                unitLabel={unitLabel}
-                isFutures={isFutures}
-              />
-            )}
-          </div>
         </div>
-      </div>
-    </>
+
+        {/* Disconnected warning */}
+        {!isFeedConnected && (
+          <div className="mx-5 mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-center">
+            <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-destructive">
+              <WifiOff className="h-3.5 w-3.5" />
+              Data Feed Disconnected
+            </div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Modifications disabled until connection is restored
+            </p>
+          </div>
+        )}
+
+        {/* Tabs */}
+        <div className="flex border-b border-border bg-secondary">
+          <button
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-semibold transition-colors",
+              activeTab === "modify"
+                ? "border-b-2 border-primary bg-muted/30 text-primary"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => setActiveTab("modify")}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" /> Modify TP/SL
+          </button>
+          <button
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-semibold transition-colors",
+              activeTab === "partial"
+                ? "border-b-2 border-primary bg-muted/30 text-primary"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            onClick={() => setActiveTab("partial")}
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5" /> Partial Close
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="space-y-3.5 bg-background px-5 py-4">
+          {activeTab === "modify" && (
+            <ModifyTpSlTab
+              position={position}
+              tp={tp}
+              setTp={setTp}
+              sl={sl}
+              setSl={setSl}
+              saving={saving}
+              isFeedConnected={isFeedConnected}
+              onModify={handleModify}
+              onSetBreakeven={handleSetBreakeven}
+            />
+          )}
+
+          {activeTab === "partial" && (
+            <PartialCloseTab
+              position={position}
+              partialQty={partialQty}
+              setPartialQty={setPartialQty}
+              saving={saving}
+              isFeedConnected={isFeedConnected}
+              onPartialClose={handlePartialClose}
+              unitLabel={unitLabel}
+              isFutures={isFutures}
+            />
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

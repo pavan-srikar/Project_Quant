@@ -1,5 +1,11 @@
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { useInstrumentLabels } from "../../hooks/useInstrumentLabels.ts";
 
@@ -77,92 +83,97 @@ export function OrderConfirmDialog({
       : null;
 
   return (
-    <>
-      <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm" onClick={onCancel} />
-      <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-        <div className="w-full max-w-sm bg-[#131722] border border-[#2a2e39] rounded-xl shadow-2xl overflow-hidden">
-          <div
-            className={cn(
-              "px-5 py-3.5 border-b flex items-center justify-between",
-              order.side === "BUY"
-                ? "bg-[#0ecb81]/10 border-[#0ecb81]/20 text-[#0ecb81]"
-                : "bg-[#f6465d]/10 border-[#f6465d]/20 text-[#f6465d]",
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
+      <DialogContent className="max-w-sm gap-0 overflow-hidden rounded-xl bg-background p-0">
+        <div
+          className={cn(
+            "flex items-center justify-between border-b px-5 py-3.5 pr-10",
+            order.side === "BUY"
+              ? "border-success/20 bg-success/10 text-success"
+              : "border-destructive/20 bg-destructive/10 text-destructive",
+          )}
+        >
+          <DialogTitle className="flex items-center gap-2 text-sm font-semibold">
+            {order.side === "BUY" ? (
+              <TrendingUp className="h-4 w-4 text-success" />
+            ) : (
+              <TrendingDown className="h-4 w-4 text-destructive" />
             )}
-          >
-            <h3 className="text-sm font-semibold flex items-center gap-2">
-              {order.side === "BUY" ? (
-                <TrendingUp className="h-4 w-4 text-[#0ecb81]" />
-              ) : (
-                <TrendingDown className="h-4 w-4 text-[#f6465d]" />
-              )}
-              Confirm {order.side} Order
-            </h3>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#1e222d] border border-[#2a2e39] text-neutral-300 uppercase tracking-wider font-semibold">
-              {order.type}
-            </span>
-          </div>
-
-          <div className="px-5 py-4 space-y-2.5 text-sm bg-[#131722]">
-            <Row label="Symbol" value={order.symbol} bold />
-            <Row
-              label="Side"
-              value={order.side}
-              valueClass={order.side === "BUY" ? "text-[#0ecb81]" : "text-[#f6465d]"}
-            />
-            <Row label="Type" value={order.type} />
-            <Row label="Volume" value={formatQty(order.quantity)} />
-            {executionPrice && <Row label="Price" value={formatNumber(executionPrice, 5)} />}
-            {order.takeProfit && (
-              <Row
-                label="Take Profit"
-                value={formatNumber(order.takeProfit, 5)}
-                extra={
-                  tpPnl !== null ? `(${tpPnl >= 0 ? "+" : ""}${formatCurrency(tpPnl)})` : undefined
-                }
-                valueClass="text-[#0ecb81]"
-              />
-            )}
-            {order.stopLoss && (
-              <Row
-                label="Stop Loss"
-                value={formatNumber(order.stopLoss, 5)}
-                extra={
-                  slPnl !== null ? `(${slPnl >= 0 ? "+" : ""}${formatCurrency(slPnl)})` : undefined
-                }
-                valueClass="text-[#f6465d]"
-              />
-            )}
-            {marginRequired !== null && (
-              <Row label="Margin Required" value={formatCurrency(marginRequired)} />
-            )}
-            {commission !== null && <Row label="Commission" value={formatCurrency(commission)} />}
-          </div>
-
-          <div className="px-5 py-3.5 border-t border-[#2a2e39] bg-[#1e222d] flex gap-2.5">
-            <Button
-              variant="outline"
-              className="flex-1 h-9 rounded-lg border-[#2a2e39] bg-transparent text-neutral-300 hover:bg-[#2a2e39] hover:text-white"
-              onClick={onCancel}
-            >
-              Cancel
-            </Button>
-            <Button
-              className={cn(
-                "flex-1 h-9 rounded-lg font-bold text-xs transition-all shadow-md",
-                order.side === "BUY"
-                  ? "bg-[#0ecb81] hover:bg-[#0ecb81]/90 text-black"
-                  : "bg-[#f6465d] hover:bg-[#f6465d]/90 text-white",
-              )}
-              onClick={onConfirm}
-              loading={loading}
-              disabled={loading}
-            >
-              {loading ? "Placing..." : `Confirm ${order.side}`}
-            </Button>
-          </div>
+            Confirm {order.side} Order
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Review and confirm your {order.side.toLowerCase()} order
+          </DialogDescription>
+          <span className="rounded border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {order.type}
+          </span>
         </div>
-      </div>
-    </>
+
+        <div className="space-y-2.5 bg-background px-5 py-4 text-sm">
+          <Row label="Symbol" value={order.symbol} bold />
+          <Row
+            label="Side"
+            value={order.side}
+            valueClass={order.side === "BUY" ? "text-success" : "text-destructive"}
+          />
+          <Row label="Type" value={order.type} />
+          <Row label="Volume" value={formatQty(order.quantity)} />
+          {executionPrice && <Row label="Price" value={formatNumber(executionPrice, 5)} />}
+          {order.takeProfit && (
+            <Row
+              label="Take Profit"
+              value={formatNumber(order.takeProfit, 5)}
+              extra={
+                tpPnl !== null ? `(${tpPnl >= 0 ? "+" : ""}${formatCurrency(tpPnl)})` : undefined
+              }
+              valueClass="text-success"
+            />
+          )}
+          {order.stopLoss && (
+            <Row
+              label="Stop Loss"
+              value={formatNumber(order.stopLoss, 5)}
+              extra={
+                slPnl !== null ? `(${slPnl >= 0 ? "+" : ""}${formatCurrency(slPnl)})` : undefined
+              }
+              valueClass="text-destructive"
+            />
+          )}
+          {marginRequired !== null && (
+            <Row label="Margin Required" value={formatCurrency(marginRequired)} />
+          )}
+          {commission !== null && <Row label="Commission" value={formatCurrency(commission)} />}
+        </div>
+
+        <div className="flex gap-2.5 border-t border-border bg-secondary px-5 py-3.5">
+          <Button
+            variant="outline"
+            className="h-9 flex-1 rounded-lg border-border bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>
+          <Button
+            className={cn(
+              "h-9 flex-1 rounded-lg text-xs font-bold shadow-md transition-all",
+              order.side === "BUY"
+                ? "bg-buy text-background hover:bg-buy/90"
+                : "bg-sell text-destructive-foreground hover:bg-sell/90",
+            )}
+            onClick={onConfirm}
+            loading={loading}
+            disabled={loading}
+          >
+            {loading ? "Placing..." : `Confirm ${order.side}`}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -181,10 +192,16 @@ function Row({
 }) {
   return (
     <div className="flex items-center justify-between py-0.5">
-      <span className="text-neutral-400 text-xs">{label}</span>
-      <span className={cn("font-mono text-xs text-neutral-200", valueClass, bold && "font-semibold text-sm text-white")}>
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span
+        className={cn(
+          "font-mono text-xs text-foreground",
+          valueClass,
+          bold && "text-sm font-semibold text-foreground",
+        )}
+      >
         {value}
-        {extra && <span className="text-[10px] ml-1 opacity-80">{extra}</span>}
+        {extra && <span className="ml-1 text-[10px] opacity-80">{extra}</span>}
       </span>
     </div>
   );

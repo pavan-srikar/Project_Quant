@@ -20,6 +20,13 @@ import {
   WidthValueBox,
 } from "./settings/SettingControls";
 import { TextSettings } from "./settings/TextSettings";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 // Line/shape style controls (everything except text drawings).
 export function LineStyleSection({
@@ -145,20 +152,24 @@ export function DrawingSettingsDialog({
         <CoordinateInputs drawing={drawing} patch={patch} />
 
         <SettingsRow label="Visibility">
-          <select
+          <Select
             value={drawing.visibility === "tf" ? "tf" : "all"}
-            onChange={(e) =>
+            onValueChange={(value) =>
               patch(
-                e.target.value === "tf"
+                value === "tf"
                   ? { visibility: "tf", createdTf: drawing.createdTf ?? currentTf }
                   : { visibility: "all" },
               )
             }
-            className="bg-secondary text-xs rounded px-1.5 py-1 border border-border"
           >
-            <option value="all">All timeframes</option>
-            <option value="tf">Only {drawing.createdTf ?? currentTf}</option>
-          </select>
+            <SelectTrigger className="w-auto">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All timeframes</SelectItem>
+              <SelectItem value="tf">Only {drawing.createdTf ?? currentTf}</SelectItem>
+            </SelectContent>
+          </Select>
         </SettingsRow>
 
         <StyleTools drawing={drawing} patch={patch} />

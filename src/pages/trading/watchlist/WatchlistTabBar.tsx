@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { cn } from "@/lib/utils";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTradingStore } from "../../../services/store.tsx";
 import { RibbonFlagIcon } from "./RibbonFlagIcon";
 import type { ActiveTab } from "./types";
@@ -9,6 +10,8 @@ export interface WatchlistTabBarProps {
   setActiveTab: (tab: ActiveTab) => void;
   allItemCount: number;
 }
+
+const WATCHLIST_PREFIX = "watchlist:";
 
 export function WatchlistTabBar({
   activeTab,
@@ -43,113 +46,118 @@ export function WatchlistTabBar({
     };
   }, [checkScroll, watchlists]);
 
+  const tabsValue =
+    activeTab === "flagged"
+      ? "flagged"
+      : activeTab === "all"
+        ? "all"
+        : `${WATCHLIST_PREFIX}${activeWatchlistId}`;
+
+  const handleValueChange = (value: string) => {
+    if (value === "flagged") {
+      setActiveTab("flagged");
+      return;
+    }
+    if (value === "all") {
+      setActiveTab("all");
+      return;
+    }
+    if (value.startsWith(WATCHLIST_PREFIX)) {
+      setActiveWatchlist(value.slice(WATCHLIST_PREFIX.length));
+      setActiveTab("watchlist");
+    }
+  };
+
+  const triggerClass = (isActive: boolean) =>
+    cn(
+      "px-2.5 py-1 rounded-lg whitespace-nowrap flex items-center gap-1.5 text-xs transition-all shrink-0 select-none",
+      isActive
+        ? "data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-sm data-[state=active]:font-semibold"
+        : "text-foreground hover:text-white hover:bg-background/80 font-medium",
+    );
+
+  const badgeClass = (isActive: boolean) =>
+    cn(
+      "text-[10px] px-1.5 py-0.5 rounded-full font-mono font-semibold leading-none shrink-0",
+      isActive
+        ? "bg-white/20 text-white"
+        : "bg-background text-muted-foreground border border-border",
+    );
+
   return (
-    <div className="relative flex-1 min-w-0 bg-[#1e222d] border border-[#2a2e39] rounded-xl p-1 shadow-inner overflow-hidden">
+    <Tabs
+      value={tabsValue}
+      onValueChange={handleValueChange}
+      className="relative flex-1 min-w-0 bg-card border border-border rounded-xl p-1 shadow-inner overflow-hidden"
+    >
       {/* Carousel Tabs Container */}
-      <div
+      <TabsList
         ref={tabsRef}
         onWheel={(e) => {
           if (e.deltaY !== 0) {
             e.currentTarget.scrollLeft -= e.deltaY;
           }
         }}
-        className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth px-0.5 py-0.5"
+        className="flex h-auto w-full items-center justify-start gap-1.5 overflow-x-auto no-scrollbar scroll-smooth rounded-none bg-transparent px-0.5 py-0.5 text-muted-foreground"
       >
         {/* 1. Flagged Tab */}
-        <button
-          type="button"
+        <TabsTrigger
+          value="flagged"
           data-testid="tab-flagged"
-          onClick={() => setActiveTab("flagged")}
-          className={cn(
-            "px-2.5 py-1 rounded-lg whitespace-nowrap flex items-center gap-1.5 text-xs transition-all shrink-0 select-none",
-            activeTab === "flagged"
-              ? "bg-[#2962ff] text-white shadow-sm font-semibold"
-              : "text-neutral-300 hover:text-white hover:bg-[#131722]/80 font-medium",
-          )}
+          onClick={(e) => {
+            if (e.detail === 0) handleValueChange("flagged");
+          }}
+          className={triggerClass(activeTab === "flagged")}
         >
           <RibbonFlagIcon className="h-3.5 w-3.5 text-[#ff2604]" filled />
           <span>Flagged</span>
-          <span
-            className={cn(
-              "text-[10px] px-1.5 py-0.5 rounded-full font-mono font-semibold leading-none shrink-0",
-              activeTab === "flagged"
-                ? "bg-white/20 text-white"
-                : "bg-[#131722] text-neutral-400 border border-[#2a2e39]",
-            )}
-          >
+          <span className={badgeClass(activeTab === "flagged")}>
             {flaggedSymbols.length}
           </span>
-        </button>
+        </TabsTrigger>
 
         {/* 2. User Watchlists Tabs */}
         {watchlists.map((wl) => {
           const isActive = activeTab === "watchlist" && wl.id === activeWatchlistId;
           return (
-            <button
+            <TabsTrigger
               key={wl.id}
-              type="button"
+              value={`${WATCHLIST_PREFIX}${wl.id}`}
               data-testid={`tab-watchlist-${wl.id}`}
-              onClick={() => {
-                setActiveWatchlist(wl.id);
-                setActiveTab("watchlist");
+              onClick={(e) => {
+                if (e.detail === 0) handleValueChange(`${WATCHLIST_PREFIX}${wl.id}`);
               }}
-              className={cn(
-                "px-2.5 py-1 rounded-lg whitespace-nowrap flex items-center gap-1.5 text-xs transition-all shrink-0 select-none",
-                isActive
-                  ? "bg-[#2962ff] text-white shadow-sm font-semibold"
-                  : "text-neutral-300 hover:text-white hover:bg-[#131722]/80 font-medium",
-              )}
+              className={triggerClass(isActive)}
               title={`${wl.name} (${wl.symbols.length} symbols)`}
             >
               <span>{wl.name}</span>
-              <span
-                className={cn(
-                  "text-[10px] px-1.5 py-0.5 rounded-full font-mono font-semibold leading-none shrink-0",
-                  isActive
-                    ? "bg-white/20 text-white"
-                    : "bg-[#131722] text-neutral-400 border border-[#2a2e39]",
-                )}
-              >
-                {wl.symbols.length}
-              </span>
-            </button>
+              <span className={badgeClass(isActive)}>{wl.symbols.length}</span>
+            </TabsTrigger>
           );
         })}
 
         {/* 3. "All" Tab - AT THE VERY LAST */}
-        <button
-          type="button"
+        <TabsTrigger
+          value="all"
           data-testid="tab-all"
-          onClick={() => setActiveTab("all")}
-          className={cn(
-            "px-2.5 py-1 rounded-lg whitespace-nowrap flex items-center gap-1.5 text-xs transition-all shrink-0 select-none",
-            activeTab === "all"
-              ? "bg-[#2962ff] text-white shadow-sm font-semibold"
-              : "text-neutral-300 hover:text-white hover:bg-[#131722]/80 font-medium",
-          )}
+          onClick={(e) => {
+            if (e.detail === 0) handleValueChange("all");
+          }}
+          className={triggerClass(activeTab === "all")}
           title={`All symbols (${allItemCount})`}
         >
           <span>All</span>
-          <span
-            className={cn(
-              "text-[10px] px-1.5 py-0.5 rounded-full font-mono font-semibold leading-none shrink-0",
-              activeTab === "all"
-                ? "bg-white/20 text-white"
-                : "bg-[#131722] text-neutral-400 border border-[#2a2e39]",
-            )}
-          >
-            {allItemCount}
-          </span>
-        </button>
-      </div>
+          <span className={badgeClass(activeTab === "all")}>{allItemCount}</span>
+        </TabsTrigger>
+      </TabsList>
 
       {/* Edge fade cues when overflowing */}
       {canScrollRight && (
-        <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-[#1e222d] to-transparent pointer-events-none rounded-r-xl" />
+        <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-card to-transparent pointer-events-none rounded-r-xl" />
       )}
       {canScrollLeft && (
-        <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-[#1e222d] to-transparent pointer-events-none rounded-l-xl" />
+        <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-card to-transparent pointer-events-none rounded-l-xl" />
       )}
-    </div>
+    </Tabs>
   );
 }

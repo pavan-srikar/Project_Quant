@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTradingStore } from "../../../services/store.tsx";
 import {
   backtestApi,
@@ -149,14 +150,18 @@ export function PortfolioFrontierPanel() {
         </div>
         <div className="space-y-1">
           <label className="text-[10px] uppercase text-muted-foreground block">Calendar Align</label>
-          <select
+          <Select
             value={alignment}
-            onChange={(e) => setAlignment(e.target.value as "intersection" | "calendar_ffill")}
-            className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs"
+            onValueChange={(v) => setAlignment(v as "intersection" | "calendar_ffill")}
           >
-            <option value="intersection">Overlap (252/365)</option>
-            <option value="calendar_ffill">Causal FFill</option>
-          </select>
+            <SelectTrigger className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="intersection">Overlap (252/365)</SelectItem>
+              <SelectItem value="calendar_ffill">Causal FFill</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div className="ml-auto">
           {isRunning ? (

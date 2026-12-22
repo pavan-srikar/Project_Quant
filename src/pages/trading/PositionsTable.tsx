@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { X, Scissors } from "lucide-react";
 import { formatNumber, formatCurrency, formatDate, cn } from "../../lib/utils.ts";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 
 interface PositionRow {
   id: string;
@@ -48,29 +50,26 @@ export function PositionsTable({
   };
 
   return (
-    <table className="w-full text-xs">
-      <thead className="sticky top-0 bg-[#1e222d] border-b border-[#2a2e39] z-10">
-        <tr>
-          <th className="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Symbol</th>
-          <th className="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Side</th>
-          <th className="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Qty</th>
-          <th className="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Entry</th>
-          <th className="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Current</th>
-          <th className="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">P&L</th>
-          <th className="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">SL</th>
-          <th className="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">TP</th>
-          <th className="py-2.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Time</th>
-          <th className="py-2.5 px-3"></th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-[#1e222d]">
+    <Table>
+      <TableHeader className="sticky top-0 z-10 bg-card">
+        <TableRow>
+          <TableHead>Symbol</TableHead>
+          <TableHead>Side</TableHead>
+          <TableHead>Qty</TableHead>
+          <TableHead>Entry</TableHead>
+          <TableHead>Current</TableHead>
+          <TableHead>P&amp;L</TableHead>
+          <TableHead>SL</TableHead>
+          <TableHead>TP</TableHead>
+          <TableHead>Time</TableHead>
+          <TableHead />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {positions.map((p) => (
-          <tr
+          <TableRow
             key={p.id}
-            className={cn(
-              "hover:bg-[#1e222d]/60 transition-colors",
-              onSelectSymbol ? "cursor-pointer" : undefined,
-            )}
+            className={onSelectSymbol ? "cursor-pointer" : undefined}
             onClick={() => onSelectSymbol?.(p.symbolName)}
             onKeyDown={(e) => {
               if (!onSelectSymbol) return;
@@ -81,39 +80,36 @@ export function PositionsTable({
             }}
             tabIndex={onSelectSymbol ? 0 : undefined}
           >
-            <td className="font-bold text-neutral-100 py-2 px-3">{p.symbolName}</td>
-            <td className="py-2 px-3">
-              <span
-                className={cn(
-                  "font-bold text-[10px] px-2 py-0.5 rounded",
-                  p.side === "LONG"
-                    ? "bg-[#3179f5]/15 text-[#3179f5] border border-[#3179f5]/30"
-                    : "bg-[#ec407a]/15 text-[#ec407a] border border-[#ec407a]/30",
-                )}
-              >
+            <TableCell className="font-bold text-foreground">{p.symbolName}</TableCell>
+            <TableCell>
+              <Badge variant={p.side === "LONG" ? "buy" : "sell"} className="font-bold">
                 {p.side}
-              </span>
-            </td>
-            <td className="font-mono text-neutral-200 py-2 px-3">{p.quantity}</td>
-            <td className="font-mono text-neutral-200 py-2 px-3">{formatNumber(p.entryPrice, 5)}</td>
-            <td className="font-mono text-neutral-200 py-2 px-3">{p.currentPrice ? formatNumber(p.currentPrice, 5) : "--"}</td>
-            <td
+              </Badge>
+            </TableCell>
+            <TableCell className="font-mono text-foreground">{p.quantity}</TableCell>
+            <TableCell className="font-mono text-foreground">{formatNumber(p.entryPrice, 5)}</TableCell>
+            <TableCell className="font-mono text-foreground">
+              {p.currentPrice ? formatNumber(p.currentPrice, 5) : "--"}
+            </TableCell>
+            <TableCell
               className={cn(
-                "font-mono font-bold py-2 px-3",
-                p.unrealizedPnl >= 0 ? "text-[#0ecb81]" : "text-[#f6465d]",
+                "font-mono font-bold",
+                p.unrealizedPnl >= 0 ? "text-buy" : "text-sell",
               )}
             >
               {p.unrealizedPnl >= 0 ? "+" : ""}
               {formatCurrency(p.unrealizedPnl)}
-            </td>
-            <td className="font-mono text-[#f6465d] py-2 px-3">
+            </TableCell>
+            <TableCell className="font-mono text-sell">
               {p.stopLoss ? formatNumber(p.stopLoss, 5) : "--"}
-            </td>
-            <td className="font-mono text-[#0ecb81] py-2 px-3">
+            </TableCell>
+            <TableCell className="font-mono text-buy">
               {p.takeProfit ? formatNumber(p.takeProfit, 5) : "--"}
-            </td>
-            <td className="text-neutral-400 font-mono text-[11px] py-2 px-3">{formatDate(p.openedAt)}</td>
-            <td className="py-2 px-3">
+            </TableCell>
+            <TableCell className="text-muted-foreground font-mono text-[11px]">
+              {formatDate(p.openedAt)}
+            </TableCell>
+            <TableCell>
               {partialCloseId === p.id ? (
                 <div className="flex items-center gap-1.5">
                   <input
@@ -125,7 +121,7 @@ export function PositionsTable({
                     min={0.01}
                     max={p.quantity - 0.01}
                     step="any"
-                    className="w-16 h-6 text-xs rounded-md border border-[#2a2e39] bg-[#131722] text-neutral-100 px-1.5 font-mono outline-none focus:border-[#2962ff]"
+                    className="w-16 h-6 text-xs rounded-md border border-border bg-background text-foreground px-1.5 font-mono outline-none focus:border-primary"
                     autoFocus
                     onKeyDown={(e) => {
                       if (e.key === "Enter") handlePartialSubmit(p.id, p.quantity);
@@ -150,7 +146,7 @@ export function PositionsTable({
                       setPartialCloseId(null);
                       setPartialQty("");
                     }}
-                    className="p-1 rounded text-neutral-400 hover:text-neutral-200 hover:bg-[#2a2e39] transition-colors"
+                    className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -163,7 +159,7 @@ export function PositionsTable({
                         e.stopPropagation();
                         onModify(p);
                       }}
-                      className="px-2 py-0.5 text-[10px] font-semibold rounded bg-[#2962ff]/15 text-[#2962ff] hover:bg-[#2962ff] hover:text-white border border-[#2962ff]/30 transition-colors"
+                      className="px-2 py-0.5 text-[10px] font-semibold rounded bg-primary/15 text-primary hover:bg-primary hover:text-white border border-primary/30 transition-colors"
                     >
                       Modify
                     </button>
@@ -186,16 +182,16 @@ export function PositionsTable({
                       e.stopPropagation();
                       onClose(p.id);
                     }}
-                    className="px-2 py-0.5 text-[10px] font-semibold rounded bg-[#f6465d]/15 text-[#f6465d] hover:bg-[#f6465d] hover:text-white border border-[#f6465d]/30 transition-colors"
+                    className="px-2 py-0.5 text-[10px] font-semibold rounded bg-sell/15 text-sell hover:bg-sell hover:text-white border border-sell/30 transition-colors"
                   >
                     Close
                   </button>
                 </div>
               )}
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }

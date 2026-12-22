@@ -16,6 +16,12 @@ import {
   executePineEditorTest,
   type EditorConsoleEntry,
 } from "./PineEditorSubparts";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export interface PineScriptEditorModalProps {
   isOpen: boolean;
@@ -155,26 +161,32 @@ export function PineScriptEditorModal({
     parsedPreview.hasForecastPolyline;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
-      <div
-        className="relative w-full max-w-3xl bg-[#1e222d] border border-[#2a2e39] rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent
+        hideClose
         onDragEnter={handleDrag}
+        className="max-w-3xl max-h-[92vh] p-0 gap-0 overflow-hidden sm:rounded-2xl flex flex-col"
       >
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#2a2e39] bg-[#171b26]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-secondary/40">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-[#2962ff]/20 text-[#2962ff]">
+            <div className="p-1.5 rounded-lg bg-primary/20 text-primary">
               <Code2 className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-white">
+              <DialogTitle className="text-sm font-semibold text-foreground">
                 {isEditing ? `Edit Pine Script: ${name || indicatorType}` : "Import / Create Pine Script"}
-              </h2>
-              <p className="text-[11px] text-neutral-400">
+              </DialogTitle>
+              <DialogDescription className="text-[11px] text-muted-foreground">
                 TradingView Pine Script v1–v5 (auto-upgraded) • Web Worker validated
-              </p>
+              </DialogDescription>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-[#2a2e39] transition-colors">
+          <button onClick={onClose} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -187,36 +199,36 @@ export function PineScriptEditorModal({
               onDragOver={handleDrag}
               onDrop={handleDrop}
               className={`border-2 border-dashed rounded-xl p-2.5 text-center transition-colors cursor-pointer ${
-                dragActive ? "border-[#2962ff] bg-[#2962ff]/10" : "border-[#2a2e39] hover:border-[#363a45] bg-[#131722]/50"
+                dragActive ? "border-primary bg-primary/10" : "border-border hover:border-muted-foreground/40 bg-background/50"
               }`}
               onClick={() => document.getElementById("pine-file-input")?.click()}
             >
               <input id="pine-file-input" type="file" accept=".pine,.txt,.pinescript" className="hidden" onChange={handleFileChange} />
-              <div className="flex items-center justify-center gap-2 text-neutral-300">
-                <FileUp className="h-4 w-4 text-[#2962ff]" />
+              <div className="flex items-center justify-center gap-2 text-foreground/80">
+                <FileUp className="h-4 w-4 text-primary" />
                 <span className="font-medium">Upload .pine or .txt script</span>
-                <span className="text-neutral-500">or drag &amp; drop</span>
+                <span className="text-muted-foreground">or drag &amp; drop</span>
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-[11px] font-semibold text-neutral-300 mb-1">Indicator Name</label>
+            <label className="block text-[11px] font-semibold text-foreground/80 mb-1">Indicator Name</label>
             <input
               type="text"
               placeholder={parsedPreview.title || "Custom Indicator Name"}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3 py-1.5 rounded-lg bg-[#131722] border border-[#2a2e39] text-white focus:outline-none focus:border-[#2962ff] text-xs font-medium"
+              className="w-full px-3 py-1.5 rounded-lg bg-background border border-border text-foreground focus:outline-none focus:border-primary text-xs font-medium"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-[11px] font-semibold text-neutral-300">Pine Script Source Code</label>
+              <label className="text-[11px] font-semibold text-foreground/80">Pine Script Source Code</label>
               <div className="flex items-center gap-2 text-[11px]">
-                <span className="text-neutral-400">Target Pane:</span>
-                <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${parsedPreview.overlay ? "bg-[#2962ff]/20 text-[#2962ff]" : "bg-purple-500/20 text-purple-400"}`}>
+                <span className="text-muted-foreground">Target Pane:</span>
+                <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${parsedPreview.overlay ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>
                   {parsedPreview.overlay ? "Main Chart (Overlay)" : "Sub-Chart (Oscillator)"}
                 </span>
               </div>
@@ -233,13 +245,13 @@ export function PineScriptEditorModal({
           </div>
 
           {error ? (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-[11px]">
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-destructive/15 border border-destructive/30 text-destructive text-[11px]">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           ) : (
             hasOutputs && (
-              <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px]">
+              <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-success/15 border border-success/30 text-success text-[11px]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
                   {parsedPreview.plots.length > 0
@@ -263,7 +275,7 @@ export function PineScriptEditorModal({
           onClose={onClose}
           onSave={handleSave}
         />
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

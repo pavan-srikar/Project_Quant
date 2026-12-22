@@ -5,38 +5,20 @@ import {
   Copy,
   Lock,
   LockOpen,
-  type LucideIcon,
   Settings2,
   Trash2,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { DrawingContextMenuProps } from "./types";
 
-function MenuItem({
-  icon: Icon,
-  label,
-  danger,
-  onClick,
-}: {
-  icon: LucideIcon;
-  label: string;
-  danger?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "flex w-full items-center gap-2 px-3 py-1.5 text-xs hover:bg-secondary text-left",
-        danger ? "text-[#f6465d]" : "text-foreground",
-      )}
-    >
-      <Icon className="h-3.5 w-3.5" />
-      {label}
-    </button>
-  );
-}
+const NORMAL_ITEM = "gap-2.5 px-3 py-1.5";
+const DANGER_ITEM = "gap-2.5 px-3 py-1.5 text-destructive focus:bg-destructive/15 focus:text-destructive";
 
 export function DrawingContextMenu({
   drawing,
@@ -51,45 +33,81 @@ export function DrawingContextMenu({
   onRemove,
 }: DrawingContextMenuProps) {
   const canAlert = drawing.type === "horizontal" || drawing.type === "trendline";
-  const act = (fn: () => void) => () => {
-    fn();
-    onClose();
-  };
+  // Menu dismissal (onOpenChange(false) -> onClose) replaces the old explicit close.
+  const act = (fn: () => void) => () => fn();
   return (
-    <>
-      <button
-        type="button"
-        aria-label="Close menu"
-        className="fixed inset-0 z-40 cursor-default"
-        onClick={onClose}
-      />
-      <div
-        className="fixed z-40 w-44 rounded-md bg-card border border-border shadow-2xl py-1"
-        style={{ left: x, top: y }}
+    <DropdownMenu
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DropdownMenuTrigger asChild>
+        <span
+          aria-hidden
+          style={{
+            position: "fixed",
+            left: x,
+            top: y,
+            width: 1,
+            height: 1,
+            pointerEvents: "none",
+          }}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        side="bottom"
+        sideOffset={0}
+        collisionPadding={8}
+        className="w-44"
       >
-        <MenuItem icon={Settings2} label="Settings" onClick={act(onSettings)} />
-        <MenuItem icon={Copy} label="Duplicate" onClick={act(onDuplicate)} />
-        <MenuItem
-          icon={ChevronsUp}
-          label="Bring to front"
-          onClick={act(() => onReorder("front"))}
-        />
-        <MenuItem icon={ChevronsDown} label="Send to back" onClick={act(() => onReorder("back"))} />
-        <MenuItem
-          icon={drawing.locked ? LockOpen : Lock}
-          label={drawing.locked ? "Unlock" : "Lock"}
-          onClick={act(onToggleLock)}
-        />
+        <DropdownMenuItem className={NORMAL_ITEM} onSelect={act(onSettings)}>
+          <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
+            <Settings2 className="h-3.5 w-3.5" />
+          </span>
+          Settings
+        </DropdownMenuItem>
+        <DropdownMenuItem className={NORMAL_ITEM} onSelect={act(onDuplicate)}>
+          <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
+            <Copy className="h-3.5 w-3.5" />
+          </span>
+          Duplicate
+        </DropdownMenuItem>
+        <DropdownMenuItem className={NORMAL_ITEM} onSelect={act(() => onReorder("front"))}>
+          <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
+            <ChevronsUp className="h-3.5 w-3.5" />
+          </span>
+          Bring to front
+        </DropdownMenuItem>
+        <DropdownMenuItem className={NORMAL_ITEM} onSelect={act(() => onReorder("back"))}>
+          <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
+            <ChevronsDown className="h-3.5 w-3.5" />
+          </span>
+          Send to back
+        </DropdownMenuItem>
+        <DropdownMenuItem className={NORMAL_ITEM} onSelect={act(onToggleLock)}>
+          <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
+            {drawing.locked ? <LockOpen className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+          </span>
+          {drawing.locked ? "Unlock" : "Lock"}
+        </DropdownMenuItem>
         {canAlert && (
-          <MenuItem
-            icon={Bell}
-            label={drawing.alertEnabled ? "Remove alert" : "Add alert"}
-            onClick={act(onToggleAlert)}
-          />
+          <DropdownMenuItem className={NORMAL_ITEM} onSelect={act(onToggleAlert)}>
+            <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
+              <Bell className="h-3.5 w-3.5" />
+            </span>
+            {drawing.alertEnabled ? "Remove alert" : "Add alert"}
+          </DropdownMenuItem>
         )}
-        <div className="my-1 border-t border-border/60" />
-        <MenuItem icon={Trash2} label="Delete" danger onClick={act(onRemove)} />
-      </div>
-    </>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className={DANGER_ITEM} onSelect={act(onRemove)}>
+          <span className="flex h-3.5 w-3.5 items-center justify-center text-destructive">
+            <Trash2 className="h-3.5 w-3.5" />
+          </span>
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -9,6 +9,13 @@ import {
 } from "../../drawingStyles.ts";
 import { ColorPicker } from "../../../../components/color-picker/ColorPicker";
 import { applyAlphaToColor, parseColor } from "../../../../lib/colorUtils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export function SettingsRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -236,21 +243,26 @@ export function StyleTools({
       </div>
       {templates.length > 0 && (
         <SettingsRow label="Template">
-          <select
-            value=""
-            onChange={(e) => {
-              const t = templates.find((x) => x.name === e.target.value);
+          <Select
+            value="__none__"
+            onValueChange={(value) => {
+              if (value === "__none__") return;
+              const t = templates.find((x) => x.name === value);
               if (t) patch(t.style);
             }}
-            className="bg-secondary text-xs rounded px-1.5 py-1 border border-border"
           >
-            <option value="">Apply…</option>
-            {templates.map((t) => (
-              <option key={t.name} value={t.name}>
-                {t.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className="w-auto">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__none__">Apply…</SelectItem>
+              {templates.map((t) => (
+                <SelectItem key={t.name} value={t.name}>
+                  {t.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </SettingsRow>
       )}
     </div>
