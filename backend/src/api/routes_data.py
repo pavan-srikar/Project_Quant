@@ -127,8 +127,7 @@ def start_data_download(body: DownloadDataRequest, request: Request) -> dict[str
         raise HTTPException(
             status_code=400,
             detail=(
-                f"Month {current_month} is not complete yet — "
-                f"choose months before {current_month}"
+                f"Month {current_month} is not complete yet — choose months before {current_month}"
             ),
         )
 

@@ -161,12 +161,8 @@ def _query_candles_payload(
     end_ts = datetime.fromtimestamp(end_ms / 1000.0, tz=UTC) if end_ms is not None else None
 
     df = cached_load_candles(_data_dir(request), venue_symbol, interval=tf, venue=venue)
-    first_parquet_ms = (
-        int(df.head(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
-    )
-    last_parquet_ms = (
-        int(df.tail(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
-    )
+    first_parquet_ms = int(df.head(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
+    last_parquet_ms = int(df.tail(1).item(0, "ts").timestamp() * 1000) if not df.is_empty() else 0
     if start_ts is not None:
         df = df.filter(pl.col("ts") >= start_ts)
     if end_ts is not None:
