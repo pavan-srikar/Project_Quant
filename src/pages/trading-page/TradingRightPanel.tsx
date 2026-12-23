@@ -49,7 +49,7 @@ export function TradingRightPanel({
   return (
     <div
       style={{ width: `${rightPanelWidth}px` }}
-      className="hidden md:flex border-t md:border-t-0 flex-col bg-[#1e222d] overflow-hidden shrink-0 md:max-h-none"
+      className="hidden md:flex border-t md:border-t-0 flex-col bg-card overflow-hidden shrink-0 md:max-h-none"
     >
       {rightPanel === "watchlist" && (
         <WatchlistPanel

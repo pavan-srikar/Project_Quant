@@ -10,6 +10,9 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../../../lib/utils.ts";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 
 const CHART_PLUGIN_ITEMS = [
   { id: "crosshair", icon: Crosshair, label: "Crosshair Highlight" },
@@ -47,39 +50,43 @@ export function PluginsDropdown({
 
   return (
     <div ref={containerRef} className="relative">
-      <button
+      <IconButton
+        type="button"
+        variant="ghost"
+        size="md"
+        active={isActive}
         onClick={() => setOpen((v) => !v)}
         title="Chart Plugins"
-        className={cn(
-          "flex items-center gap-1 px-1.5 py-1 rounded",
-          isActive ? "bg-[#2962ff]/15 text-[#2962ff]" : "hover:bg-[#1e222d] text-neutral-400 hover:text-neutral-200",
-        )}
+        className="w-auto gap-1 px-1.5"
       >
         <SlidersHorizontal className="h-3.5 w-3.5" />
         {isActive && (
-          <span className="bg-[#2962ff] text-white rounded-full px-1.5 text-[9px] font-bold">
+          <Badge className="rounded-full px-1.5 py-0 text-2xs font-bold">
             {activePlugins.length}
-          </span>
+          </Badge>
         )}
-      </button>
+      </IconButton>
 
       {open && (
-        <div className="absolute top-full left-0 z-50 mt-1 bg-[#1e222d] border border-[#2a2e39] rounded-xl shadow-2xl py-1.5 min-w-[200px]">
+        <div className="absolute top-full left-0 z-50 mt-1 min-w-[200px] rounded-lg border border-border bg-card py-1.5 shadow-panel">
           {CHART_PLUGIN_ITEMS.map(({ id, icon: Icon, label }) => {
             const isOn = activePlugins.includes(id);
             return (
-              <button
+              <Button
                 key={id}
+                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => onTogglePlugin(id)}
                 className={cn(
-                  "w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium hover:bg-[#2a2e39] text-left text-neutral-200 transition-colors",
-                  isOn && "bg-[#2a2e39] text-white",
+                  "w-full justify-start gap-2.5 px-3 text-left text-xs font-medium text-foreground hover:bg-surface-hover hover:text-foreground",
+                  isOn && "bg-accent-soft hover:bg-accent-soft",
                 )}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span className="flex-1">{label}</span>
-                {isOn && <span className="text-[10px] text-[#2962ff] font-bold">ON</span>}
-              </button>
+                {isOn && <span className="text-2xs text-accent font-bold">ON</span>}
+              </Button>
             );
           })}
         </div>

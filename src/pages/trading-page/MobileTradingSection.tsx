@@ -1,4 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { MobileAccountBar, MobileTradingPanel } from "../../components/MobileTradingPanel.tsx";
 import { api } from "../../services/api.ts";
 import type { Account, PlaceOrderInput, Position } from "../../services/schemas.ts";
@@ -42,17 +44,19 @@ export function MobileTradingSection({
       {/* ── Mobile Trading Panel (small screens only) ──── */}
       <div className="md:hidden">
         {!mobilePanelOpen && (
-          <button
+          <Button
+            size="icon"
             onClick={() => setMobilePanelOpen(true)}
-            className="fixed bottom-20 right-4 z-40 bg-primary text-primary-foreground rounded-full w-14 h-14 flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+            className="fixed bottom-20 right-4 z-40 rounded-full w-14 h-14 shadow-panel active:scale-95 transition-transform"
           >
             <span className="text-2xl font-bold">$</span>
-          </button>
+          </Button>
         )}
         {mobilePanelOpen && (
-          <div className="fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-y-auto bg-card border-t border-border rounded-t-2xl shadow-2xl safe-area-bottom">
+          <div className="fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-y-auto bg-card border-t border-border rounded-t-lg shadow-panel safe-area-bottom">
             <div className="flex justify-center py-1">
-              <button
+              <IconButton
+                size="sm"
                 onClick={() => setMobilePanelOpen(false)}
                 className="w-10 h-1.5 rounded-full bg-muted-foreground/30"
               />

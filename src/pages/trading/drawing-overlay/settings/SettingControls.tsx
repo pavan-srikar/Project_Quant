@@ -9,6 +9,8 @@ import {
 } from "../../drawingStyles.ts";
 import { ColorPicker } from "../../../../components/color-picker/ColorPicker";
 import { applyAlphaToColor, parseColor } from "../../../../lib/colorUtils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -100,7 +102,7 @@ export function WidthValueBox({
   return (
     <div className="flex items-center gap-1">
       <div className="relative flex items-center">
-        <input
+        <Input
           type="number"
           min={min}
           max={max}
@@ -117,29 +119,33 @@ export function WidthValueBox({
               onChange(Math.max(min, Math.min(max, v)));
             }
           }}
-          className="bg-secondary text-xs rounded px-2 py-1 pr-6 border border-border w-20 text-right font-mono focus:outline-none focus:border-primary transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          className="w-20 pr-6 text-right font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
         />
-        <span className="absolute right-2 text-[10px] text-muted-foreground pointer-events-none select-none">
+        <span className="absolute right-2 text-2xs text-muted-foreground pointer-events-none select-none">
           px
         </span>
       </div>
       <div className="flex flex-col">
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() => onChange(Math.min(max, value + 1))}
-          className="h-3.5 px-1.5 bg-secondary hover:bg-secondary/70 border border-border rounded-t flex items-center justify-center text-[8px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer select-none leading-none"
+          className="h-3.5 px-1.5 rounded-t rounded-b-none border border-border text-2xs text-muted-foreground hover:text-foreground leading-none"
           title="Increase width"
         >
           ▲
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() => onChange(Math.max(min, value - 1))}
-          className="h-3.5 px-1.5 bg-secondary hover:bg-secondary/70 border border-t-0 border-border rounded-b flex items-center justify-center text-[8px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer select-none leading-none"
+          className="h-3.5 px-1.5 rounded-b rounded-t-none border border-t-0 border-border text-2xs text-muted-foreground hover:text-foreground leading-none"
           title="Decrease width"
         >
           ▼
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -188,7 +194,7 @@ export function FibLevelsRow({
   const current = drawing.fibLevels ?? [...defaults];
   return (
     <SettingsRow label="Levels">
-      <input
+      <Input
         type="text"
         defaultValue={current.join(", ")}
         onBlur={(e) => {
@@ -198,7 +204,7 @@ export function FibLevelsRow({
             .filter((n) => Number.isFinite(n));
           if (levels.length > 0) patch({ fibLevels: levels });
         }}
-        className="bg-secondary text-xs rounded px-1.5 py-1 border border-border w-36"
+        className="w-36"
       />
     </SettingsRow>
   );
@@ -220,16 +226,16 @@ export function StyleTools({
   patch: (p: Partial<DrawingLine>) => void;
 }) {
   const [templates, setTemplates] = useState<DrawingTemplate[]>(() => getTemplates());
-  const btn = "px-2 py-1 rounded text-xs bg-secondary hover:bg-secondary/70";
   return (
     <div className="space-y-2 pt-1 border-t border-border/60">
       <div className="flex items-center gap-2">
-        <button type="button" className={btn} onClick={() => setTypeDefault(drawing.type, drawing)}>
+        <Button type="button" variant="secondary" size="sm" onClick={() => setTypeDefault(drawing.type, drawing)}>
           Set as default
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className={btn}
+          variant="secondary"
+          size="sm"
           onClick={() => {
             const name = window.prompt("Template name")?.trim();
             if (name) {
@@ -239,7 +245,7 @@ export function StyleTools({
           }}
         >
           Save template
-        </button>
+        </Button>
       </div>
       {templates.length > 0 && (
         <SettingsRow label="Template">

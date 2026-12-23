@@ -6,10 +6,15 @@ export default {
     extend: {
       colors: {
         border: "hsl(var(--border))",
+        "border-subtle": "hsl(var(--border-subtle))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
+        panel: "hsl(var(--panel))",
+        "panel-header": "hsl(var(--panel-header))",
+        "surface-hover": "hsl(var(--surface-hover))",
+        "accent-soft": "hsl(var(--accent-soft))",
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
@@ -38,6 +43,7 @@ export default {
         warning: "hsl(var(--warning))",
         buy: "hsl(var(--buy))",
         sell: "hsl(var(--sell))",
+        glow: "hsl(var(--glow))",
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -45,8 +51,22 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
-        mono: ["JetBrains Mono", "Fira Code", "SF Mono", "monospace"],
+        sans: ["Geist Variable", "Inter", "system-ui", "-apple-system", "sans-serif"],
+        mono: ["JetBrains Mono Variable", "JetBrains Mono", "Fira Code", "SF Mono", "monospace"],
+      },
+      fontSize: {
+        "2xs": ["10px", { lineHeight: "14px" }],
+        xs: ["12px", { lineHeight: "16px" }],
+        sm: ["13px", { lineHeight: "18px" }],
+        base: ["14px", { lineHeight: "20px" }],
+        lg: ["16px", { lineHeight: "22px" }],
+        xl: ["18px", { lineHeight: "26px" }],
+        "2xl": ["22px", { lineHeight: "28px" }],
+        "3xl": ["26px", { lineHeight: "32px" }],
+      },
+      boxShadow: {
+        panel: "var(--shadow-panel)",
+        glow: "var(--shadow-glow)",
       },
     },
   },

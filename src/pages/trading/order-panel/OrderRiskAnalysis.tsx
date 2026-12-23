@@ -41,44 +41,46 @@ export function OrderRiskAnalysis({
   const rrRatio = tpDollar && riskDollar > 0 ? tpDollar / riskDollar : null;
 
   const riskColor =
-    riskPct > 5 ? "text-[#f6465d]" : riskPct > 2 ? "text-amber-400" : "text-[#0ecb81]";
+    riskPct > 5 ? "text-destructive" : riskPct > 2 ? "text-warning" : "text-buy";
 
   return (
     <>
       {/* Risk-per-trade display */}
       {showRisk && (
-        <div className="bg-[#1e222d] rounded-xl p-3 text-xs space-y-1.5 border border-[#2a2e39]">
+        <div className="bg-card rounded-lg p-3 text-xs space-y-1.5 border border-border">
           <div className="flex items-center gap-1.5 mb-1">
             <AlertTriangle className={cn("h-3.5 w-3.5", riskColor)} />
-            <span className="font-bold text-[10px] uppercase tracking-wider text-neutral-300">
+            <span className="font-bold text-2xs uppercase tracking-wider text-foreground">
               Risk Analysis
             </span>
           </div>
           <div className="flex justify-between">
-            <span className="text-neutral-400">Risk Amount</span>
-            <span className={cn("font-mono font-semibold", riskColor)}>
+            <span className="text-muted-foreground">Risk Amount</span>
+            <span className={cn("font-mono font-semibold tabular-nums", riskColor)}>
               {formatCurrency(riskDollar)}
             </span>
           </div>
           <div className="flex justify-between">
-            <span className="text-neutral-400">Risk % of Balance</span>
-            <span className={cn("font-mono font-semibold", riskColor)}>
+            <span className="text-muted-foreground">Risk % of Balance</span>
+            <span className={cn("font-mono font-semibold tabular-nums", riskColor)}>
               {riskPct.toFixed(2)}%
             </span>
           </div>
           {tpDollar != null && (
             <div className="flex justify-between">
-              <span className="text-neutral-400">Reward</span>
-              <span className="font-mono font-semibold text-[#0ecb81]">{formatCurrency(tpDollar)}</span>
+              <span className="text-muted-foreground">Reward</span>
+              <span className="font-mono font-semibold tabular-nums text-buy">
+                {formatCurrency(tpDollar)}
+              </span>
             </div>
           )}
           {rrRatio != null && (
             <div className="flex justify-between">
-              <span className="text-neutral-400">R:R Ratio</span>
+              <span className="text-muted-foreground">R:R Ratio</span>
               <span
                 className={cn(
-                  "font-mono font-semibold",
-                  rrRatio >= 2 ? "text-[#0ecb81]" : rrRatio >= 1 ? "text-neutral-100" : "text-[#f6465d]",
+                  "font-mono font-semibold tabular-nums",
+                  rrRatio >= 2 ? "text-buy" : rrRatio >= 1 ? "text-foreground" : "text-destructive",
                 )}
               >
                 1:{rrRatio.toFixed(2)}
@@ -86,7 +88,7 @@ export function OrderRiskAnalysis({
             </div>
           )}
           {riskPct > 5 && (
-            <div className="text-[#f6465d] text-[10px] flex items-center gap-1 mt-1">
+            <div className="text-destructive text-2xs flex items-center gap-1 mt-1">
               <AlertTriangle className="h-3 w-3" />
               High risk — exceeds 5% of balance
             </div>
@@ -96,14 +98,16 @@ export function OrderRiskAnalysis({
 
       {/* Spot 1x Notional & Fee info */}
       {symbolInfo && tick && (
-        <div className="bg-[#1e222d] rounded-xl p-3 text-xs space-y-1.5 border border-[#2a2e39]">
+        <div className="bg-card rounded-lg p-3 text-xs space-y-1.5 border border-border">
           <div className="flex justify-between">
-            <span className="text-neutral-400">Spot Notional (1×)</span>
-            <span className="font-mono text-neutral-200">{formatCurrency(notional)}</span>
+            <span className="text-muted-foreground">Spot Notional (1×)</span>
+            <span className="font-mono tabular-nums text-foreground">{formatCurrency(notional)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-neutral-400">Est. Taker Fee ({(feeRate * 100).toFixed(2)}%)</span>
-            <span className="font-mono text-neutral-200">{formatCurrency(estFee)}</span>
+            <span className="text-muted-foreground">
+              Est. Taker Fee ({(feeRate * 100).toFixed(2)}%)
+            </span>
+            <span className="font-mono tabular-nums text-foreground">{formatCurrency(estFee)}</span>
           </div>
         </div>
       )}

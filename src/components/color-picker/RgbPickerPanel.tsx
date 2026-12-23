@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect, useCallback } from "react";
 import { X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   parseColor,
   formatColor,
@@ -134,25 +135,20 @@ export function RgbPickerPanel({
 
   return (
     <div
-      className={`w-72 bg-card border border-border rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.9)] p-3.5 text-xs select-none space-y-3 ${
+      className={`w-72 bg-card border border-border rounded-lg shadow-panel p-3.5 text-xs select-none space-y-3 ${
         className ?? ""
       }`}
       onClick={(e) => e.stopPropagation()}
     >
       {/* Header with Title and Close button */}
       <div className="flex items-center justify-between text-muted-foreground font-medium pb-2 border-b border-border">
-        <span className="text-[11px] font-bold tracking-wide uppercase text-foreground truncate max-w-[210px]">
+        <span className="text-xs font-bold tracking-wide uppercase text-foreground truncate max-w-[210px]">
           {label || "RGB & Opacity Picker"}
         </span>
         {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-            title="Close"
-          >
+          <IconButton type="button" size="sm" onClick={onClose} title="Close">
             <X className="w-3.5 h-3.5" />
-          </button>
+          </IconButton>
         )}
       </div>
 
@@ -160,7 +156,7 @@ export function RgbPickerPanel({
       <div
         ref={spectrumRef}
         onPointerDown={handleSpectrumPointerDown}
-        className="w-full h-36 rounded-lg relative cursor-crosshair overflow-hidden touch-none shadow-inner border border-black/40"
+        className="w-full h-36 rounded-lg relative cursor-crosshair overflow-hidden touch-none border border-black/40"
         style={{
           backgroundColor: `hsl(${hue}, 100%, 50%)`,
         }}
@@ -179,7 +175,7 @@ export function RgbPickerPanel({
         />
         {/* Draggable Circle Handle */}
         <div
-          className="absolute w-4 h-4 rounded-full border-2 border-white shadow-[0_2px_8px_rgba(0,0,0,0.8)] -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+          className="absolute w-4 h-4 rounded-full border-2 border-white shadow-sm -translate-x-1/2 -translate-y-1/2 pointer-events-none"
           style={{
             left: `${sat * 100}%`,
             top: `${(1 - val) * 100}%`,
@@ -190,9 +186,9 @@ export function RgbPickerPanel({
 
       {/* Hue Rainbow Slider */}
       <div className="space-y-1">
-        <div className="text-[10px] text-muted-foreground font-medium">Hue</div>
+        <div className="text-2xs text-muted-foreground font-medium">Hue</div>
         <div
-          className="rounded-md h-4 relative overflow-hidden shadow-inner border border-black/30"
+          className="rounded-md h-4 relative overflow-hidden border border-black/30"
           style={{
             background:
               "linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%)",
@@ -208,7 +204,7 @@ export function RgbPickerPanel({
           />
           {/* Thumb indicator */}
           <div
-            className="absolute top-0 bottom-0 w-3 rounded bg-white border border-black/40 shadow pointer-events-none -translate-x-1/2"
+            className="absolute top-0 bottom-0 w-3 rounded-sm bg-white border border-black/40 shadow-sm pointer-events-none -translate-x-1/2"
             style={{ left: `${(hue / 360) * 100}%` }}
           />
         </div>
@@ -216,16 +212,16 @@ export function RgbPickerPanel({
 
       {/* Opacity / Alpha Slider */}
       <div className="space-y-1">
-        <div className="flex items-center justify-between text-[10px] text-muted-foreground font-medium">
+        <div className="flex items-center justify-between text-2xs text-muted-foreground font-medium">
           <span>Opacity</span>
-          <span className="font-mono text-foreground">{opacityPercent}%</span>
+          <span className="font-mono tabular-nums text-foreground">{opacityPercent}%</span>
         </div>
         <div
-          className="rounded-md h-4 relative overflow-hidden shadow-inner border border-black/30"
+          className="rounded-md h-4 relative overflow-hidden border border-black/30"
           style={checkerboardStyle}
         >
           <div
-            className="w-full h-full rounded"
+            className="w-full h-full rounded-sm"
             style={{
               background: `linear-gradient(to right, transparent, ${currentHex})`,
             }}
@@ -240,7 +236,7 @@ export function RgbPickerPanel({
           />
           {/* Thumb indicator */}
           <div
-            className="absolute top-0 bottom-0 w-3 rounded bg-white border border-black/40 shadow pointer-events-none -translate-x-1/2"
+            className="absolute top-0 bottom-0 w-3 rounded-sm bg-white border border-black/40 shadow-sm pointer-events-none -translate-x-1/2"
             style={{ left: `${opacityPercent}%` }}
           />
         </div>
@@ -249,7 +245,7 @@ export function RgbPickerPanel({
       {/* Preview Swatch, Text Input, and Done Button (All contained cleanly) */}
       <div className="flex items-center gap-2 pt-1.5 border-t border-border">
         <div
-          className="w-8 h-8 rounded-lg border border-border overflow-hidden shadow-inner shrink-0"
+          className="w-8 h-8 rounded-lg border border-border overflow-hidden shrink-0"
           style={checkerboardStyle}
         >
           <div className="w-full h-full" style={{ backgroundColor: currentFormatted }} />

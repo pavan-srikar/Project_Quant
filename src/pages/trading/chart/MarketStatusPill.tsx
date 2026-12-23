@@ -31,14 +31,14 @@ export function MarketStatusPill({ selectedSymbol, symbolInfo }: MarketStatusPil
       className="inline-flex items-center gap-1 pointer-events-auto cursor-default"
     >
       {showMarketClosed ? (
-        <span className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded bg-[#2a2e39]/90 text-[#9ca3af] text-[10px] font-medium leading-none">
-          <span className="w-1.5 h-[2px] rounded-full bg-[#9ca3af] shrink-0" />
+        <span className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded-sm bg-muted text-muted-foreground text-2xs font-medium leading-none">
+          <span className="w-1.5 h-[2px] rounded-full bg-muted-foreground shrink-0" />
           Closed
         </span>
       ) : (
         <span
           className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-            showDelayed || showNoLive ? "bg-[#e5a93c]" : "bg-[#0ecb81]"
+            showDelayed || showNoLive ? "bg-warning" : "bg-buy"
           }`}
         />
       )}
@@ -46,14 +46,14 @@ export function MarketStatusPill({ selectedSymbol, symbolInfo }: MarketStatusPil
       {showDelayed && (
         <span
           data-testid="chart-delay-pill"
-          className="inline-flex items-center px-1.5 py-[2px] rounded bg-[#3b2d18]/90 text-[#e5a93c] text-[10px] font-medium leading-none"
+          className="inline-flex items-center px-1.5 py-[2px] rounded-sm bg-warning/15 text-warning text-2xs font-medium leading-none"
         >
           {session.delayedMinutes} min delayed
         </span>
       )}
 
       {showNoLive && (
-        <span className="inline-flex items-center px-1.5 py-[2px] rounded bg-[#3b2d18]/90 text-[#e5a93c] text-[10px] font-medium leading-none">
+        <span className="inline-flex items-center px-1.5 py-[2px] rounded-sm bg-warning/15 text-warning text-2xs font-medium leading-none">
           No live stream
         </span>
       )}

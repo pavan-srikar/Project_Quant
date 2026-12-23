@@ -1,4 +1,6 @@
 import { Eye, EyeOff, Sliders, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import type { IndicatorSettings } from "../../../hooks/useIndicatorSettings.ts";
 import type { IndicatorType } from "../../../lib/indicators.ts";
 import { getCustomPineIndicators, openPineScriptEditor } from "../../../lib/pinescript";
@@ -66,7 +68,7 @@ export function ChartIndicatorBadges({
         return (
           <div
             key={type}
-            className="group flex items-center gap-1.5 px-1.5 py-0.5 rounded text-[11px] font-mono transition-colors hover:bg-[#1e222d]/90 bg-[#1e222d]/40 border border-[#2a2e39]/50 w-fit cursor-pointer select-none text-neutral-300 hover:text-white backdrop-blur-sm"
+            className="group flex w-fit cursor-pointer select-none items-center gap-1.5 rounded-sm border border-border bg-card/80 px-1.5 py-0.5 font-mono text-xs text-foreground backdrop-blur-sm transition-colors hover:bg-accent-soft"
             onDoubleClick={(e) => {
               e.stopPropagation();
               onOpenIndicatorSettings?.(type);
@@ -93,13 +95,15 @@ export function ChartIndicatorBadges({
 
             <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity ml-1">
               {onToggleIndicatorVisibility && (
-                <button
+                <IconButton
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     onToggleIndicatorVisibility(type);
                   }}
-                  className="p-0.5 rounded hover:bg-white/10 text-neutral-400 hover:text-white"
+                  className="h-4 w-4"
                   title={isVisible ? "Hide indicator" : "Show indicator"}
                 >
                   {isVisible ? (
@@ -107,47 +111,53 @@ export function ChartIndicatorBadges({
                   ) : (
                     <EyeOff className="h-3 w-3" />
                   )}
-                </button>
+                </IconButton>
               )}
 
               {onOpenIndicatorSettings && (
-                <button
+                <IconButton
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     onOpenIndicatorSettings(type);
                   }}
-                  className="p-0.5 rounded hover:bg-white/10 text-neutral-400 hover:text-white"
+                  className="h-4 w-4"
                   title={`Settings for ${type}`}
                 >
                   <Sliders className="h-3 w-3" />
-                </button>
+                </IconButton>
               )}
 
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={(e) => {
                   e.stopPropagation();
                   openPineScriptEditor(type);
                 }}
-                className="px-1 py-0.5 rounded hover:bg-[#2962ff]/20 text-neutral-400 hover:text-[#2962ff] font-mono text-[10px] font-bold"
+                className="h-4 px-1 py-0 font-mono text-2xs font-bold hover:bg-accent-soft hover:text-accent"
                 title={`Edit Pine Script ({/}) for ${type}`}
               >
                 {"{/}"}
-              </button>
+              </Button>
 
               {onRemoveIndicator && (
-                <button
+                <IconButton
                   type="button"
+                  variant="destructive"
+                  size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     onRemoveIndicator(type);
                   }}
-                  className="p-0.5 rounded hover:bg-white/10 text-neutral-400 hover:text-[#f6465d]"
+                  className="h-4 w-4"
                   title={`Remove ${type}`}
                 >
                   <X className="h-3 w-3" />
-                </button>
+                </IconButton>
               )}
             </div>
           </div>

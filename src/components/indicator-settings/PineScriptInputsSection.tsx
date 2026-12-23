@@ -7,6 +7,8 @@ import type { PineInputDef } from "../../lib/pinescript/types";
 import { useColorPickerContext } from "../color-picker/ColorPickerContext";
 import { NumberStepper } from "./NumberStepper";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
 
 export interface PineScriptInputsSectionProps {
   type: IndicatorType;
@@ -30,20 +32,21 @@ function ColorSwatchButton({
   onClick: () => void;
 }) {
   return (
-    <button
+    <IconButton
       type="button"
+      variant="outline"
+      size="md"
+      active={isSelected}
       onClick={onClick}
       className={cn(
-        "relative w-7 h-7 rounded-lg border shadow-sm overflow-hidden flex items-center justify-center transition-all hover:scale-105 cursor-pointer shrink-0",
-        isSelected
-          ? "border-[#2962ff] ring-2 ring-[#2962ff]/50"
-          : "border-[#3a3e4b] hover:border-[#2962ff]",
+        "relative overflow-hidden transition-all hover:scale-105 cursor-pointer shrink-0",
+        isSelected ? "border-primary ring-2 ring-primary/50" : "hover:border-primary",
       )}
       title={`Change color: ${label}`}
     >
-      <span className="absolute inset-0 bg-[radial-gradient(#3a3e4b_1px,transparent_1px)] [background-size:6px_6px] opacity-40 pointer-events-none" />
+      <span className="absolute inset-0 bg-[radial-gradient(hsl(var(--muted-foreground))_1px,transparent_1px)] [background-size:6px_6px] opacity-40 pointer-events-none" />
       <span className="absolute inset-0" style={{ backgroundColor: value }} />
-    </button>
+    </IconButton>
   );
 }
 
@@ -121,7 +124,7 @@ export function PineScriptInputsSection({
     if (inp.options && inp.options.length > 0) {
       return (
         <Select value={String(val)} onValueChange={(v) => handleInputChange(inp.id, v)}>
-          <SelectTrigger className="px-2.5 py-1.5 rounded-lg bg-[#131722] border border-[#2a2e39] text-white font-mono text-xs focus:outline-none focus:border-[#2962ff]">
+          <SelectTrigger className="font-mono">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -141,7 +144,7 @@ export function PineScriptInputsSection({
           type="checkbox"
           checked={Boolean(val)}
           onChange={(e) => handleInputChange(inp.id, e.target.checked)}
-          className="w-4 h-4 rounded bg-[#131722] border border-[#2a2e39] text-[#2962ff] focus:ring-0 cursor-pointer"
+          className="w-4 h-4 rounded-sm bg-input border border-border text-primary focus:ring-0 cursor-pointer"
         />
       );
     }
@@ -170,11 +173,11 @@ export function PineScriptInputsSection({
 
     if (inp.type === "string") {
       return (
-        <input
+        <Input
           type="text"
           value={String(val)}
           onChange={(e) => handleInputChange(inp.id, e.target.value)}
-          className="w-32 px-2.5 py-1.5 rounded-lg bg-[#131722] border border-[#2a2e39] text-white font-mono text-xs focus:outline-none focus:border-[#2962ff]"
+          className="w-32 font-mono"
         />
       );
     }
@@ -194,7 +197,7 @@ export function PineScriptInputsSection({
 
   if (!customScript || !parsed || parsed.inputs.length === 0) {
     return (
-      <div className="p-3 rounded-lg bg-[#131722] text-neutral-400 leading-relaxed text-xs">
+      <div className="p-3 rounded-lg bg-background text-muted-foreground leading-relaxed text-xs">
         No configurable inputs detected for this Pine Script.
       </div>
     );
@@ -204,7 +207,7 @@ export function PineScriptInputsSection({
     <div className="space-y-6">
       {groups.map(({ name, rows }) => (
         <div key={name} className="space-y-3">
-          <div className="text-[11px] font-bold tracking-wider text-neutral-400 uppercase border-b border-[#2a2e39]/60 pb-1.5">
+          <div className="text-xs font-bold tracking-wider text-muted-foreground uppercase border-b border-border/60 pb-1.5">
             {name}
           </div>
           <div className="space-y-3">
@@ -213,7 +216,7 @@ export function PineScriptInputsSection({
                 const inp = row.input;
                 return (
                   <div key={inp.id} className="flex items-center justify-between gap-3 text-xs">
-                    <label className="text-neutral-300 font-medium truncate flex-1" title={inp.title}>
+                    <label className="text-foreground font-medium truncate flex-1" title={inp.title}>
                       {inp.title || inp.id}
                     </label>
                     <div>{renderSingleControl(inp)}</div>
@@ -224,7 +227,7 @@ export function PineScriptInputsSection({
               // Inline row (e.g. upLine + dnLine or signalArea + signalBull + signalBear)
               return (
                 <div key={row.inlineKey + idx} className="flex items-center justify-between gap-3 text-xs">
-                  <label className="text-neutral-300 font-medium truncate flex-1" title={row.label}>
+                  <label className="text-foreground font-medium truncate flex-1" title={row.label}>
                     {row.label}
                   </label>
                   <div className="flex items-center gap-2">
@@ -238,7 +241,7 @@ export function PineScriptInputsSection({
                       return (
                         <div key={inp.id} className="flex items-center gap-1.5">
                           {hasDistinctSublabel && (
-                            <span className="text-[11px] text-neutral-400 font-mono">
+                            <span className="text-xs text-muted-foreground font-mono">
                               {inp.title}
                             </span>
                           )}

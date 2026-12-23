@@ -1,3 +1,4 @@
+import { Toolbar, ToolbarSeparator } from "@/components/ui/toolbar";
 import { ChartTemplatesMenu } from "../ChartTemplatesMenu.tsx";
 import { AlpacaFeedSwitch } from "./AlpacaFeedSwitch.tsx";
 import { DrawingToolsDropdown } from "./DrawingToolsDropdown.tsx";
@@ -41,7 +42,7 @@ export function ChartToolbar({
   onChartTypeChange,
 }: ChartToolbarProps) {
   return (
-    <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-[#2a2e39] bg-[#131722] text-xs shrink-0 overflow-x-auto md:overflow-visible flex-nowrap md:flex-wrap no-scrollbar">
+    <Toolbar className="flex-nowrap gap-1.5 overflow-x-auto px-3 text-xs no-scrollbar md:flex-wrap md:overflow-visible">
       {/* Symbol Selector — TradingView style */}
       {/* Combined Symbol & Chart Type Capsule — TradingView layout */}
       <SymbolAndChartTypeCapsule
@@ -73,7 +74,7 @@ export function ChartToolbar({
         />
       )}
 
-      <div className="h-4 border-l border-[#2a2e39] mx-1 hidden md:block" />
+      <ToolbarSeparator className="hidden md:block" />
 
       {/* Indicators */}
       <IndicatorMenu
@@ -83,7 +84,7 @@ export function ChartToolbar({
         onToggleIndicatorMenu={onToggleIndicatorMenu}
       />
 
-      <div className="h-4 border-l border-[#2a2e39] mx-1 hidden md:block" />
+      <ToolbarSeparator className="hidden md:block" />
 
       {/* Drawing Tools */}
       <div className="hidden md:flex items-center gap-0.5">
@@ -111,6 +112,6 @@ export function ChartToolbar({
         showRightPanel={showRightPanel}
         onToggleRightPanel={onToggleRightPanel}
       />
-    </div>
+    </Toolbar>
   );
 }

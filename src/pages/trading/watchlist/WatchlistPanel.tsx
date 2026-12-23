@@ -1,5 +1,8 @@
 import { useCallback, useState, useMemo } from "react";
 import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PanelHeader } from "@/components/ui/panel-header";
 import { toast } from "../../../services/toast.ts";
 import { useTradingStore } from "../../../services/store.tsx";
 import { useFeedStatusStore } from "../../../services/stores/feedStatusStore.ts";
@@ -163,35 +166,35 @@ export function WatchlistPanel({
     }
   }, [activeTab, activeWatchlist, toggleFlagSymbol, removeFromWatchlist]);
 
+  const addSymbolTitle =
+    activeTab === "watchlist" && activeWatchlist
+      ? `Add Symbol to ${activeWatchlist.name}`
+      : "Add Symbol to watchlist";
+
   return (
-    <div className="flex flex-col h-full bg-[#1e222d]">
+    <div className="flex flex-col h-full bg-card">
       {/* Top Header */}
-      <div className="shrink-0 px-3.5 pt-3 pb-2.5">
-        {/* Header Title & Add Symbol */}
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-neutral-300">
-            Watchlist
-          </span>
-          {onOpenSymbolSearch && (
-            <button
+      <PanelHeader
+        title={<span className="font-bold uppercase tracking-wider">Watchlist</span>}
+        actions={
+          onOpenSymbolSearch && (
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={onOpenSymbolSearch}
-              className="flex items-center gap-1 text-xs text-[#2962ff] hover:text-[#2962ff]/80 font-medium px-2 py-1 rounded hover:bg-[#131722] transition-colors"
-              title={
-                activeTab === "watchlist" && activeWatchlist
-                  ? `Add Symbol to ${activeWatchlist.name}`
-                  : "Add Symbol to watchlist"
-              }
+              className="gap-1 px-2 text-primary hover:text-primary"
+              title={addSymbolTitle}
             >
               <Plus className="h-3.5 w-3.5" />
               Add Symbol
-            </button>
-          )}
-        </div>
-      </div>
+            </Button>
+          )
+        }
+      />
 
       {/* Floating Watchlist Carousel Bar */}
-      <div className="px-2.5 shrink-0 mb-2">
-        <div className="relative flex items-center gap-2 bg-[#131722] p-1.5 rounded-2xl border border-[#2a2e39] shadow-sm">
+      <div className="px-2.5 shrink-0 mb-2 mt-2">
+        <div className="relative flex items-center gap-2 bg-background p-1.5 rounded-lg border border-border">
           <WatchlistBurgerMenu activeTab={activeTab} setActiveTab={setActiveTab} />
           <WatchlistTabBar
             activeTab={activeTab}
@@ -203,36 +206,41 @@ export function WatchlistPanel({
 
       {/* Pairs Block - Distinct Panel with Rounded Corners and Gap */}
       <div className="flex-1 min-h-0 px-2.5 pb-2.5 flex flex-col">
-        <div className="flex-1 min-h-0 flex flex-col bg-[#131722] border border-[#2a2e39] rounded-2xl shadow-sm overflow-hidden">
-          <div className="flex-1 overflow-y-auto divide-y divide-[#1e222d] no-scrollbar">
+        <div className="flex-1 min-h-0 flex flex-col bg-background border border-border rounded-lg overflow-hidden">
+          <div className="flex-1 overflow-y-auto divide-y divide-border no-scrollbar">
             {filtered.length === 0 ? (
-              <div className="py-12 px-4 text-center text-xs text-neutral-400 flex flex-col items-center gap-2">
-                {activeTab === "flagged" ? (
-                  <div className="flex flex-col items-center gap-2">
-                    <div className="p-3 rounded-full bg-[#ff2604]/10 text-[#ff2604]">
-                      <RibbonFlagIcon className="h-6 w-6" filled />
-                    </div>
-                    <span className="font-semibold text-neutral-300">No flagged pairs</span>
-                    <span className="text-[11px] text-neutral-500 max-w-xs">
-                      Click the red flag icon on any pair in your watchlists to pin it here.
+              activeTab === "flagged" ? (
+                <div className="py-12 px-4 text-center text-xs text-muted-foreground flex flex-col items-center gap-2">
+                  <div className="p-3 rounded-full bg-destructive/10 text-destructive">
+                    <RibbonFlagIcon className="h-6 w-6" filled />
+                  </div>
+                  <span className="font-semibold text-foreground">No flagged pairs</span>
+                  <span className="text-xs text-muted-foreground max-w-xs">
+                    Click the red flag icon on any pair in your watchlists to pin it here.
+                  </span>
+                </div>
+              ) : activeTab === "watchlist" ? (
+                <EmptyState
+                  className="py-12"
+                  message={
+                    <span className="flex flex-col items-center gap-2">
+                      <span>Watchlist "{activeWatchlist?.name || "Watchlist"}" is empty</span>
+                      {onOpenSymbolSearch && (
+                        <Button
+                          variant="link"
+                          size="sm"
+                          onClick={onOpenSymbolSearch}
+                          className="h-auto p-0 text-xs font-medium"
+                        >
+                          + Add symbol to {activeWatchlist?.name || "watchlist"}
+                        </Button>
+                      )}
                     </span>
-                  </div>
-                ) : activeTab === "watchlist" ? (
-                  <div className="flex flex-col items-center gap-2">
-                    <span>Watchlist "{activeWatchlist?.name || "Watchlist"}" is empty</span>
-                    {onOpenSymbolSearch && (
-                      <button
-                        onClick={onOpenSymbolSearch}
-                        className="text-[#2962ff] hover:underline font-medium"
-                      >
-                        + Add symbol to {activeWatchlist?.name || "watchlist"}
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <span>No symbols found</span>
-                )}
-              </div>
+                  }
+                />
+              ) : (
+                <EmptyState className="py-12" message="No symbols found" />
+              )
             ) : (
               filtered.map((s) => {
                 const t = ticks?.[s.name];

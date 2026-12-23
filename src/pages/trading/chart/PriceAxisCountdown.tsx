@@ -127,22 +127,22 @@ export function PriceAxisCountdown({
         ref={badgeRef}
         style={{ left: 0 }}
         data-testid="price-axis-countdown"
-        className={`absolute flex flex-col justify-center bg-[#3b5ab5] text-white font-mono tabular-nums rounded-r-[3px] shadow-sm ${
+        className={`absolute flex flex-col justify-center bg-primary text-primary-foreground font-mono tabular-nums rounded-r-sm shadow-sm ${
           isUnifiedMode
             ? "-translate-y-1/2 pl-[9px] pr-[7px] py-[2px]"
             : "pl-[9px] pr-[6px] py-[2px]"
         }`}
       >
         {isUnifiedMode && (
-          <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[4px] h-[1px] bg-white/90" />
+          <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[4px] h-[1px] bg-primary-foreground/90" />
         )}
         {isUnifiedMode && priceText && (
-          <span className="text-[11px] font-semibold leading-[14px] text-left">
+          <span className="text-xs font-semibold leading-[14px] text-left">
             {priceText}
           </span>
         )}
         {hasCountdown && (
-          <span className={isUnifiedMode ? "text-[10.5px] leading-[13px] text-white/90 text-left" : "text-[10.5px] leading-[13px] text-white text-left"}>
+          <span className={isUnifiedMode ? "text-2xs leading-[13px] text-primary-foreground/90 text-left" : "text-2xs leading-[13px] text-primary-foreground text-left"}>
             {countdown}
           </span>
         )}

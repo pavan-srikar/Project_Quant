@@ -33,7 +33,7 @@ export function IndicatorVisibilityTab({
 
   return (
     <div className="space-y-4 text-xs select-none">
-      <div className="text-[11px] font-bold tracking-wider text-neutral-400 uppercase border-b border-[#2a2e39]/60 pb-1.5">
+      <div className="text-xs font-bold tracking-wider text-muted-foreground uppercase border-b border-border/60 pb-1.5">
         TIMEFRAME VISIBILITY
       </div>
       <div className="space-y-3">
@@ -46,11 +46,11 @@ export function IndicatorVisibilityTab({
                   type="checkbox"
                   checked={isChecked}
                   onChange={(e) => handleToggle(tf.id, e.target.checked)}
-                  className="w-4 h-4 rounded bg-[#131722] border border-[#2a2e39] text-[#2962ff] focus:ring-0 cursor-pointer"
+                  className="w-4 h-4 rounded bg-input border border-border text-primary focus:ring-0 cursor-pointer"
                 />
-                <span className="text-neutral-200 font-medium">{tf.label}</span>
+                <span className="text-foreground font-medium">{tf.label}</span>
               </label>
-              <span className="text-neutral-500 font-mono text-[11px]">{tf.range}</span>
+              <span className="text-muted-foreground font-mono text-xs">{tf.range}</span>
             </div>
           );
         })}

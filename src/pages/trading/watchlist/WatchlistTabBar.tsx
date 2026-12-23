@@ -70,17 +70,17 @@ export function WatchlistTabBar({
 
   const triggerClass = (isActive: boolean) =>
     cn(
-      "px-2.5 py-1 rounded-lg whitespace-nowrap flex items-center gap-1.5 text-xs transition-all shrink-0 select-none",
+      "px-2.5 py-1 rounded-md whitespace-nowrap flex items-center gap-1.5 text-xs transition-colors shrink-0 select-none",
       isActive
-        ? "data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-sm data-[state=active]:font-semibold"
-        : "text-foreground hover:text-white hover:bg-background/80 font-medium",
+        ? "data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:font-semibold"
+        : "text-foreground hover:text-foreground hover:bg-surface-hover font-medium",
     );
 
   const badgeClass = (isActive: boolean) =>
     cn(
-      "text-[10px] px-1.5 py-0.5 rounded-full font-mono font-semibold leading-none shrink-0",
+      "text-2xs px-1.5 py-0.5 rounded-full font-mono font-semibold leading-none shrink-0",
       isActive
-        ? "bg-white/20 text-white"
+        ? "bg-primary-foreground/20 text-primary-foreground"
         : "bg-background text-muted-foreground border border-border",
     );
 
@@ -88,7 +88,7 @@ export function WatchlistTabBar({
     <Tabs
       value={tabsValue}
       onValueChange={handleValueChange}
-      className="relative flex-1 min-w-0 bg-card border border-border rounded-xl p-1 shadow-inner overflow-hidden"
+      className="relative flex-1 min-w-0 bg-card border border-border rounded-lg p-1 overflow-hidden"
     >
       {/* Carousel Tabs Container */}
       <TabsList
@@ -109,7 +109,7 @@ export function WatchlistTabBar({
           }}
           className={triggerClass(activeTab === "flagged")}
         >
-          <RibbonFlagIcon className="h-3.5 w-3.5 text-[#ff2604]" filled />
+          <RibbonFlagIcon className="h-3.5 w-3.5 text-destructive" filled />
           <span>Flagged</span>
           <span className={badgeClass(activeTab === "flagged")}>
             {flaggedSymbols.length}
@@ -153,10 +153,10 @@ export function WatchlistTabBar({
 
       {/* Edge fade cues when overflowing */}
       {canScrollRight && (
-        <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-card to-transparent pointer-events-none rounded-r-xl" />
+        <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-card to-transparent pointer-events-none rounded-r-lg" />
       )}
       {canScrollLeft && (
-        <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-card to-transparent pointer-events-none rounded-l-xl" />
+        <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-card to-transparent pointer-events-none rounded-l-lg" />
       )}
     </Tabs>
   );

@@ -7,6 +7,7 @@ import {
   MousePointer2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { IconButton } from "@/components/ui/icon-button";
 import type { DrawingTool } from "../constants.ts";
 import { getDrawingToolMeta } from "../drawingToolMeta.ts";
 
@@ -50,40 +51,35 @@ export function CompactRail({
       ref={panelRef}
       style={dragStyle}
       onDoubleClick={onDoubleClick}
-      className="absolute left-2 top-1/2 z-20 flex flex-col items-center gap-1 rounded-xl bg-[#1e222d]/90 border border-[#2a2e39] p-1 shadow-2xl backdrop-blur-md"
+      className="absolute left-2 top-1/2 z-20 flex flex-col items-center gap-1 rounded-lg bg-card/90 border border-border p-1 shadow-panel backdrop-blur-md"
     >
       {/* Top drag handle */}
       <div
         onPointerDown={onPointerDown}
         title="Drag to move • Double-click to reorganize tools"
-        className="flex w-full cursor-move justify-center py-0.5 text-neutral-500 hover:text-neutral-300 transition-colors"
+        className="flex w-full cursor-move justify-center py-0.5 text-muted-foreground hover:text-foreground transition-colors"
       >
         <GripVertical className="h-3.5 w-3.5" />
       </div>
 
       {/* Default Cursor button */}
-      <button
-        type="button"
+      <IconButton
+        size="md"
         title="Cursor / Selection"
+        active={drawingTool === "none"}
         onClick={() => onSelectTool("none")}
-        className={cn(
-          "p-1.5 rounded-lg transition-colors",
-          drawingTool === "none"
-            ? "bg-[#2962ff]/20 text-[#2962ff]"
-            : "text-neutral-400 hover:text-neutral-200 hover:bg-[#2a2e39]",
-        )}
       >
         <MousePointer2 className="h-4 w-4" />
-      </button>
+      </IconButton>
 
       {/* Separator */}
-      <div className="my-0.5 w-full border-t border-[#2a2e39]" />
+      <div className="my-0.5 w-full border-t border-border" />
 
       {/* Hearted (Favorite) Tools */}
       {favorites.length === 0 ? (
         <div
           title="No favorite drawing tools. Heart tools in the top Drawing Tools menu to pin them here."
-          className="p-1.5 text-neutral-500"
+          className="p-1.5 text-muted-foreground"
         >
           <Heart className="h-4 w-4 opacity-40" />
         </div>
@@ -105,50 +101,39 @@ export function CompactRail({
               onDragEnd={handleDragEnd}
               className={cn(
                 "relative rounded-lg transition-all",
-                dropTargetIndex === index && "ring-1 ring-[#2962ff]",
+                dropTargetIndex === index && "ring-1 ring-primary",
                 draggedIndex === index && "opacity-40",
               )}
             >
-              <button
-                type="button"
+              <IconButton
+                size="md"
                 title={title}
+                active={active}
                 onClick={() => onSelectTool(tool)}
-                className={cn(
-                  "p-1.5 rounded-lg transition-colors flex items-center justify-center",
-                  active
-                    ? "bg-[#2962ff]/20 text-[#2962ff]"
-                    : "text-neutral-400 hover:text-neutral-200 hover:bg-[#2a2e39]",
-                )}
               >
                 <Icon className="h-4 w-4" />
-              </button>
+              </IconButton>
             </div>
           );
         })
       )}
 
       {/* Bottom tools divider */}
-      <div className="my-0.5 w-full border-t border-[#2a2e39]" />
+      <div className="my-0.5 w-full border-t border-border" />
 
       {/* Reorganize toggle button */}
-      <button
-        type="button"
+      <IconButton
+        size="md"
         title="Reorganize favorite tools (or double-click bar)"
         onClick={onOpenReorganize}
-        className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-300 hover:bg-[#2a2e39] transition-colors"
       >
         <ArrowUpDown className="h-3.5 w-3.5" />
-      </button>
+      </IconButton>
 
       {/* Hide toolbar button */}
-      <button
-        type="button"
-        title="Hide toolbar"
-        onClick={onHide}
-        className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-300 hover:bg-[#2a2e39] transition-colors"
-      >
+      <IconButton size="md" title="Hide toolbar" onClick={onHide}>
         <EyeOff className="h-3.5 w-3.5" />
-      </button>
+      </IconButton>
     </div>
   );
 }

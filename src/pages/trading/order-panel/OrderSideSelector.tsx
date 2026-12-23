@@ -1,5 +1,6 @@
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { cn, formatNumber } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export interface OrderSideSelectorProps {
   side: "BUY" | "SELL";
@@ -20,52 +21,41 @@ export function OrderSideSelector({
     <>
       {/* Side Selection */}
       <div className="grid grid-cols-2 gap-2">
-        <button
+        <Button
           type="button"
+          variant={side === "BUY" ? "buy" : "outline"}
+          className={cn("h-10 gap-1.5 font-bold", side !== "BUY" && "text-muted-foreground")}
           onClick={() => onSelectSide("BUY")}
-          className={cn(
-            "h-10 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold transition-all",
-            side === "BUY"
-              ? "bg-[#0ecb81] text-white shadow-lg shadow-[#0ecb81]/20"
-              : "bg-[#1e222d] border border-[#2a2e39] text-neutral-400 hover:text-neutral-200 hover:bg-[#2a2e39]",
-          )}
         >
           <TrendingUp className="h-3.5 w-3.5" />
           BUY {tick ? formatNumber(tick.ask, 5) : ""}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant={side === "SELL" ? "sell" : "outline"}
+          className={cn("h-10 gap-1.5 font-bold", side !== "SELL" && "text-muted-foreground")}
           onClick={() => onSelectSide("SELL")}
-          className={cn(
-            "h-10 rounded-lg flex items-center justify-center gap-1.5 text-xs font-bold transition-all",
-            side === "SELL"
-              ? "bg-[#f6465d] text-white shadow-lg shadow-[#f6465d]/20"
-              : "bg-[#1e222d] border border-[#2a2e39] text-neutral-400 hover:text-neutral-200 hover:bg-[#2a2e39]",
-          )}
         >
           <TrendingDown className="h-3.5 w-3.5" />
           SELL {tick ? formatNumber(tick.bid, 5) : ""}
-        </button>
+        </Button>
       </div>
 
       {/* Order Type (Spot v1 supports MARKET only) */}
       <div>
-        <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-semibold">
+        <label className="text-2xs text-muted-foreground uppercase tracking-wider font-semibold">
           Order Type (Spot 1× Long-Only)
         </label>
         <div className="mt-1">
-          <button
+          <Button
             type="button"
+            variant={orderType === "MARKET" ? "default" : "outline"}
+            size="sm"
+            className={cn("w-full font-semibold", orderType !== "MARKET" && "text-muted-foreground")}
             onClick={() => onSelectOrderType("MARKET")}
-            className={cn(
-              "w-full py-1.5 text-xs font-semibold rounded-lg border transition-colors",
-              orderType === "MARKET"
-                ? "bg-[#2962ff] text-white border-[#2962ff] shadow-sm"
-                : "bg-[#1e222d] border-[#2a2e39] text-neutral-400",
-            )}
           >
             MARKET
-          </button>
+          </Button>
         </div>
       </div>
     </>

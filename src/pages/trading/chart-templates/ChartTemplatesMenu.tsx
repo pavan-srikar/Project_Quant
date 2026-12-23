@@ -82,7 +82,7 @@ export function ChartTemplatesMenu(props: ChartTemplatesMenuProps) {
               if (e.detail === 0) setOpen((v) => !v);
             }}
             className={cn(
-              "h-7 gap-1 rounded px-2 py-1 text-xs font-normal transition-colors hover:bg-secondary [&_svg]:size-3.5",
+              "h-7 gap-1 rounded-sm px-2 py-1 text-xs font-normal transition-colors hover:bg-secondary [&_svg]:size-3.5",
               open ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -94,7 +94,7 @@ export function ChartTemplatesMenu(props: ChartTemplatesMenuProps) {
       </div>
 
       <DropdownMenuContent align="end" className="w-60 p-1">
-        <DropdownMenuLabel className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <DropdownMenuLabel className="px-3 py-1.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
           Layout templates
         </DropdownMenuLabel>
         <AutosaveRow
@@ -117,7 +117,7 @@ export function ChartTemplatesMenu(props: ChartTemplatesMenuProps) {
           onClick={() => setManageMode((v) => !v)}
         />
         <DropdownMenuSeparator className="my-1" />
-        <DropdownMenuLabel className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <DropdownMenuLabel className="px-3 py-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
           Recently used
         </DropdownMenuLabel>
         <div className="max-h-48 overflow-y-auto">

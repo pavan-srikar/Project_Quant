@@ -2,6 +2,7 @@ import { Eye, EyeOff, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { BacktestArtifactsDto, VettedScript } from "../../../services/api/backtestClient.ts";
 
@@ -55,9 +56,9 @@ export function StrategyRunForm({
   return (
     <Card className="p-2.5 flex flex-wrap items-end gap-2 bg-card border-border">
       <div className="space-y-1">
-        <label className="text-[10px] uppercase text-muted-foreground block">Strategy</label>
+        <Label>Strategy</Label>
         <Select value={scriptId} onValueChange={setScriptId}>
-          <SelectTrigger className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs">
+          <SelectTrigger className="bg-secondary">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -75,9 +76,9 @@ export function StrategyRunForm({
       </div>
 
       <div className="space-y-1">
-        <label className="text-[10px] uppercase text-muted-foreground block">Interval</label>
+        <Label>Interval</Label>
         <Select value={interval} onValueChange={setIntervalVal}>
-          <SelectTrigger className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs">
+          <SelectTrigger className="bg-secondary">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -91,7 +92,7 @@ export function StrategyRunForm({
       </div>
 
       <div className="space-y-1">
-        <label className="text-[10px] uppercase text-muted-foreground block">Start UTC</label>
+        <Label>Start UTC</Label>
         <Input
           type="date"
           value={startDate}
@@ -101,7 +102,7 @@ export function StrategyRunForm({
       </div>
 
       <div className="space-y-1">
-        <label className="text-[10px] uppercase text-muted-foreground block">End UTC</label>
+        <Label>End UTC</Label>
         <Input
           type="date"
           value={endDate}
@@ -111,7 +112,7 @@ export function StrategyRunForm({
       </div>
 
       <div className="space-y-1">
-        <label className="text-[10px] uppercase text-muted-foreground block">Fast / Slow</label>
+        <Label>Fast / Slow</Label>
         <div className="flex items-center gap-1">
           <Input
             type="number"
@@ -130,19 +131,19 @@ export function StrategyRunForm({
 
       <div className="flex items-center gap-1.5 ml-auto">
         {isRunning ? (
-          <Button size="sm" variant="destructive" onClick={onCancel} className="h-7 gap-1">
+          <Button size="sm" variant="destructive" onClick={onCancel} className="gap-1">
             <Square className="h-3 w-3" />
             Cancel
           </Button>
         ) : (
-          <Button size="sm" variant="default" loading={submitting} onClick={onRun} className="h-7 gap-1">
+          <Button size="sm" variant="default" loading={submitting} onClick={onRun} className="gap-1">
             <Play className="h-3 w-3" />
             Run Backtest ({selectedSymbol})
           </Button>
         )}
 
         {artifacts && (
-          <Button size="sm" variant="outline" onClick={onToggleMarkers} className="h-7 gap-1">
+          <Button size="sm" variant="outline" onClick={onToggleMarkers} className="gap-1">
             {showOnChart ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
             {showOnChart ? "Markers On" : "Markers Off"}
           </Button>

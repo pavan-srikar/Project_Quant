@@ -7,12 +7,9 @@ import {
   DEFAULT_INDICATOR_SETTINGS,
 } from "../../hooks/useIndicatorSettings.ts";
 import { cn } from "@/lib/utils";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import type { IndicatorSettingsModalProps } from "./types";
 import { IndicatorInputsTab } from "./IndicatorInputsTab";
 import { IndicatorStyleTab } from "./IndicatorStyleTab";
@@ -181,9 +178,9 @@ function IndicatorSettingsModalInner({
       <DialogContent
         ref={modalRef}
         hideClose
-        className="w-full max-w-md max-h-[90vh] flex flex-col overflow-visible p-0 gap-0 rounded-2xl sm:rounded-2xl shadow-2xl"
+        className="w-full max-w-md max-h-[90vh] flex flex-col overflow-visible p-0 gap-0 rounded-lg sm:rounded-lg shadow-panel"
       >
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl sm:rounded-2xl">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg sm:rounded-lg">
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-secondary/40">
             <DialogTitle
@@ -196,43 +193,49 @@ function IndicatorSettingsModalInner({
               Indicator settings for {title}
             </DialogDescription>
             <div className="flex items-center gap-1">
-              <button
+              <Button
                 type="button"
+                size="sm"
+                variant="ghost"
                 onClick={() => {
                   handleApply();
                   openPineScriptEditor(type);
                 }}
-                className="px-2 py-1 rounded text-muted-foreground hover:text-primary hover:bg-primary/15 transition-colors font-mono text-xs font-bold"
+                className="px-2 font-mono text-xs font-bold text-muted-foreground hover:text-primary hover:bg-accent-soft"
                 title="Edit Pine Script ({/})"
               >
                 {"{/}"}
-              </button>
+              </Button>
 
-              <button
+              <IconButton
+                variant="ghost"
+                size="sm"
                 onClick={handleApply}
-                className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                className="text-muted-foreground hover:text-foreground hover:bg-secondary"
               >
                 <X className="w-4 h-4" />
-              </button>
+              </IconButton>
             </div>
           </div>
 
           {/* Tab Navigation (TradingView Layout with our Project Quant Blue Accent) */}
           <div className="flex items-center gap-6 px-5 border-b border-border bg-secondary/40">
             {(["inputs", "style", "visibility"] as const).map((tab) => (
-              <button
+              <Button
                 key={tab}
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setActiveTab(tab)}
                 className={cn(
-                  "py-2.5 text-xs tracking-wide transition-all border-b-2 -mb-[1px] capitalize",
+                  "h-auto px-0 py-2.5 rounded-none border-b-2 -mb-[1px] capitalize tracking-wide transition-all hover:bg-transparent",
                   activeTab === tab
                     ? "border-primary text-primary font-bold"
                     : "border-transparent text-muted-foreground hover:text-foreground font-medium",
                 )}
               >
                 {tab}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -253,28 +256,16 @@ function IndicatorSettingsModalInner({
 
           {/* Footer (TradingView Layout with our Project Quant UI Color Scheme) */}
           <div className="flex items-center justify-between px-5 py-3 border-t border-border bg-secondary/40">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors border border-border"
-            >
+            <Button type="button" variant="outline" size="sm" onClick={handleReset}>
               Defaults ▾
-            </button>
+            </Button>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="px-4 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary border border-border transition-colors"
-              >
+              <Button type="button" variant="outline" size="sm" onClick={handleCancel}>
                 Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleApply}
-                className="px-5 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-md shadow-primary/20 transition-all"
-              >
+              </Button>
+              <Button type="button" variant="default" size="sm" onClick={handleApply} className="px-5 font-semibold">
                 Ok
-              </button>
+              </Button>
             </div>
           </div>
         </div>

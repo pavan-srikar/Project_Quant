@@ -8,6 +8,7 @@ import type {
   HeatmapColorMap,
   SensitivityPreset,
 } from "../../../lib/chart-plugins/heatmap/heatmap-types.ts";
+import { Button } from "@/components/ui/button";
 
 const HIST_HEIGHTS = [
   30, 24, 20, 22, 19, 16, 18, 14, 11, 9, 8, 7, 6, 5, 5, 5, 4, 4, 4, 4,
@@ -110,7 +111,7 @@ export function HeatmapSettingsTab() {
     <div className="space-y-4 text-xs">
       {/* 1. Heatmap Colors Palette Picker */}
       <div className="space-y-1.5">
-        <label className="font-medium text-neutral-300 block">Heatmap colors</label>
+        <label className="font-medium text-foreground block">Heatmap colors</label>
         <div className="flex gap-2">
           {(
             [
@@ -121,14 +122,16 @@ export function HeatmapSettingsTab() {
           ).map((m) => {
             const isSelected = colorMap === m.id;
             return (
-              <button
+              <Button
                 key={m.id}
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => updateChartPreferences({ heatmapColorMap: m.id })}
-                className={`p-1 rounded border transition-colors ${
+                className={`h-auto p-1 rounded-md border ${
                   isSelected
-                    ? "border-[#2962ff] bg-[#2962ff]/15 ring-1 ring-[#2962ff]"
-                    : "border-[#2a2e39] bg-[#141720] hover:border-neutral-500"
+                    ? "border-primary bg-accent-soft ring-1 ring-primary"
+                    : "border-border bg-panel hover:border-muted-foreground"
                 }`}
               >
                 <div className="flex h-4 w-12 rounded-xs overflow-hidden">
@@ -136,23 +139,25 @@ export function HeatmapSettingsTab() {
                     <div key={i} className="flex-1" style={{ backgroundColor: c }} />
                   ))}
                 </div>
-              </button>
+              </Button>
             );
           })}
         </div>
       </div>
 
       {/* 2. CoinGlass Sensitivity Dual-Handle Histogram Slider */}
-      <div className="space-y-2 bg-[#141720] p-3 rounded border border-[#2a2e39]">
+      <div className="space-y-2 bg-panel p-3 rounded-sm border border-border">
         <div className="flex justify-between items-center">
-          <label className="font-medium text-neutral-200">Sensitivity</label>
-          <button
+          <label className="font-medium text-foreground">Sensitivity</label>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={handleReset}
-            className="flex items-center gap-1 text-[11px] text-neutral-400 hover:text-white transition-colors"
+            className="h-auto gap-1 px-1 py-0 text-xs text-muted-foreground hover:text-foreground"
           >
             <span>⟲</span> Reset
-          </button>
+          </Button>
         </div>
 
         {/* Histogram Track */}
@@ -181,28 +186,28 @@ export function HeatmapSettingsTab() {
 
           {/* Left Handle (Threshold Slider) */}
           <div
-            className="absolute top-0 bottom-0 w-[2.5px] bg-white rounded-full shadow-[0_0_5px_rgba(255,255,255,0.9)] pointer-events-none"
+            className="absolute top-0 bottom-0 w-[2.5px] bg-foreground rounded-full pointer-events-none"
             style={{ left: `${currentRatio * 100}%` }}
           />
 
           {/* Right Handle (Ceiling Slider) */}
           <div
-            className="absolute top-0 bottom-0 w-[2.5px] bg-white rounded-full shadow-[0_0_5px_rgba(255,255,255,0.9)] pointer-events-none"
+            className="absolute top-0 bottom-0 w-[2.5px] bg-foreground rounded-full pointer-events-none"
             style={{ left: `${currentCeil * 100}%` }}
           />
         </div>
 
         {/* Readout Numbers */}
-        <div className="relative text-[10px] text-neutral-400 font-mono h-4">
+        <div className="relative text-2xs text-muted-foreground font-mono h-4">
           {currentRatio > 0.08 && <span className="absolute left-0">0</span>}
           <span
-            className="absolute -translate-x-1/2 text-white font-semibold"
+            className="absolute -translate-x-1/2 text-foreground font-semibold"
             style={{ left: `${Math.max(6, Math.min(94, currentRatio * 100))}%` }}
           >
             {thresholdDisplay}
           </span>
           <span
-            className="absolute -translate-x-1/2 text-white font-semibold"
+            className="absolute -translate-x-1/2 text-foreground font-semibold"
             style={{ left: `${Math.max(6, Math.min(94, currentCeil * 100))}%` }}
           >
             {ceilingDisplay}
@@ -211,7 +216,7 @@ export function HeatmapSettingsTab() {
         </div>
 
         {/* CoinGlass Explanatory Notes */}
-        <div className="text-[10px] text-neutral-400 leading-tight space-y-0.5 pt-1 border-t border-[#222634]">
+        <div className="text-2xs text-muted-foreground leading-tight space-y-0.5 pt-1 border-t border-border-subtle">
           <p>Bar height counts heatmap points by relative intensity; 4390 is the scale maximum</p>
           <p>Below threshold: hidden; at or above ceiling: brightest</p>
         </div>
@@ -221,32 +226,34 @@ export function HeatmapSettingsTab() {
           {(["high", "medium", "low"] as const).map((preset) => {
             const isSelected = currentSensitivity === preset;
             return (
-              <button
+              <Button
                 key={preset}
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => applyPreset(preset)}
-                className={`py-1.5 px-2 rounded border text-center font-medium capitalize transition-colors ${
+                className={`h-auto py-1.5 px-2 rounded-sm text-center font-medium capitalize ${
                   isSelected
-                    ? "bg-[#2962ff]/20 border-[#2962ff] text-white font-semibold"
-                    : "bg-[#1e222d] border-[#2a2e39] text-neutral-300 hover:text-white hover:bg-[#252a37]"
+                    ? "bg-accent-soft border-primary text-accent font-semibold hover:bg-accent-soft hover:text-accent"
+                    : "bg-card border-border text-foreground hover:bg-surface-hover hover:text-foreground"
                 }`}
               >
                 {preset}
-              </button>
+              </Button>
             );
           })}
         </div>
       </div>
 
       {/* 3. Merge Y Ticks */}
-      <div className="flex items-center justify-between p-2.5 bg-[#141720] rounded border border-[#2a2e39]">
+      <div className="flex items-center justify-between p-2.5 bg-panel rounded-sm border border-border">
         <div>
-          <label className="font-medium text-neutral-200 block">Merge Y ticks</label>
-          <span className="text-[10px] text-neutral-400 block">
+          <label className="font-medium text-foreground block">Merge Y ticks</label>
+          <span className="text-2xs text-muted-foreground block">
             Sum every N adjacent price rows; 1 keeps the original resolution
           </span>
         </div>
-        <div className="w-12 text-center py-1 px-2 bg-[#1e222d] border border-[#2a2e39] rounded text-neutral-200 font-mono text-xs">
+        <div className="w-12 text-center py-1 px-2 bg-card border border-border rounded-sm text-foreground font-mono text-xs tabular-nums">
           1
         </div>
       </div>

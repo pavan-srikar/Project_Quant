@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { cn } from "../../../lib/utils.ts";
+import { IconButton } from "@/components/ui/icon-button";
 
 export interface ToolButtonProps {
   icon: LucideIcon;
@@ -15,15 +15,15 @@ export function ToolButton({
   onClick,
 }: ToolButtonProps) {
   return (
-    <button
-      onClick={onClick}
+    <IconButton
+      variant="ghost"
+      size="md"
+      active={active}
       title={tooltip}
-      className={cn(
-        "p-1.5 rounded-lg transition-colors",
-        active ? "bg-[#2962ff]/20 text-[#2962ff]" : "hover:bg-[#1e222d] text-neutral-400 hover:text-neutral-200",
-      )}
+      aria-label={tooltip}
+      onClick={onClick}
     >
-      <Icon className="h-3.5 w-3.5" />
-    </button>
+      <Icon />
+    </IconButton>
   );
 }

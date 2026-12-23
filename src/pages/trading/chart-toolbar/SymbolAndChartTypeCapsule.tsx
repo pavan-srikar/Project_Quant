@@ -6,6 +6,9 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
 import type { ChartType } from "../../../hooks/useChartPreferences.ts";
 import { cn } from "../../../lib/utils.ts";
 import { ChartTypeSettingsModal } from "./ChartTypeSettingsModal.tsx";
@@ -77,11 +80,12 @@ export function SymbolAndChartTypeCapsule({
     <>
       <div className="flex items-center gap-1.5 shrink-0">
         {/* Unified Capsule (TradingView layout inspiration) */}
-        <div className="flex items-center h-9 rounded-lg bg-[#1e222d] border border-[#2a2e39] px-1 py-0.5 hover:border-[#3b4150] transition-colors shadow-sm">
+        <div className="flex items-center h-8 rounded-lg bg-card border border-border px-1 py-0.5 transition-colors">
           {/* Symbol Trigger Button */}
           <div ref={symbolSearchRef} className="relative h-full flex items-center">
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => {
                 if (onOpenSymbolSearch) {
                   onOpenSymbolSearch();
@@ -90,51 +94,54 @@ export function SymbolAndChartTypeCapsule({
                 }
               }}
               title="Search symbol (Alt+S)"
-              className="flex items-center justify-center h-full min-w-[76px] sm:min-w-[84px] px-3 py-1 rounded-md hover:bg-[#2a2e39] text-xs sm:text-sm font-bold tracking-tight text-neutral-100 hover:text-white transition-colors cursor-pointer select-none"
+              className="flex items-center justify-center h-full min-w-[76px] sm:min-w-[84px] px-3 text-xs sm:text-sm font-bold tracking-tight text-foreground select-none"
             >
               <span>{selectedSymbol}</span>
-            </button>
+            </Button>
 
             {/* Fallback Inline Search Dropdown (only when onOpenSymbolSearch is not provided) */}
             {showSymbolSearch && (
-              <div className="absolute top-full left-0 z-50 mt-1.5 w-64 bg-[#1e222d] border border-[#2a2e39] rounded-xl shadow-2xl overflow-hidden">
-                <div className="flex items-center gap-2 px-3 py-2 border-b border-[#2a2e39] bg-[#131722]">
-                  <Search className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
-                  <input
+              <div className="absolute top-full left-0 z-50 mt-1.5 w-64 bg-card border border-border rounded-lg shadow-panel overflow-hidden">
+                <div className="flex items-center gap-2 px-3 py-2 border-b border-border bg-background">
+                  <Search className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  <Input
                     autoFocus
                     placeholder="Search symbols..."
                     value={symbolFilter}
                     onChange={(e) => setSymbolFilter(e.target.value)}
-                    className="flex-1 bg-transparent text-xs text-neutral-100 placeholder:text-neutral-500 outline-none"
+                    className="h-6 flex-1 border-0 bg-transparent px-0 text-xs focus-visible:ring-0"
                   />
                   {symbolFilter && (
-                    <button
+                    <IconButton
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => setSymbolFilter("")}
-                      className="text-neutral-400 hover:text-white"
+                      aria-label="Clear search"
                     >
-                      <X className="h-3 w-3" />
-                    </button>
+                      <X />
+                    </IconButton>
                   )}
                 </div>
-                <div className="max-h-60 overflow-y-auto divide-y divide-[#131722]">
+                <div className="max-h-60 overflow-y-auto divide-y divide-border-subtle">
                   {filteredSymbols.map((s) => (
-                    <button
+                    <Button
                       type="button"
                       key={s.id || s.name}
+                      variant="ghost"
                       onClick={() => {
                         onSymbolChange(s.name);
                         setShowSymbolSearch(false);
                         setSymbolFilter("");
                       }}
                       className={cn(
-                        "w-full flex items-center justify-between px-3 py-2 text-xs hover:bg-[#2a2e39] text-left transition-colors cursor-pointer",
-                        s.name === selectedSymbol && "bg-[#2a2e39] border-l-2 border-[#2962ff]",
+                        "w-full justify-between h-auto px-3 py-2 text-xs rounded-none font-normal text-left",
+                        s.name === selectedSymbol && "bg-muted border-l-2 border-primary",
                       )}
                     >
-                      <span className="font-semibold text-neutral-100">{s.name}</span>
-                      <span className="text-neutral-400 text-[10px]">{s.category}</span>
-                    </button>
+                      <span className="font-semibold text-foreground">{s.name}</span>
+                      <span className="text-muted-foreground text-2xs">{s.category}</span>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -142,30 +149,35 @@ export function SymbolAndChartTypeCapsule({
           </div>
 
           {/* Thin Vertical Separator inside Capsule */}
-          <div className="h-4 w-px bg-[#2a2e39] mx-1" />
+          <div className="h-4 w-px bg-border mx-1" />
 
           {/* Chart Type Icon Button */}
           <div ref={chartTypeRef} className="relative h-full flex items-center">
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => setIsChartTypeOpen((prev) => !prev)}
               title={`Chart Type: ${activeOption.label}`}
-              className={`flex items-center h-full gap-1.5 px-2 py-1 rounded-md text-xs transition-colors cursor-pointer select-none ${
+              className={cn(
+                "flex items-center gap-1.5 h-full px-2 text-xs select-none",
                 isChartTypeOpen
-                  ? "bg-[#2a2e39] text-white"
-                  : "text-neutral-300 hover:text-white hover:bg-[#2a2e39]"
-              }`}
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+              )}
             >
-              <ActiveIcon className="w-4 h-4 text-neutral-300" />
+              <ActiveIcon className="text-muted-foreground" />
               <ChevronDown
-                className={`w-3 h-3 text-neutral-400 transition-transform ${isChartTypeOpen ? "rotate-180" : ""}`}
+                className={cn(
+                  "text-muted-foreground transition-transform",
+                  isChartTypeOpen && "rotate-180",
+                )}
               />
-            </button>
+            </Button>
 
             {/* Chart Visualization Dropdown (Clean, without individual gear icons) */}
             {isChartTypeOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-60 rounded-md bg-[#1e222d] border border-[#2a2e39] shadow-2xl py-1 z-50 animate-in fade-in zoom-in-95 duration-100">
-                <div className="px-2.5 py-1 text-[10px] font-semibold tracking-wider text-neutral-400 uppercase border-b border-[#2a2e39]">
+              <div className="absolute left-0 top-full mt-1.5 w-60 rounded-md bg-card border border-border shadow-panel py-1 z-50">
+                <div className="px-2.5 py-1 text-2xs font-semibold tracking-wider text-muted-foreground uppercase border-b border-border">
                   Chart Visualization
                 </div>
                 <div className="py-1">
@@ -181,21 +193,21 @@ export function SymbolAndChartTypeCapsule({
                         }}
                         className={`w-full flex items-center justify-between px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer group ${
                           isSelected
-                            ? "bg-[#2962ff]/15 text-[#2962ff] font-semibold"
-                            : "text-neutral-300 hover:bg-[#2a2e39] hover:text-white"
+                            ? "bg-accent-soft text-accent font-semibold"
+                            : "text-muted-foreground hover:bg-surface-hover hover:text-foreground"
                         }`}
                       >
                         <div className="flex items-center gap-2">
-                          <OptionIcon className="w-4 h-4 shrink-0 text-neutral-300 group-hover:text-white" />
+                          <OptionIcon className="w-4 h-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
                           <div className="flex flex-col">
                             <span>{opt.label}</span>
-                            <span className="text-[10px] text-neutral-400 font-normal leading-tight">
+                            <span className="text-2xs text-muted-foreground font-normal leading-tight">
                               {opt.description}
                             </span>
                           </div>
                         </div>
                         {isSelected && (
-                          <Check className="w-3.5 h-3.5 text-[#2962ff] shrink-0" />
+                          <Check className="w-3.5 h-3.5 text-accent shrink-0" />
                         )}
                       </div>
                     );
@@ -207,17 +219,20 @@ export function SymbolAndChartTypeCapsule({
         </div>
 
         {/* Quick Settings Gear Button before Timeframe Selector */}
-        <button
+        <IconButton
           type="button"
+          variant="outline"
+          size="lg"
           onClick={() => {
             setSettingsTab(chartType === "candles" ? "heatmap" : chartType);
             setIsSettingsOpen(true);
           }}
           title="Configure Chart Visualization Settings"
-          className="w-9 h-9 flex items-center justify-center rounded-lg text-neutral-400 hover:text-white hover:bg-[#1e222d] border border-[#2a2e39]/60 hover:border-[#2a2e39] transition-colors cursor-pointer"
+          aria-label="Configure Chart Visualization Settings"
+          className="rounded-lg"
         >
-          <Settings className="w-4 h-4" />
-        </button>
+          <Settings />
+        </IconButton>
       </div>
 
       {/* Chart Type Settings Modal */}

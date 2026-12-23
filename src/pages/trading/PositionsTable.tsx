@@ -3,6 +3,10 @@ import { X, Scissors } from "lucide-react";
 import { formatNumber, formatCurrency, formatDate, cn } from "../../lib/utils.ts";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface PositionRow {
   id: string;
@@ -34,11 +38,7 @@ export function PositionsTable({
   const [partialQty, setPartialQty] = useState("");
 
   if (positions.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
-        No open positions
-      </div>
-    );
+    return <EmptyState message="No open positions" />;
   }
 
   const handlePartialSubmit = (positionId: string, maxQty: number) => {
@@ -106,13 +106,13 @@ export function PositionsTable({
             <TableCell className="font-mono text-buy">
               {p.takeProfit ? formatNumber(p.takeProfit, 5) : "--"}
             </TableCell>
-            <TableCell className="text-muted-foreground font-mono text-[11px]">
+            <TableCell className="text-muted-foreground font-mono text-xs">
               {formatDate(p.openedAt)}
             </TableCell>
             <TableCell>
               {partialCloseId === p.id ? (
                 <div className="flex items-center gap-1.5">
-                  <input
+                  <Input
                     type="number"
                     value={partialQty}
                     onChange={(e) => setPartialQty(e.target.value)}
@@ -121,7 +121,7 @@ export function PositionsTable({
                     min={0.01}
                     max={p.quantity - 0.01}
                     step="any"
-                    className="w-16 h-6 text-xs rounded-md border border-border bg-background text-foreground px-1.5 font-mono outline-none focus:border-primary"
+                    className="w-16 h-6 px-1.5 font-mono"
                     autoFocus
                     onKeyDown={(e) => {
                       if (e.key === "Enter") handlePartialSubmit(p.id, p.quantity);
@@ -131,61 +131,67 @@ export function PositionsTable({
                       }
                     }}
                   />
-                  <button
+                  <Button
+                    variant="warning"
+                    size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
                       handlePartialSubmit(p.id, p.quantity);
                     }}
-                    className="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-400/20 text-amber-400 hover:bg-amber-400 hover:text-black transition-colors"
                   >
                     Go
-                  </button>
-                  <button
+                  </Button>
+                  <IconButton
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Cancel partial close"
                     onClick={(e) => {
                       e.stopPropagation();
                       setPartialCloseId(null);
                       setPartialQty("");
                     }}
-                    className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   >
                     <X className="h-3 w-3" />
-                  </button>
+                  </IconButton>
                 </div>
               ) : (
                 <div className="flex gap-1.5 justify-end">
                   {onModify && (
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={(e) => {
                         e.stopPropagation();
                         onModify(p);
                       }}
-                      className="px-2 py-0.5 text-[10px] font-semibold rounded bg-primary/15 text-primary hover:bg-primary hover:text-white border border-primary/30 transition-colors"
                     >
                       Modify
-                    </button>
+                    </Button>
                   )}
                   {onPartialClose && p.quantity > 1 && (
-                    <button
+                    <Button
+                      variant="warning"
+                      size="sm"
                       onClick={(e) => {
                         e.stopPropagation();
                         setPartialCloseId(p.id);
                         setPartialQty("");
                       }}
-                      className="px-2 py-0.5 text-[10px] font-semibold rounded bg-amber-400/15 text-amber-400 hover:bg-amber-400 hover:text-black border border-amber-400/30 transition-colors flex items-center gap-1"
                       title="Partial Close"
                     >
                       <Scissors className="h-3 w-3" /> Partial
-                    </button>
+                    </Button>
                   )}
-                  <button
+                  <Button
+                    variant="sell"
+                    size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
                       onClose(p.id);
                     }}
-                    className="px-2 py-0.5 text-[10px] font-semibold rounded bg-sell/15 text-sell hover:bg-sell hover:text-white border border-sell/30 transition-colors"
                   >
                     Close
-                  </button>
+                  </Button>
                 </div>
               )}
             </TableCell>

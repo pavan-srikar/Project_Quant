@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { IndicatorSettingsModal } from "../../../components/IndicatorSettingsModal.tsx";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useIndicatorSettings } from "../../../hooks/useIndicatorSettings.ts";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../../lib/indicators.ts";
 import { CUSTOM_PINE_UPDATED_EVENT, getCustomPineIndicators } from "../../../lib/pinescript";
@@ -50,15 +51,14 @@ export function BottomIndicatorsPanel({
   const fallbackSettings = { color: "#2962ff", visible: true };
 
   return (
-    <div className="h-full w-full flex flex-col bg-[#131722] relative overflow-hidden">
+    <div className="h-full w-full flex flex-col bg-background relative overflow-hidden">
       {activeBelow.length === 0 ? (
-        <div className="flex-1 min-h-[90px] w-full flex items-center justify-center p-6 text-center select-none">
-          <p className="text-xs text-neutral-400 font-medium">
-            No indicators active. Add indicators from the Indicators menu on the top toolbar.
-          </p>
-        </div>
+        <EmptyState
+          className="h-auto flex-1 min-h-[90px] select-none p-6"
+          message="No indicators active. Add indicators from the Indicators menu on the top toolbar."
+        />
       ) : (
-        <div className="flex-1 min-h-0 w-full flex flex-col divide-y divide-[#2962ff] overflow-hidden">
+        <div className="flex-1 min-h-0 w-full flex flex-col divide-y divide-border overflow-hidden">
           {activeBelow.map((type, index) => (
             <IndicatorPane
               key={type}

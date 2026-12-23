@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { MobileTradingPanelProps, Tab } from "./types";
 import { TABS } from "./types";
 import { MobileOrderTab } from "./MobileOrderTab";
@@ -50,12 +51,12 @@ export function MobileTradingPanel({
     <Tabs
       value={activeTab}
       onValueChange={(value) => setActiveTab(value as Tab)}
-      className="md:hidden flex flex-col bg-slate-900 border-t border-slate-700 safe-area-bottom"
+      className="md:hidden flex flex-col bg-background border-t border-border safe-area-bottom"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
       {/* Tab bar */}
-      <TabsList className="flex h-auto w-full items-stretch justify-start gap-0 rounded-none border-b border-slate-700 bg-transparent p-0 text-muted-foreground">
+      <TabsList className="flex h-auto w-full items-stretch justify-start gap-0 rounded-none border-b border-border bg-transparent p-0 text-muted-foreground">
         {[
           { key: "order" as const, label: "Order" },
           { key: "positions" as const, label: `Positions (${positions.length})` },
@@ -68,7 +69,7 @@ export function MobileTradingPanel({
               if (e.detail === 0) setActiveTab(tab.key);
             }}
             className={cn(
-              "flex flex-1 items-center justify-center rounded-none px-0 py-3 text-xs font-semibold uppercase tracking-wider transition text-slate-500 data-[state=active]:border-b-2 data-[state=active]:border-violet-500 data-[state=active]:bg-transparent data-[state=active]:text-violet-400 data-[state=active]:shadow-none",
+              "flex flex-1 items-center justify-center rounded-none px-0 py-3 text-xs font-semibold uppercase tracking-wider transition text-muted-foreground data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none",
             )}
           >
             {tab.label}
@@ -103,12 +104,17 @@ export function MobileTradingPanel({
       {/* ALERTS TAB */}
       {activeTab === "alerts" && (
         <div className="p-3 space-y-3">
-          <div className="text-center py-8">
-            <p className="text-slate-500 text-sm">Price alerts coming soon</p>
-            <p className="text-xs text-slate-600 mt-1">
-              Set alerts for price levels and get push notifications
-            </p>
-          </div>
+          <EmptyState
+            className="py-8"
+            message={
+              <>
+                <span className="block text-sm text-muted-foreground">Price alerts coming soon</span>
+                <span className="block text-xs text-muted-foreground mt-1">
+                  Set alerts for price levels and get push notifications
+                </span>
+              </>
+            }
+          />
         </div>
       )}
     </Tabs>

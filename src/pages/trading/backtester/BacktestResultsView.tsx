@@ -34,38 +34,38 @@ export function BacktestResultsView({ artifacts }: BacktestResultsViewProps) {
     <div className="space-y-3">
       <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
         <Card className="p-2 bg-secondary/40">
-          <div className="text-[10px] text-muted-foreground uppercase">Return</div>
+          <div className="text-2xs text-muted-foreground uppercase">Return</div>
           <div className={cn("text-xs font-mono font-bold", isPositive ? "text-buy" : "text-sell")}>
             {isPositive ? "+" : ""}
             {metrics.total_return_pct.toFixed(2)}%
           </div>
         </Card>
         <Card className="p-2 bg-secondary/40">
-          <div className="text-[10px] text-muted-foreground uppercase">Final Equity</div>
+          <div className="text-2xs text-muted-foreground uppercase">Final Equity</div>
           <div className="text-xs font-mono font-bold text-foreground">
             {formatCurrency(metrics.final_equity)}
           </div>
         </Card>
         <Card className="p-2 bg-secondary/40">
-          <div className="text-[10px] text-muted-foreground uppercase">Sharpe (√365)</div>
+          <div className="text-2xs text-muted-foreground uppercase">Sharpe (√365)</div>
           <div className="text-xs font-mono font-bold text-foreground">
             {metrics.sharpe_ratio.toFixed(2)}
           </div>
         </Card>
         <Card className="p-2 bg-secondary/40">
-          <div className="text-[10px] text-muted-foreground uppercase">Max DD</div>
+          <div className="text-2xs text-muted-foreground uppercase">Max DD</div>
           <div className="text-xs font-mono font-bold text-sell">
             -{metrics.max_drawdown_pct.toFixed(2)}%
           </div>
         </Card>
         <Card className="p-2 bg-secondary/40">
-          <div className="text-[10px] text-muted-foreground uppercase">Win Rate</div>
+          <div className="text-2xs text-muted-foreground uppercase">Win Rate</div>
           <div className="text-xs font-mono font-bold text-foreground">
             {metrics.win_rate_pct.toFixed(1)}%
           </div>
         </Card>
         <Card className="p-2 bg-secondary/40">
-          <div className="text-[10px] text-muted-foreground uppercase">Fills / Fees</div>
+          <div className="text-2xs text-muted-foreground uppercase">Fills / Fees</div>
           <div className="text-xs font-mono font-bold text-foreground">
             {metrics.total_fills} / {formatCurrency(metrics.total_fees)}
           </div>
@@ -75,7 +75,7 @@ export function BacktestResultsView({ artifacts }: BacktestResultsViewProps) {
       {eqPath && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           <Card className="p-2 bg-secondary/30">
-            <div className="text-[10px] text-muted-foreground uppercase mb-1">Equity Curve</div>
+            <div className="text-2xs text-muted-foreground uppercase mb-1">Equity Curve</div>
             <svg viewBox="0 0 280 64" className="w-full h-16 overflow-visible">
               <path
                 d={eqPath}
@@ -87,7 +87,7 @@ export function BacktestResultsView({ artifacts }: BacktestResultsViewProps) {
             </svg>
           </Card>
           <Card className="p-2 bg-secondary/30">
-            <div className="text-[10px] text-muted-foreground uppercase mb-1">Drawdown Curve</div>
+            <div className="text-2xs text-muted-foreground uppercase mb-1">Drawdown Curve</div>
             <svg viewBox="0 0 280 44" className="w-full h-12 overflow-visible">
               <path
                 d={ddPath}

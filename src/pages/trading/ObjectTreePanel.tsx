@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "../../lib/utils.ts";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import type { DrawingLine } from "./constants.ts";
 
 const TYPE_META: Record<string, { icon: LucideIcon; label: string }> = {
@@ -46,17 +48,19 @@ function RowIconButton({
   children: React.ReactNode;
 }) {
   return (
-    <button
+    <IconButton
       type="button"
+      variant="ghost"
+      size="sm"
       title={title}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
-      className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground"
+      className="h-5 w-5"
     >
       {children}
-    </button>
+    </IconButton>
   );
 }
 
@@ -85,23 +89,25 @@ function ObjectTreeRow({
   return (
     <div
       className={cn(
-        "group flex items-center gap-1.5 px-2 py-1 rounded text-xs",
-        selected ? "bg-primary/15" : "hover:bg-secondary",
+        "group flex items-center gap-1.5 px-2 py-1 rounded-sm text-xs",
+        selected ? "bg-accent-soft" : "hover:bg-surface-hover",
         (d.hidden || tfOnly) && "opacity-50",
       )}
     >
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
         onClick={() => onSelect(d)}
-        className="flex flex-1 min-w-0 items-center gap-1.5 text-left"
+        className="h-auto min-w-0 flex-1 justify-start gap-1.5 px-0 py-0 text-left text-xs font-normal hover:bg-transparent"
       >
         <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: d.color }} />
         <Icon className="h-3 w-3 shrink-0 text-muted-foreground" />
         <span className="flex-1 truncate">
           {meta.label} {d.price.toFixed(pipDigits)}
-          {tfOnly && <span className="ml-1 text-[9px] text-muted-foreground">({d.createdTf})</span>}
+          {tfOnly && <span className="ml-1 text-2xs text-muted-foreground">({d.createdTf})</span>}
         </span>
-      </button>
+      </Button>
       <div className="hidden group-hover:flex items-center">
         <RowIconButton title="Bring to front" onClick={() => onReorder(d, "front")}>
           <ArrowUpToLine className="h-3 w-3" />
@@ -142,16 +148,18 @@ export function ObjectTreePanel({
   onClose,
 }: ObjectTreePanelProps) {
   return (
-    <div className="absolute top-2 right-2 bottom-10 z-20 w-60 flex flex-col rounded-lg bg-card border border-border shadow-xl">
+    <div className="absolute top-2 right-2 bottom-10 z-20 w-60 flex flex-col rounded-lg bg-card border border-border shadow-panel">
       <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-border">
         <span className="text-xs font-semibold">Objects ({drawings.length})</span>
-        <button
+        <IconButton
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={onClose}
-          className="p-1 rounded hover:bg-secondary text-muted-foreground"
+          className="h-5 w-5"
         >
           <X className="h-3.5 w-3.5" />
-        </button>
+        </IconButton>
       </div>
       <div className="flex-1 overflow-y-auto p-1 space-y-0.5">
         {drawings.length === 0 ? (

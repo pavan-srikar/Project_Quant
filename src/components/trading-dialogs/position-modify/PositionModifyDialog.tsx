@@ -12,6 +12,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/icon-button";
 import type { PositionModifyDialogProps } from "./types";
 import { ModifyTpSlTab } from "./ModifyTpSlTab";
 import { PartialCloseTab } from "./PartialCloseTab";
@@ -152,7 +153,7 @@ export function PositionModifyDialog({
     >
       <DialogContent
         hideClose
-        className="max-w-md gap-0 overflow-hidden rounded-xl bg-background p-0"
+        className="max-w-md gap-0 overflow-hidden rounded-lg bg-background p-0"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border bg-secondary px-5 py-3.5">
@@ -175,32 +176,29 @@ export function PositionModifyDialog({
               <DialogTitle className="text-sm font-bold text-foreground">
                 Modify {position.symbolName}
               </DialogTitle>
-              <DialogDescription className="text-[11px] text-muted-foreground">
+              <DialogDescription className="text-xs text-muted-foreground">
                 {position.side} {position.quantity} @ {formatNumber(position.entryPrice, 5)}
               </DialogDescription>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <IconButton variant="ghost" size="md" onClick={onClose} aria-label="Close">
+            <X />
+          </IconButton>
         </div>
 
         {/* Current Status */}
         <div className="grid grid-cols-3 gap-3 border-b border-border bg-background px-5 py-3 text-center">
           <div>
-            <div className="text-[10px] font-semibold uppercase text-muted-foreground">Current</div>
-            <div className="font-mono text-sm font-bold text-foreground">
+            <div className="text-2xs font-semibold uppercase text-muted-foreground">Current</div>
+            <div className="font-mono text-sm font-bold tabular-nums text-foreground">
               {formatNumber(currentPrice, 5)}
             </div>
           </div>
           <div>
-            <div className="text-[10px] font-semibold uppercase text-muted-foreground">P&L</div>
+            <div className="text-2xs font-semibold uppercase text-muted-foreground">P&L</div>
             <div
               className={cn(
-                "font-mono text-sm font-bold",
+                "font-mono text-sm font-bold tabular-nums",
                 (position.unrealizedPnl || 0) >= 0 ? "text-success" : "text-destructive",
               )}
             >
@@ -210,10 +208,10 @@ export function PositionModifyDialog({
           </div>
           {instrumentType === "FOREX" && (
             <div>
-              <div className="text-[10px] font-semibold uppercase text-muted-foreground">Pips</div>
+              <div className="text-2xs font-semibold uppercase text-muted-foreground">Pips</div>
               <div
                 className={cn(
-                  "font-mono text-sm font-bold",
+                  "font-mono text-sm font-bold tabular-nums",
                   pnlPerUnit >= 0 ? "text-success" : "text-destructive",
                 )}
               >
@@ -230,7 +228,7 @@ export function PositionModifyDialog({
               <WifiOff className="h-3.5 w-3.5" />
               Data Feed Disconnected
             </div>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Modifications disabled until connection is restored
             </p>
           </div>

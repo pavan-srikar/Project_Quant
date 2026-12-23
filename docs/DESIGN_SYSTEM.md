@@ -16,7 +16,7 @@ Reuse is not taste here — it is the rule from `AGENTS.md` §6 ("Match the exis
 
 ### `Button` — `@/components/ui/button`
 - Variants: `default`, `destructive`, `outline`, `secondary`, `ghost`, `link`, `buy`, `sell`, `success`, `warning`.
-- Sizes: `default` (h-9), `sm` (h-7), `lg` (h-10), `icon` (h-8 w-8).
+- Sizes: `default` (h-8), `sm` (h-7), `lg` (h-9), `icon` (h-7 w-7).
 - Extra props: `loading` (spins + disables), `asChild` (render as `<a>`/`<Link>`), plus all native button attributes.
 - Also exports `buttonVariants` for styling non-button elements with the same look.
 - Use for: every clickable action, including icon-only (`size="icon"`), buy/sell actions (`variant="buy"` / `"sell"`).
@@ -87,6 +87,18 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 - Exports: `Popover`, `PopoverTrigger`, `PopoverContent`, `PopoverAnchor`. `PopoverContent` renders in a portal (`z-50 w-72 rounded-md border border-border bg-card p-3 text-xs shadow-md`) and accepts `align`, `side`, `sideOffset`, `className`.
 - Use for anchored floating panels (e.g. the color picker flyout). Radix handles outside-click and Escape.
 
+### `IconButton` — `@/components/ui/icon-button`
+- Icon-only button: variants `ghost` (default), `outline`, `secondary`, `destructive`; sizes `sm` (h-6), `md` (h-7), `lg` (h-8). Boolean `active` prop applies the armed state (`bg-accent-soft text-accent`). Pass `aria-label`/`title` + a lucide icon child.
+
+### `Toolbar` — `@/components/ui/toolbar`
+- `Toolbar` (h-9 flex row, `bg-panel`, border-b), `ToolbarGroup` (flex gap-1), `ToolbarSeparator` (1px vertical rule). Compose toolbar rows from these + `IconButton`/`Button` (sm).
+
+### `PanelHeader` — `@/components/ui/panel-header`
+- `PanelHeader` renders the standard panel header row (h-8, `bg-panel-header`, title left / `actions` right). Pass `title` and `actions`; do not hand-build header rows.
+
+### `EmptyState` — `@/components/ui/empty-state`
+- `EmptyState` renders the standard centered muted empty/loading message with optional `icon` and `message`.
+
 ### Known gaps (no primitive yet)
 All planned primitives are in place. If something is genuinely missing and used **in two or more places**, create it in `src/components/ui/` (see §5). For a single-use one-off, keep it local to the feature folder.
 
@@ -106,19 +118,28 @@ All colors come from CSS variables in `src/styles/theme.css`, exposed as Tailwin
 | Need | Use class / token |
 | :--- | :--- |
 | Page background / ink | `bg-background`, `text-foreground` |
+| Chrome / sidebar / toolbar surface | `bg-panel` |
+| Panel header row | `bg-panel-header` |
 | Card or panel surface | `bg-card`, `text-card-foreground` |
 | Secondary surface | `bg-secondary`, `text-secondary-foreground` |
 | Muted surface / border | `bg-muted`, `text-muted-foreground`, `border-border` |
+| Subtle divider | `border-border-subtle` |
+| Row / control hover | `bg-surface-hover` |
+| Armed / soft-primary surface | `bg-accent-soft` + `text-accent` |
 | Primary action / accent | `bg-primary`, `text-primary-foreground`, `text-accent` |
 | Positive / bullish | `bg-buy`, `text-success` (`--buy`, `--success`) |
 | Negative / bearish | `bg-sell`, `text-destructive` (`--sell`, `--destructive`) |
 | Warning | `bg-warning`, `text-warning` |
 | Focus ring | `ring-ring` |
-| Radius | `rounded-lg` / `rounded-md` / `rounded-sm` (derived from `--radius`) |
-| Font | default `font-sans` (Inter); `font-mono` for prices/numbers |
+| Radius | `rounded-lg` (6px) / `rounded-md` (4px) / `rounded-sm` (2px) from `--radius` |
+| Shadow | `shadow-panel` (floating surfaces) / `shadow-glow` (armed glow) / `shadow-sm` (cards) |
+| Type scale | `text-2xs` 10 / `text-xs` 12 / `text-sm` 13 / `text-base` 14 / `text-lg` 16 |
+| Control heights | `h-7` 28 (toolbar/rows/sm) · `h-8` 32 (default) · `h-9` 36 (large) |
+| Font | `font-sans` = Geist Variable; `font-mono` = JetBrains Mono Variable for prices/numbers |
 
 Rules:
-- **No raw hex or arbitrary color values** (e.g. `bg-[#1e222d]`) in new code. Legacy hardcoded colors exist in old files; do not copy them. If a token is genuinely missing, add it to `theme.css` (both `:root` and `.light`) and `tailwind.config.js`, then use the token.
+- **No raw hex or arbitrary color values** (`bg-[#1e222d]`, `text-neutral-400`, `text-[11px]`, `rounded-xl`, `shadow-2xl`) anywhere. Legacy hardcoded colors are slop — replace with tokens. If a token is genuinely missing, add it to `theme.css` (both `:root` and `.light`) and `tailwind.config.js`, then use the token.
+- Numeric cells use `font-mono` + `tabular-nums` (Table primitive applies `tabular-nums` by default).
 - Buy/sell/PnL semantics always use `buy`/`sell`/`success`/`destructive` tokens — never green/red Tailwind defaults.
 - Size and spacing conventions: compact terminal density. Toolbar controls `h-7`–`h-8`, panels `text-xs`–`text-sm`, section padding `p-3`/`p-4`, gaps `gap-1`–`gap-2`.
 

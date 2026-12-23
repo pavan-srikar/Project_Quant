@@ -89,7 +89,7 @@ export function OrderConfirmDialog({
         if (!open) onCancel();
       }}
     >
-      <DialogContent className="max-w-sm gap-0 overflow-hidden rounded-xl bg-background p-0">
+      <DialogContent className="max-w-sm gap-0 overflow-hidden rounded-lg bg-background p-0">
         <div
           className={cn(
             "flex items-center justify-between border-b px-5 py-3.5 pr-10",
@@ -109,7 +109,7 @@ export function OrderConfirmDialog({
           <DialogDescription className="sr-only">
             Review and confirm your {order.side.toLowerCase()} order
           </DialogDescription>
-          <span className="rounded border border-border bg-secondary px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="rounded-sm border border-border bg-secondary px-2 py-0.5 font-mono text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             {order.type}
           </span>
         </div>
@@ -153,18 +153,16 @@ export function OrderConfirmDialog({
         <div className="flex gap-2.5 border-t border-border bg-secondary px-5 py-3.5">
           <Button
             variant="outline"
-            className="h-9 flex-1 rounded-lg border-border bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+            size="lg"
+            className="flex-1 text-muted-foreground"
             onClick={onCancel}
           >
             Cancel
           </Button>
           <Button
-            className={cn(
-              "h-9 flex-1 rounded-lg text-xs font-bold shadow-md transition-all",
-              order.side === "BUY"
-                ? "bg-buy text-background hover:bg-buy/90"
-                : "bg-sell text-destructive-foreground hover:bg-sell/90",
-            )}
+            variant={order.side === "BUY" ? "buy" : "sell"}
+            size="lg"
+            className="flex-1 font-bold"
             onClick={onConfirm}
             loading={loading}
             disabled={loading}
@@ -195,13 +193,13 @@ function Row({
       <span className="text-xs text-muted-foreground">{label}</span>
       <span
         className={cn(
-          "font-mono text-xs text-foreground",
+          "font-mono text-xs tabular-nums text-foreground",
           valueClass,
           bold && "text-sm font-semibold text-foreground",
         )}
       >
         {value}
-        {extra && <span className="ml-1 text-[10px] opacity-80">{extra}</span>}
+        {extra && <span className="ml-1 text-2xs opacity-80">{extra}</span>}
       </span>
     </div>
   );

@@ -18,7 +18,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
       {type === "RSI" && (
         <>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">Period / Length</label>
+            <label className="text-foreground font-medium">Period / Length</label>
             <NumberStepper
               value={draft.period ?? 14}
               min={1}
@@ -28,7 +28,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
             />
           </div>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">Overbought Level</label>
+            <label className="text-foreground font-medium">Overbought Level</label>
             <NumberStepper
               value={draft.overbought ?? 70}
               min={50}
@@ -38,7 +38,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
             />
           </div>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">Oversold Level</label>
+            <label className="text-foreground font-medium">Oversold Level</label>
             <NumberStepper
               value={draft.oversold ?? 30}
               min={0}
@@ -54,7 +54,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
       {type === "MACD" && (
         <>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">Fast Length</label>
+            <label className="text-foreground font-medium">Fast Length</label>
             <NumberStepper
               value={draft.fast ?? 12}
               min={1}
@@ -64,7 +64,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
             />
           </div>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">Slow Length</label>
+            <label className="text-foreground font-medium">Slow Length</label>
             <NumberStepper
               value={draft.slow ?? 26}
               min={1}
@@ -74,7 +74,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
             />
           </div>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">Signal Smoothing</label>
+            <label className="text-foreground font-medium">Signal Smoothing</label>
             <NumberStepper
               value={draft.signal ?? 9}
               min={1}
@@ -92,7 +92,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
       {/* SMA, ATR, CCI, WR Inputs */}
       {(type === "SMA" || type === "ATR" || type === "CCI" || type === "WR") && (
         <div className="flex items-center justify-between">
-          <label className="text-neutral-300 font-medium">Period / Length</label>
+          <label className="text-foreground font-medium">Period / Length</label>
           <NumberStepper
             value={draft.period ?? (type === "ATR" || type === "WR" ? 14 : 20)}
             min={1}
@@ -107,7 +107,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
       {type === "BOLL" && (
         <>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">Period / Length</label>
+            <label className="text-foreground font-medium">Period / Length</label>
             <NumberStepper
               value={draft.period ?? 20}
               min={1}
@@ -117,7 +117,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
             />
           </div>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">StdDev Multiplier</label>
+            <label className="text-foreground font-medium">StdDev Multiplier</label>
             <NumberStepper
               value={draft.stdDev ?? 2}
               min={0.5}
@@ -133,7 +133,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
       {type === "STOCH" && (
         <>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">%K Period</label>
+            <label className="text-foreground font-medium">%K Period</label>
             <NumberStepper
               value={draft.kPeriod ?? 14}
               min={1}
@@ -143,7 +143,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
             />
           </div>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">%D Smoothing</label>
+            <label className="text-foreground font-medium">%D Smoothing</label>
             <NumberStepper
               value={draft.dPeriod ?? 3}
               min={1}
@@ -153,7 +153,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
             />
           </div>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">Overbought Level</label>
+            <label className="text-foreground font-medium">Overbought Level</label>
             <NumberStepper
               value={draft.overbought ?? 80}
               min={50}
@@ -163,7 +163,7 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
             />
           </div>
           <div className="flex items-center justify-between">
-            <label className="text-neutral-300 font-medium">Oversold Level</label>
+            <label className="text-foreground font-medium">Oversold Level</label>
             <NumberStepper
               value={draft.oversold ?? 20}
               min={0}
@@ -177,14 +177,14 @@ export function IndicatorInputsTab({ type, draft, setDraft }: IndicatorInputsTab
 
       {/* VWAP Inputs */}
       {type === "VWAP" && (
-        <div className="p-3 rounded-lg bg-[#131722] text-neutral-400 leading-relaxed">
+        <div className="p-3 rounded-lg bg-background text-muted-foreground leading-relaxed">
           Volume Weighted Average Price is dynamically calculated based on continuous intraday price and volume distributions.
         </div>
       )}
 
       {/* Volume Inputs */}
       {type === "VOL" && (
-        <div className="p-3 rounded-lg bg-[#131722] text-neutral-400 leading-relaxed">
+        <div className="p-3 rounded-lg bg-background text-muted-foreground leading-relaxed">
           Displays real-time and historical bar trading volume as color-coded histograms at the bottom of the chart.
         </div>
       )}

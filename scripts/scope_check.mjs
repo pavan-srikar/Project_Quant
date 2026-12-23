@@ -11,7 +11,7 @@
  *
  * Usage (from repo root): node scripts/scope_check.mjs
  */
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -118,6 +118,20 @@ const files = gitFiles();
 if (files.length === 0) {
   console.log("No changes in working tree. Nothing to scope.");
   process.exit(0);
+}
+
+// Design-system regression guard: banned vibecoded classes anywhere in src/.
+const forbidden = spawnSync(
+  process.execPath,
+  [path.join(ROOT, "scripts", "forbidden-classes.mjs")],
+  { cwd: ROOT, encoding: "utf8" },
+);
+if (forbidden.stdout) console.log(forbidden.stdout.trimEnd());
+if (forbidden.status !== 0) {
+  console.error(
+    "\nFORBIDDEN UI CLASSES FOUND — replace with tokens/primitives (docs/DESIGN_SYSTEM.md §3).",
+  );
+  process.exit(1);
 }
 
 const touched = new Map();

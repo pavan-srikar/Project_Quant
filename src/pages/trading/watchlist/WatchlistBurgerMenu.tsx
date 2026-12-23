@@ -7,6 +7,7 @@ import { RibbonFlagIcon } from "./RibbonFlagIcon";
 import { WatchlistNameEditor } from "./WatchlistNameEditor";
 import type { ActiveTab } from "./types";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -77,9 +78,9 @@ export function WatchlistBurgerMenu({ activeTab, setActiveTab }: WatchlistBurger
             if (e.detail === 0) handleOpenChange(!showMenu);
           }}
           className={cn(
-            "h-8 w-8 shrink-0 rounded-xl border shadow-sm transition-all",
+            "h-8 w-8 shrink-0 rounded-md border transition-colors",
             showMenu
-              ? "border-primary bg-primary text-primary-foreground shadow-md ring-2 ring-primary/25"
+              ? "border-primary bg-primary text-primary-foreground shadow-glow ring-2 ring-primary/25"
               : "border-border bg-secondary text-muted-foreground hover:border-ring hover:bg-secondary/80 hover:text-foreground",
           )}
         >
@@ -91,25 +92,25 @@ export function WatchlistBurgerMenu({ activeTab, setActiveTab }: WatchlistBurger
       <DropdownMenuContent
         align="start"
         sideOffset={8}
-        className="flex w-72 flex-col gap-2.5 rounded-2xl p-3 shadow-xl"
+        className="flex w-72 flex-col gap-2.5 rounded-lg p-3 shadow-panel"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border pb-2">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-foreground">
+            <span className="text-xs font-bold uppercase tracking-wider text-foreground">
               Watchlists
             </span>
-            <span className="rounded-md border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] leading-none text-secondary-foreground">
+            <span className="rounded-sm border border-border bg-secondary px-1.5 py-0.5 font-mono text-2xs leading-none text-secondary-foreground">
               {watchlists.length}
             </span>
           </div>
-          <button
+          <IconButton
             type="button"
+            size="sm"
             onClick={() => handleOpenChange(false)}
-            className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             <X className="h-3.5 w-3.5" />
-          </button>
+          </IconButton>
         </div>
 
         {/* Watchlist Items list */}
@@ -142,9 +143,9 @@ export function WatchlistBurgerMenu({ activeTab, setActiveTab }: WatchlistBurger
                   handleOpenChange(false);
                 }}
                 className={cn(
-                  "group flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-xs transition-all",
+                  "group flex cursor-pointer items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs transition-colors",
                   isSelected
-                    ? "border-primary/60 bg-primary/20 text-foreground shadow-sm"
+                    ? "border-primary bg-accent-soft text-accent"
                     : "border-border bg-secondary/50 text-foreground hover:border-ring hover:bg-secondary",
                 )}
               >
@@ -160,42 +161,43 @@ export function WatchlistBurgerMenu({ activeTab, setActiveTab }: WatchlistBurger
 
                 <div className="flex shrink-0 items-center gap-1">
                   <div className="flex items-center gap-0.5 opacity-45 transition-opacity group-hover:opacity-100">
-                    <button
+                    <IconButton
                       type="button"
+                      size="sm"
                       data-testid={`rename-watchlist-${wl.id}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         setEditingId(wl.id);
                         setRenameText(wl.name);
                       }}
-                      className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
                       title="Rename watchlist"
                     >
                       <Edit2 className="h-3 w-3" />
-                    </button>
+                    </IconButton>
 
                     {watchlists.length > 1 && (
-                      <button
+                      <IconButton
                         type="button"
+                        size="sm"
+                        variant="destructive"
                         data-testid={`delete-watchlist-${wl.id}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           deleteWatchlist(wl.id);
                           toast.success("Watchlist", `Deleted watchlist "${wl.name}"`);
                         }}
-                        className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-destructive"
                         title="Delete watchlist"
                       >
                         <Trash2 className="h-3 w-3" />
-                      </button>
+                      </IconButton>
                     )}
                   </div>
 
                   <span
                     className={cn(
-                      "rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none",
+                      "rounded-sm px-1.5 py-0.5 font-mono text-2xs font-semibold leading-none",
                       isSelected
-                        ? "bg-primary/30 text-primary-foreground"
+                        ? "bg-primary text-primary-foreground"
                         : "bg-secondary text-secondary-foreground",
                     )}
                   >
@@ -219,40 +221,43 @@ export function WatchlistBurgerMenu({ activeTab, setActiveTab }: WatchlistBurger
             onCancel={() => setIsCreating(false)}
           />
         ) : (
-          <button
+          <Button
             type="button"
+            variant="outline"
             data-testid="create-watchlist-trigger"
             onClick={() => setIsCreating(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/60 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition-all hover:border-primary hover:bg-primary/20"
+            className="w-full gap-2 border-dashed border-primary/60 bg-accent-soft text-accent hover:border-primary hover:bg-accent-soft"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Create New Watchlist</span>
-          </button>
+          </Button>
         )}
 
         {/* Quick info / Flagged filter footer */}
         <div className="border-t border-border pt-2">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               setActiveTab("flagged");
               handleOpenChange(false);
             }}
             className={cn(
-              "flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[11px] transition-colors",
+              "w-full justify-between px-2 text-xs",
               activeTab === "flagged"
-                ? "border border-primary/50 bg-primary/20 text-foreground"
-                : "text-muted-foreground hover:bg-secondary/75 hover:text-foreground",
+                ? "border border-primary bg-accent-soft text-accent"
+                : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
             )}
           >
             <span className="flex items-center gap-1.5 font-medium">
               <RibbonFlagIcon className="h-3.5 w-3.5 text-destructive" filled />
               <span>Flagged items</span>
             </span>
-            <span className="rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-foreground">
+            <span className="rounded-sm bg-secondary px-1.5 py-0.5 font-mono text-2xs font-semibold leading-none text-foreground">
               {flaggedSymbols.length}
             </span>
-          </button>
+          </Button>
         </div>
       </DropdownMenuContent>
     </DropdownMenu>

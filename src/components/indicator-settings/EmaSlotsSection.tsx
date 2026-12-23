@@ -1,6 +1,7 @@
 import React from "react";
 import type { IndicatorSettings, EmaSlotConfig } from "../../hooks/useIndicatorSettings.ts";
 import { ColorPicker } from "../color-picker/ColorPicker";
+import { Input } from "@/components/ui/input";
 
 export interface EmaSlotsSectionProps {
   draft: IndicatorSettings;
@@ -31,31 +32,33 @@ export function EmaSlotsSection({ draft, setDraft }: EmaSlotsSectionProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-400 px-1">
+      <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground px-1">
         <span>Exponential Moving Averages</span>
-        <span className="text-[10px] text-neutral-500">Up to 5 EMAs</span>
+        <span className="text-2xs text-muted-foreground">Up to 5 EMAs</span>
       </div>
-      <div className="space-y-2 bg-[#131722] p-2.5 rounded-xl border border-[#2a2e39]">
+      <div className="space-y-2 bg-background p-2.5 rounded-lg border border-border">
         {slots.map((slot, idx) => (
           <div
             key={idx}
-            className="flex items-center gap-2 justify-between py-1 border-b border-[#2a2e39]/50 last:border-0"
+            className="flex items-center gap-2 justify-between py-1 border-b border-border/50 last:border-0"
           >
             <label className="flex items-center gap-2 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={slot.enabled}
                 onChange={(e) => updateSlot(idx, { enabled: e.target.checked })}
-                className="rounded bg-[#1e222d] border-[#2a2e39] text-[#2962ff] focus:ring-0 focus:ring-offset-0 w-3.5 h-3.5 cursor-pointer"
+                className="rounded-sm bg-input border-border text-primary focus:ring-0 focus:ring-offset-0 w-3.5 h-3.5 cursor-pointer"
               />
-              <span className={`text-xs font-medium ${slot.enabled ? "text-white" : "text-neutral-500"}`}>
+              <span
+                className={`text-xs font-medium ${slot.enabled ? "text-foreground" : "text-muted-foreground"}`}
+              >
                 EMA {idx + 1}
               </span>
             </label>
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-neutral-400">Length</span>
-                <input
+                <span className="text-xs text-muted-foreground">Length</span>
+                <Input
                   type="number"
                   min={1}
                   max={500}
@@ -64,7 +67,7 @@ export function EmaSlotsSection({ draft, setDraft }: EmaSlotsSectionProps) {
                   onChange={(e) =>
                     updateSlot(idx, { period: Math.max(1, parseInt(e.target.value, 10) || 1) })
                   }
-                  className="w-16 px-2 py-1 rounded bg-[#1e222d] border border-[#2a2e39] text-white font-mono text-xs focus:outline-none focus:border-[#2962ff] disabled:opacity-40"
+                  className="w-16 font-mono disabled:opacity-40"
                 />
               </div>
               <div className="flex items-center">

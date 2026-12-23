@@ -1,4 +1,7 @@
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { Position } from "./types";
 
 export interface PartialCloseTabProps {
@@ -25,15 +28,13 @@ export function PartialCloseTab({
   return (
     <>
       <div>
-        <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
-          Close Volume ({unitLabel})
-        </label>
-        <input
+        <Label className="font-bold tracking-wider">Close Volume ({unitLabel})</Label>
+        <Input
           type="number"
           value={partialQty}
           onChange={(e) => setPartialQty(e.target.value)}
           placeholder={`Max: ${position.quantity}`}
-          className="w-full mt-1 text-sm font-mono rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-100 px-3 py-2 outline-none focus:border-[#2962ff] transition-colors"
+          className="mt-1 font-mono"
           step={isFutures ? "1" : "0.01"}
           min={isFutures ? "1" : "0.01"}
           max={position.quantity}
@@ -49,28 +50,33 @@ export function PartialCloseTab({
             : Math.min(position.quantity, Math.max(0.01, Math.round(rawAmt * 100) / 100));
           const displayAmt = isFutures ? String(amt) : amt.toFixed(2);
           return (
-            <button
+            <Button
               key={pct}
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setPartialQty(displayAmt)}
               className={cn(
-                "text-[10px] py-2 rounded-lg border transition-colors font-medium",
+                "h-auto flex-col gap-0.5 rounded-md py-2 text-2xs font-medium",
                 Math.abs(parseFloat(partialQty) - amt) < 1e-9
-                  ? "bg-[#2962ff]/15 text-[#2962ff] border-[#2962ff]/40 font-bold"
-                  : "bg-[#1e222d] border-[#2a2e39] text-neutral-400 hover:text-neutral-200 hover:bg-[#2a2e39]",
+                  ? "bg-accent-soft text-accent border-primary/40 font-bold"
+                  : "text-muted-foreground",
               )}
             >
               {pct}%
-              <div className="text-[9px] text-neutral-500 font-mono">
+              <div className="text-2xs text-muted-foreground font-mono tabular-nums">
                 {displayAmt}
               </div>
-            </button>
+            </Button>
           );
         })}
       </div>
 
-      <button
+      <Button
         type="button"
-        className="w-full h-10 rounded-lg bg-[#f6465d] hover:bg-[#f6465d]/90 text-white font-bold text-xs shadow-lg shadow-[#f6465d]/20 transition-all disabled:opacity-50"
+        variant="sell"
+        size="lg"
+        className="w-full font-bold"
         onClick={onPartialClose}
         disabled={saving || !partialQty || !isFeedConnected}
       >
@@ -79,7 +85,7 @@ export function PartialCloseTab({
           : !isFeedConnected
             ? "Disconnected"
             : `Close ${partialQty || "?"} ${unitLabel}`}
-      </button>
+      </Button>
     </>
   );
 }

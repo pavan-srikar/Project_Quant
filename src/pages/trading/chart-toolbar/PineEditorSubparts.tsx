@@ -6,6 +6,7 @@ import {
   runPineTSDetailed,
 } from "../../../lib/pinescript";
 import { cn } from "../../../lib/utils.ts";
+import { Button } from "@/components/ui/button";
 
 export interface EditorConsoleEntry {
   kind: "info" | "ok" | "warn" | "error";
@@ -63,29 +64,38 @@ export function PineEditorFooter({
   onSave: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between px-5 py-3 border-t border-[#2a2e39] bg-[#171b26]">
-      <span className="text-[11px] text-neutral-400">{inputCount} user input(s) configured</span>
+    <div className="flex items-center justify-between px-5 py-3 border-t border-border bg-panel-header">
+      <span className="text-xs text-muted-foreground">{inputCount} user input(s) configured</span>
       <div className="flex items-center gap-2">
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={onTestRun}
           disabled={!hasCode || isTesting}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2a2e39] hover:bg-[#363a45] disabled:opacity-50 text-neutral-200 font-medium transition-colors text-xs"
+          className="gap-1.5 text-foreground"
         >
-          <FlaskConical className="h-3.5 w-3.5 text-[#4fa3f7]" />
+          <FlaskConical className="h-3.5 w-3.5 text-primary" />
           {isTesting ? "Running..." : "Test Run"}
-        </button>
-        <button onClick={onClose} className="px-3.5 py-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-[#2a2e39] font-medium transition-colors text-xs">
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onClose}
+          className="text-foreground hover:bg-accent-soft hover:text-foreground"
+        >
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="default"
+          size="sm"
           onClick={onSave}
           disabled={!hasOutputs}
-          className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#2962ff] hover:bg-[#1e53e5] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold transition-colors text-xs shadow-lg shadow-[#2962ff]/20"
+          className="gap-1.5 font-semibold shadow-glow"
         >
           <Play className="h-3.5 w-3.5 fill-current" />
           {isEditing ? "Save & Apply Changes" : "Save & Add Indicator"}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -158,12 +168,12 @@ export function PineCodeEditor({
   };
 
   return (
-    <div className="rounded-xl border border-[#2a2e39] bg-[#131722] overflow-hidden shadow-inner">
+    <div className="rounded-lg border border-border bg-background overflow-hidden">
       <div className="flex h-64">
         <div
           ref={gutterRef}
           aria-hidden="true"
-          className="w-10 shrink-0 py-2.5 pr-2 text-right font-mono text-[11px] leading-relaxed text-neutral-500 bg-[#0f131d] border-r border-[#2a2e39] select-none overflow-hidden"
+          className="w-10 shrink-0 py-2.5 pr-2 text-right font-mono text-xs leading-relaxed text-muted-foreground bg-muted border-r border-border select-none overflow-hidden"
         >
           {Array.from({ length: lineCount }, (_, i) => (
             <div key={i}>{i + 1}</div>
@@ -184,17 +194,17 @@ export function PineCodeEditor({
           onKeyDown={handleKeyDown}
           spellCheck={false}
           wrap="off"
-          className="flex-1 h-full font-mono text-[11px] px-3 py-2.5 bg-transparent text-neutral-100 focus:outline-none resize-none leading-relaxed overflow-auto"
+          className="flex-1 h-full font-mono text-xs px-3 py-2.5 bg-transparent text-foreground focus:outline-none resize-none leading-relaxed overflow-auto"
           placeholder="//@version=5&#10;indicator('My Indicator', overlay=true)&#10;plot(close, 'Price')"
         />
       </div>
-      <div className="flex items-center justify-between px-3 py-1 bg-[#0f131d] border-t border-[#2a2e39] text-[10px] text-neutral-400 font-mono">
+      <div className="flex items-center justify-between px-3 py-1 bg-muted border-t border-border text-2xs text-muted-foreground font-mono">
         <span>
           Line {cursorPos.line}, Col {cursorPos.col}
         </span>
         <span className="flex items-center gap-2">
           <span>Ctrl+S test · Ctrl+Enter apply</span>
-          <span className="text-[#4fa3f7]">{versionLabel}</span>
+          <span className="text-primary">{versionLabel}</span>
         </span>
       </div>
     </div>
@@ -203,9 +213,9 @@ export function PineCodeEditor({
 
 export function PineEditorConsole({ entries }: { entries: EditorConsoleEntry[] }) {
   return (
-    <div className="rounded-xl border border-[#2a2e39] bg-[#0f131d] px-3 py-2 max-h-24 overflow-y-auto font-mono text-[11px] space-y-1">
+    <div className="rounded-lg border border-border bg-muted px-3 py-2 max-h-24 overflow-y-auto font-mono text-xs space-y-1">
       {entries.length === 0 ? (
-        <div className="text-neutral-500 flex items-center gap-1.5">
+        <div className="text-muted-foreground flex items-center gap-1.5">
           <BookOpen className="h-3 w-3 shrink-0" />
           <span>Console ready — click Test Run (Ctrl+S) to validate in the Pine worker.</span>
         </div>
@@ -216,15 +226,15 @@ export function PineEditorConsole({ entries }: { entries: EditorConsoleEntry[] }
             className={cn(
               "flex items-start gap-2",
               entry.kind === "error"
-                ? "text-red-400"
+                ? "text-destructive"
                 : entry.kind === "warn"
-                  ? "text-amber-300"
+                  ? "text-warning"
                   : entry.kind === "ok"
-                    ? "text-emerald-400"
-                    : "text-neutral-300",
+                    ? "text-success"
+                    : "text-foreground",
             )}
           >
-            <span className="text-neutral-500 shrink-0">{entry.ts}</span>
+            <span className="text-muted-foreground shrink-0">{entry.ts}</span>
             <span className="break-words">{entry.text}</span>
           </div>
         ))

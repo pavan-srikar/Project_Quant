@@ -1,6 +1,8 @@
 import { formatNumber, formatDate, cn } from "../../lib/utils.ts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface OrderRow {
   id: string;
@@ -28,11 +30,7 @@ export function OrdersTable({
   onSelectSymbol?: (symbolName: string) => void;
 }) {
   if (orders.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
-        No pending orders
-      </div>
-    );
+    return <EmptyState message="No pending orders" />;
   }
 
   return (
@@ -96,31 +94,33 @@ export function OrdersTable({
                 {o.status}
               </Badge>
             </TableCell>
-            <TableCell className="text-muted-foreground font-mono text-[11px]">
+            <TableCell className="text-muted-foreground font-mono text-xs">
               {formatDate(o.createdAt)}
             </TableCell>
             <TableCell>
               <div className="flex gap-1.5 justify-end">
                 {onModify && (
-                  <button
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
                       onModify(o);
                     }}
-                    className="px-2 py-0.5 text-[10px] font-semibold rounded bg-primary/15 text-primary hover:bg-primary hover:text-primary-foreground border border-primary/30 transition-colors"
                   >
                     Modify
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
+                  variant="sell"
+                  size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     onCancel(o.id);
                   }}
-                  className="px-2 py-0.5 text-[10px] font-semibold rounded bg-sell/15 text-sell hover:bg-sell hover:text-destructive-foreground border border-sell/30 transition-colors"
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
             </TableCell>
           </TableRow>

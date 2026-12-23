@@ -1,5 +1,5 @@
 import { CandlestickChart, FlaskConical } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils.ts";
 import type { WorkspaceMode } from "./useWorkspaceMode.ts";
 
@@ -36,23 +36,21 @@ export function LeftSidebar({ mode, onSelectMode }: LeftSidebarProps) {
       {ITEMS.map(({ mode: itemMode, label, hint, Icon, testId }) => {
         const active = mode === itemMode;
         return (
-          <Button
+          <IconButton
             key={itemMode}
             type="button"
-            size="icon"
-            variant={active ? "secondary" : "ghost"}
+            size="lg"
+            variant="ghost"
+            active={active}
             onClick={() => onSelectMode(itemMode)}
             aria-label={label}
             aria-pressed={active}
             title={hint}
             data-testid={testId}
-            className={cn(
-              "h-8 w-8 rounded-md",
-              active && "bg-primary/15 text-primary ring-1 ring-ring hover:bg-primary/20",
-            )}
+            className={cn(active && "ring-1 ring-ring")}
           >
             <Icon className="h-4 w-4" />
-          </Button>
+          </IconButton>
         );
       })}
     </aside>

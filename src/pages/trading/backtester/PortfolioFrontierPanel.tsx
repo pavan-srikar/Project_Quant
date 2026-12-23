@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTradingStore } from "../../../services/store.tsx";
 import {
@@ -103,7 +104,7 @@ export function PortfolioFrontierPanel() {
     <div className="space-y-2.5" data-testid="frontier-panel">
       <Card className="p-2.5 flex flex-wrap items-end gap-2 bg-card border-border">
         <div className="space-y-1">
-          <div className="text-[10px] uppercase text-muted-foreground">Spot Portfolio Assets</div>
+          <div className="text-2xs uppercase text-muted-foreground">Spot Portfolio Assets</div>
           <div className="flex flex-wrap gap-1">
             {available.map((s) => {
               const active = selected.includes(s.name);
@@ -113,7 +114,7 @@ export function PortfolioFrontierPanel() {
                   size="sm"
                   variant={active ? "default" : "outline"}
                   onClick={() => toggleSymbol(s.name)}
-                  className="h-6 px-2 text-[11px]"
+                  className="h-6 px-2 text-xs"
                 >
                   {s.name}
                 </Button>
@@ -122,39 +123,39 @@ export function PortfolioFrontierPanel() {
           </div>
         </div>
         <div className="space-y-1">
-          <label className="text-[10px] uppercase text-muted-foreground block">Start UTC</label>
-          <input
+          <label className="text-2xs uppercase text-muted-foreground block">Start UTC</label>
+          <Input
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs font-mono"
+            className="font-mono"
           />
         </div>
         <div className="space-y-1">
-          <label className="text-[10px] uppercase text-muted-foreground block">End UTC</label>
-          <input
+          <label className="text-2xs uppercase text-muted-foreground block">End UTC</label>
+          <Input
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs font-mono"
+            className="font-mono"
           />
         </div>
         <div className="space-y-1">
-          <label className="text-[10px] uppercase text-muted-foreground block">RF %</label>
-          <input
+          <label className="text-2xs uppercase text-muted-foreground block">RF %</label>
+          <Input
             type="number"
             value={riskFree}
             onChange={(e) => setRiskFree(e.target.value)}
-            className="h-7 w-14 px-1.5 rounded bg-secondary border border-border text-foreground text-xs font-mono"
+            className="w-14 font-mono"
           />
         </div>
         <div className="space-y-1">
-          <label className="text-[10px] uppercase text-muted-foreground block">Calendar Align</label>
+          <label className="text-2xs uppercase text-muted-foreground block">Calendar Align</label>
           <Select
             value={alignment}
             onValueChange={(v) => setAlignment(v as "intersection" | "calendar_ffill")}
           >
-            <SelectTrigger className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs">
+            <SelectTrigger className="h-7 px-2 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -179,7 +180,7 @@ export function PortfolioFrontierPanel() {
       </Card>
 
       {job && (
-        <div className="text-[11px] font-mono text-muted-foreground">
+        <div className="text-xs font-mono text-muted-foreground">
           Frontier {job.run_id.slice(0, 8)} — status:{" "}
           <span className="text-foreground font-semibold">{job.status}</span>
           {job.error ? ` (${job.error})` : ""}
@@ -189,7 +190,7 @@ export function PortfolioFrontierPanel() {
       {result && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           <Card className="p-2.5 bg-card space-y-2">
-            <div className="text-[10px] uppercase text-muted-foreground">Efficient Frontier (Spot 1×)</div>
+            <div className="text-2xs uppercase text-muted-foreground">Efficient Frontier (Spot 1×)</div>
             <svg viewBox="0 0 280 96" className="w-full h-24 overflow-visible">
               {result.random_portfolios.map((pt, i) => (
                 <circle
@@ -229,13 +230,13 @@ export function PortfolioFrontierPanel() {
               <span className="font-mono font-bold text-buy">{result.max_sharpe.sharpe_ratio.toFixed(2)}</span>
             </div>
             {result.alignment && (
-              <div className="text-[10px] font-mono text-muted-foreground">
+              <div className="text-2xs font-mono text-muted-foreground">
                 {result.alignment.alignment_mode} · obs={result.observations}
               </div>
             )}
-            <div className="font-mono text-[11px] flex flex-wrap gap-2">
+            <div className="font-mono text-xs flex flex-wrap gap-2">
               {Object.entries(result.max_sharpe.weights).map(([sym, w]) => (
-                <span key={sym} className="px-1.5 py-0.5 rounded bg-secondary">
+                <span key={sym} className="px-1.5 py-0.5 rounded-sm bg-secondary">
                   {sym}: {(w * 100).toFixed(1)}%
                 </span>
               ))}
@@ -246,9 +247,9 @@ export function PortfolioFrontierPanel() {
                 {result.min_variance.volatility_pct.toFixed(2)}% / {result.min_variance.expected_return_pct.toFixed(2)}%
               </span>
             </div>
-            <div className="font-mono text-[11px] flex flex-wrap gap-2">
+            <div className="font-mono text-xs flex flex-wrap gap-2">
               {Object.entries(result.min_variance.weights).map(([sym, w]) => (
-                <span key={sym} className="px-1.5 py-0.5 rounded bg-secondary">
+                <span key={sym} className="px-1.5 py-0.5 rounded-sm bg-secondary">
                   {sym}: {(w * 100).toFixed(1)}%
                 </span>
               ))}

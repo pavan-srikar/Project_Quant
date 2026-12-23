@@ -145,7 +145,7 @@ export function BottomPanel({
   return (
     <div
       className={cn(
-        "border-t border-[#2a2e39] flex flex-col shrink-0 bg-[#131722] relative z-20",
+        "border-t border-border flex flex-col shrink-0 bg-background relative z-20",
         !isCollapsed && "max-h-[150px] md:max-h-none",
       )}
       style={isCollapsed ? undefined : { height }}

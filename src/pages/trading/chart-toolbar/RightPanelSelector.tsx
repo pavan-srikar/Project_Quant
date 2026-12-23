@@ -1,4 +1,6 @@
 import { ArrowUpDown, BarChart3, Layers, Maximize2 } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
+import { ToolbarSeparator } from "@/components/ui/toolbar";
 import { ToolButton } from "./ToolButton.tsx";
 
 export interface RightPanelSelectorProps {
@@ -34,13 +36,16 @@ export function RightPanelSelector({
         active={showRightPanel && rightPanel === "dom"}
         onClick={() => onRightPanel("dom")}
       />
-      <div className="h-4 border-l border-[#2a2e39] mx-1" />
-      <button
+      <ToolbarSeparator />
+      <IconButton
+        variant="ghost"
+        size="md"
         onClick={onToggleRightPanel}
-        className="p-1.5 rounded-lg hover:bg-[#1e222d] text-neutral-400 hover:text-neutral-200 transition-colors"
+        title="Toggle right panel"
+        aria-label="Toggle right panel"
       >
-        <Maximize2 className="h-3.5 w-3.5" />
-      </button>
+        <Maximize2 />
+      </IconButton>
     </div>
   );
 }

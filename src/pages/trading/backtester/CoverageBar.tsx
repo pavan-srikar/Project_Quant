@@ -26,7 +26,7 @@ export function CoverageBar({ symbol, interval, startDate, endDate }: CoverageBa
   if (isError || !data) {
     return (
       <div
-        className="flex items-center gap-1.5 rounded border border-border bg-secondary/40 px-2.5 py-1.5 text-[11px] text-muted-foreground"
+        className="flex items-center gap-1.5 rounded-sm border border-border bg-secondary/40 px-2.5 py-1.5 text-xs text-muted-foreground"
         data-testid="coverage-bar"
       >
         <TriangleAlert className="h-3.5 w-3.5 text-warning" />
@@ -45,8 +45,8 @@ export function CoverageBar({ symbol, interval, startDate, endDate }: CoverageBa
     return (
       <div
         className={cn(
-          "flex flex-wrap items-center gap-1.5 rounded border border-warning/40 bg-warning/10 px-2.5 py-1.5",
-          "text-[11px] text-warning",
+          "flex flex-wrap items-center gap-1.5 rounded-sm border border-warning/40 bg-warning/10 px-2.5 py-1.5",
+          "text-xs text-warning",
         )}
         data-testid="coverage-bar"
       >
@@ -64,8 +64,8 @@ export function CoverageBar({ symbol, interval, startDate, endDate }: CoverageBa
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-1.5 rounded border border-success/40 bg-success/10 px-2.5 py-1.5",
-        "text-[11px] text-success",
+        "flex flex-wrap items-center gap-1.5 rounded-sm border border-success/40 bg-success/10 px-2.5 py-1.5",
+        "text-xs text-success",
       )}
       data-testid="coverage-bar"
     >

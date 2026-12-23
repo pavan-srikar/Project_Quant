@@ -15,34 +15,34 @@ export function MobileAccountBar({
   pnl: number;
 }) {
   return (
-    <div className="md:hidden flex items-center gap-2 px-2 py-1 bg-slate-800/80 border-b border-slate-700 overflow-x-auto no-scrollbar">
+    <div className="md:hidden flex items-center gap-2 px-2 py-1 bg-panel border-b border-border overflow-x-auto no-scrollbar">
       <div className="shrink-0">
-        <div className="text-[9px] text-slate-500 uppercase">Bal</div>
-        <div className="text-[11px] font-mono font-bold text-white">
+        <div className="text-2xs text-muted-foreground uppercase">Bal</div>
+        <div className="text-xs font-mono font-bold tabular-nums text-foreground">
           ${balance.toLocaleString(undefined, { maximumFractionDigits: 0 })}
         </div>
       </div>
-      <div className="w-px h-5 bg-slate-700 shrink-0" />
+      <div className="w-px h-5 bg-border shrink-0" />
       <div className="shrink-0">
-        <div className="text-[9px] text-slate-500 uppercase">Equity</div>
-        <div className="text-[11px] font-mono font-bold text-white">
+        <div className="text-2xs text-muted-foreground uppercase">Equity</div>
+        <div className="text-xs font-mono font-bold tabular-nums text-foreground">
           ${equity.toLocaleString(undefined, { maximumFractionDigits: 0 })}
         </div>
       </div>
-      <div className="w-px h-5 bg-slate-700 shrink-0" />
+      <div className="w-px h-5 bg-border shrink-0" />
       <div className="shrink-0">
-        <div className="text-[9px] text-slate-500 uppercase">Margin</div>
-        <div className="text-[11px] font-mono font-bold text-slate-300">
+        <div className="text-2xs text-muted-foreground uppercase">Margin</div>
+        <div className="text-xs font-mono font-bold tabular-nums text-foreground">
           ${margin.toLocaleString(undefined, { maximumFractionDigits: 0 })}
         </div>
       </div>
-      <div className="w-px h-5 bg-slate-700 shrink-0" />
+      <div className="w-px h-5 bg-border shrink-0" />
       <div className="shrink-0">
-        <div className="text-[9px] text-slate-500 uppercase">P&L</div>
+        <div className="text-2xs text-muted-foreground uppercase">P&L</div>
         <div
           className={cn(
-            "text-[11px] font-mono font-bold",
-            pnl >= 0 ? "text-emerald-400" : "text-red-400",
+            "text-xs font-mono font-bold tabular-nums",
+            pnl >= 0 ? "text-buy" : "text-sell",
           )}
         >
           {pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}

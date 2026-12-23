@@ -135,7 +135,7 @@ export function ChartContextMenu(props: ChartContextMenuProps) {
         side="bottom"
         sideOffset={0}
         collisionPadding={8}
-        className="min-w-[230px] max-h-[min(80vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto rounded-xl py-1.5 shadow-2xl bg-card border-border"
+        className="min-w-[230px] max-h-[min(80vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto rounded-lg py-1.5"
       >
         <DropdownMenuItem className={NORMAL_ITEM} onSelect={() => onResetView()}>
           <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
@@ -178,7 +178,7 @@ export function ChartContextMenu(props: ChartContextMenuProps) {
         {activeIndicatorsList && activeIndicatorsList.length > 0 && onSelectIndicatorSettings && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <DropdownMenuLabel className="px-3 py-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
               Indicators Settings
             </DropdownMenuLabel>
             {activeIndicatorsList.map((type) => (

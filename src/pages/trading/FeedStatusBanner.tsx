@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, X } from "lucide-react";
+import { IconButton } from "@/components/ui/icon-button";
 import { useFeedStatusStore } from "../../services/stores/feedStatusStore.ts";
 
 function formatCountdown(totalSec: number): string {
@@ -55,21 +56,23 @@ export function FeedStatusBanner({ selectedSymbol }: { selectedSymbol: string })
               <span className="font-mono font-bold">{formatCountdown(remainingSec)}</span>
             </span>
           </div>
-          <button
+          <IconButton
             type="button"
+            variant="destructive"
+            size="sm"
             onClick={() => setRateLimit(null)}
-            className="p-0.5 rounded hover:bg-destructive/20"
+            className="hover:bg-destructive/20"
             title="Dismiss"
           >
             <X className="h-3.5 w-3.5" />
-          </button>
+          </IconButton>
         </div>
       )}
 
       {showDepth && feedInfo?.depthNote && (
         <div
           data-testid="feed-delay-banner"
-          className="flex flex-wrap items-center gap-2 px-3 py-1 bg-warning/10 border-b border-warning/30 text-warning text-[11px]"
+          className="flex flex-wrap items-center gap-2 px-3 py-1 bg-warning/10 border-b border-warning/30 text-warning text-xs"
         >
           <span className="text-muted-foreground font-mono">{feedInfo.depthNote}</span>
         </div>

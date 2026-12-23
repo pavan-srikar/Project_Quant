@@ -1,5 +1,8 @@
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import { Shield, Target } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { Position } from "./types";
 
 export interface ModifyTpSlTabProps {
@@ -51,14 +54,14 @@ export function ModifyTpSlTab({
       {/* Take Profit */}
       <div>
         <div className="flex items-center justify-between mb-1">
-          <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1">
-            <Target className="h-3.5 w-3.5 text-[#0ecb81]" /> Take Profit
-          </label>
+          <Label className="flex items-center gap-1 font-bold tracking-wider">
+            <Target className="h-3.5 w-3.5 text-buy" /> Take Profit
+          </Label>
           {tpPnl !== null && (
             <span
               className={cn(
-                "text-[10px] font-mono font-semibold",
-                tpPnl >= 0 ? "text-[#0ecb81]" : "text-[#f6465d]",
+                "text-2xs font-mono font-semibold tabular-nums",
+                tpPnl >= 0 ? "text-buy" : "text-sell",
               )}
             >
               Est: {tpPnl >= 0 ? "+" : ""}
@@ -66,35 +69,37 @@ export function ModifyTpSlTab({
             </span>
           )}
         </div>
-        <input
+        <Input
           type="number"
           value={tp}
           onChange={(e) => setTp(e.target.value)}
           placeholder={position.takeProfit ? String(position.takeProfit) : "Not set"}
-          className="w-full text-sm font-mono rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-100 px-3 py-2 outline-none focus:border-[#2962ff] transition-colors"
+          className="font-mono"
           step="0.00001"
         />
         {tp && (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setTp("")}
-            className="text-[10px] text-neutral-400 hover:text-[#f6465d] mt-1 transition-colors"
+            className="mt-1 h-auto px-0 text-2xs text-muted-foreground hover:bg-transparent hover:text-sell"
           >
             Remove TP
-          </button>
+          </Button>
         )}
       </div>
 
       {/* Stop Loss */}
       <div>
         <div className="flex items-center justify-between mb-1">
-          <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1">
-            <Shield className="h-3.5 w-3.5 text-[#f6465d]" /> Stop Loss
-          </label>
+          <Label className="flex items-center gap-1 font-bold tracking-wider">
+            <Shield className="h-3.5 w-3.5 text-sell" /> Stop Loss
+          </Label>
           {slPnl !== null && (
             <span
               className={cn(
-                "text-[10px] font-mono font-semibold",
-                slPnl >= 0 ? "text-[#0ecb81]" : "text-[#f6465d]",
+                "text-2xs font-mono font-semibold tabular-nums",
+                slPnl >= 0 ? "text-buy" : "text-sell",
               )}
             >
               Est: {slPnl >= 0 ? "+" : ""}
@@ -102,44 +107,48 @@ export function ModifyTpSlTab({
             </span>
           )}
         </div>
-        <input
+        <Input
           type="number"
           value={sl}
           onChange={(e) => setSl(e.target.value)}
           placeholder={position.stopLoss ? String(position.stopLoss) : "Not set"}
-          className="w-full text-sm font-mono rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-100 px-3 py-2 outline-none focus:border-[#2962ff] transition-colors"
+          className="font-mono"
           step="0.00001"
         />
         <div className="flex items-center gap-2 mt-1">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onSetBreakeven}
-            className="text-[10px] text-neutral-400 hover:text-[#2962ff] transition-colors"
+            className="h-auto px-0 text-2xs text-muted-foreground hover:bg-transparent hover:text-primary"
           >
             Breakeven ({formatNumber(position.entryPrice, 5)})
-          </button>
+          </Button>
           {sl && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => setSl("")}
-              className="text-[10px] text-neutral-400 hover:text-[#f6465d] transition-colors"
+              className="h-auto px-0 text-2xs text-muted-foreground hover:bg-transparent hover:text-sell"
             >
               Remove SL
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
       {/* Risk/Reward */}
       {riskReward !== null && (
-        <div className="bg-[#1e222d] border border-[#2a2e39] rounded-xl p-2.5 text-center">
-          <span className="text-[10px] font-bold uppercase text-neutral-400">Risk : Reward</span>
+        <div className="bg-card border border-border rounded-lg p-2.5 text-center">
+          <span className="text-2xs font-bold uppercase text-muted-foreground">Risk : Reward</span>
           <span
             className={cn(
-              "text-sm font-mono font-bold ml-2",
+              "text-sm font-mono font-bold tabular-nums ml-2",
               riskReward >= 2
-                ? "text-[#0ecb81]"
+                ? "text-buy"
                 : riskReward >= 1
-                  ? "text-neutral-100"
-                  : "text-[#f6465d]",
+                  ? "text-foreground"
+                  : "text-sell",
             )}
           >
             1:{riskReward.toFixed(2)}
@@ -147,14 +156,15 @@ export function ModifyTpSlTab({
         </div>
       )}
 
-      <button
+      <Button
         type="button"
-        className="w-full h-10 rounded-lg bg-[#2962ff] hover:bg-[#2962ff]/90 text-white font-bold text-xs shadow-lg shadow-[#2962ff]/20 transition-all disabled:opacity-50"
+        size="lg"
+        className="w-full font-bold"
         onClick={onModify}
         disabled={saving || !isFeedConnected}
       >
         {saving ? "Saving..." : !isFeedConnected ? "Disconnected" : "Save Changes"}
-      </button>
+      </Button>
     </>
   );
 }

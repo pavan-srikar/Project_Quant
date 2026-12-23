@@ -168,9 +168,9 @@ export function TradingMainArea({
         <div
           onMouseDown={onResizeStart}
           onTouchStart={onResizeStart}
-          className="hidden md:flex h-1.5 cursor-row-resize items-center justify-center hover:bg-[#2962ff]/20 active:bg-[#2962ff]/30 transition-colors group border-t border-[#2a2e39] bg-[#1e222d] touch-none"
+          className="hidden md:flex h-1.5 cursor-row-resize items-center justify-center hover:bg-accent-soft active:bg-accent-soft transition-colors group border-t border-border bg-panel touch-none"
         >
-          <div className="w-8 h-0.5 rounded-full bg-[#2a2e39] group-hover:bg-[#2962ff]/60 transition-colors" />
+          <div className="w-8 h-0.5 rounded-full bg-muted group-hover:bg-primary/60 transition-colors" />
         </div>
       )}
 

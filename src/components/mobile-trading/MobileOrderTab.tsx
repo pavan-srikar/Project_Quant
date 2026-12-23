@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { LOT_PRESETS } from "./types";
 
 export interface MobileOrderTabProps {
@@ -53,107 +55,108 @@ export function MobileOrderTab({
     <div className="p-3 space-y-3">
       {/* Symbol + Spread */}
       <div className="flex items-center justify-between">
-        <span className="text-sm font-bold text-white">{symbol}</span>
-        <span className="text-xs text-slate-500">
-          Spread: <span className="text-amber-400">{spread.toFixed(1)} pts</span>
+        <span className="text-sm font-bold text-foreground">{symbol}</span>
+        <span className="text-xs text-muted-foreground">
+          Spread: <span className="text-warning">{spread.toFixed(1)} pts</span>
         </span>
       </div>
 
       {/* Order type selector */}
       <div className="flex gap-1.5">
         {(["MARKET", "LIMIT", "STOP"] as const).map((t) => (
-          <button
+          <Button
             key={t}
+            variant={orderType === t ? "default" : "secondary"}
+            size="default"
             onClick={() => setOrderType(t)}
-            className={cn(
-              "flex-1 py-2 rounded-lg text-xs font-medium transition",
-              orderType === t ? "bg-violet-600 text-white" : "bg-slate-800 text-slate-400",
-            )}
+            className="flex-1"
           >
             {t}
-          </button>
+          </Button>
         ))}
       </div>
 
       {/* Limit/Stop price input */}
       {orderType !== "MARKET" && (
         <div>
-          <label className="text-xs text-slate-400 mb-1 block">
+          <label className="text-xs text-muted-foreground mb-1 block">
             {orderType === "LIMIT" ? "Limit Price" : "Stop Price"}
           </label>
-          <input
+          <Input
             type="number"
             step="any"
             value={limitPrice}
             onChange={(e) => setLimitPrice(e.target.value)}
             placeholder={bid.toFixed(5)}
-            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-600 rounded-lg text-white text-sm font-mono text-center focus:ring-2 focus:ring-violet-500"
+            className="h-9 font-mono text-center"
           />
         </div>
       )}
 
       {/* Lot size presets */}
       <div>
-        <label className="text-xs text-slate-400 mb-1.5 block">
-          Lot Size: <span className="text-white font-mono">{quantity}</span>
+        <label className="text-xs text-muted-foreground mb-1.5 block">
+          Lot Size: <span className="text-foreground font-mono">{quantity}</span>
         </label>
         <div className="grid grid-cols-3 min-[400px]:grid-cols-6 gap-1.5">
           {LOT_PRESETS.map((lot) => (
-            <button
+            <Button
               key={lot}
+              variant={quantity === lot ? "default" : "secondary"}
+              size="sm"
               onClick={() => setQuantity(lot)}
               className={cn(
-                "py-2.5 rounded-lg text-xs font-mono font-medium transition active:scale-95",
-                quantity === lot
-                  ? "bg-violet-600 text-white ring-1 ring-violet-400"
-                  : "bg-slate-800 text-slate-300",
+                "font-mono active:scale-95",
+                quantity === lot && "ring-1 ring-primary",
               )}
             >
               {lot}
-            </button>
+            </Button>
           ))}
         </div>
         {/* Custom input */}
-        <input
+        <Input
           type="number"
           step="0.01"
           min="0.01"
           value={quantity}
           onChange={(e) => setQuantity(Number(e.target.value) || 0.01)}
-          className="w-full mt-2 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white text-sm font-mono text-center focus:ring-2 focus:ring-violet-500"
+          className="mt-2 h-9 font-mono text-center"
         />
       </div>
 
       {/* Advanced (SL/TP) toggle */}
-      <button
+      <Button
+        variant="ghost"
+        size="sm"
         onClick={() => setShowAdvanced(!showAdvanced)}
-        className="w-full text-xs text-slate-500 hover:text-slate-300 py-1 transition"
+        className="w-full text-xs text-muted-foreground"
       >
         {showAdvanced ? "▾ Hide SL/TP" : "▸ Set Stop Loss / Take Profit"}
-      </button>
+      </Button>
 
       {showAdvanced && (
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="text-xs text-red-400 mb-1 block">Stop Loss</label>
-            <input
+            <label className="text-xs text-sell mb-1 block">Stop Loss</label>
+            <Input
               type="number"
               step="any"
               value={stopLoss}
               onChange={(e) => setStopLoss(e.target.value)}
               placeholder="Optional"
-              className="w-full px-2 py-2 bg-slate-800 border border-red-500/30 rounded-lg text-white text-xs font-mono text-center focus:ring-2 focus:ring-red-500"
+              className="h-8 font-mono text-center border-destructive/30"
             />
           </div>
           <div>
-            <label className="text-xs text-emerald-400 mb-1 block">Take Profit</label>
-            <input
+            <label className="text-xs text-buy mb-1 block">Take Profit</label>
+            <Input
               type="number"
               step="any"
               value={takeProfit}
               onChange={(e) => setTakeProfit(e.target.value)}
               placeholder="Optional"
-              className="w-full px-2 py-2 bg-slate-800 border border-emerald-500/30 rounded-lg text-white text-xs font-mono text-center focus:ring-2 focus:ring-emerald-500"
+              className="h-8 font-mono text-center border-buy/30"
             />
           </div>
         </div>
@@ -161,24 +164,26 @@ export function MobileOrderTab({
 
       {/* BUY / SELL buttons — large touch targets */}
       <div className="grid grid-cols-2 gap-2">
-        <button
+        <Button
+          variant="sell"
           onClick={() => handleOrder("SELL")}
-          className="py-4 rounded-xl bg-red-600 hover:bg-red-500 active:bg-red-700 active:scale-[0.98] text-white font-bold transition-all"
+          className="h-auto flex-col py-3 font-bold active:scale-[0.98]"
         >
           <div className="text-lg">SELL</div>
           <div className="text-xs font-mono opacity-80">{bid.toFixed(5)}</div>
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="buy"
           onClick={() => handleOrder("BUY")}
-          className="py-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-[0.98] text-white font-bold transition-all"
+          className="h-auto flex-col py-3 font-bold active:scale-[0.98]"
         >
           <div className="text-lg">BUY</div>
           <div className="text-xs font-mono opacity-80">{ask.toFixed(5)}</div>
-        </button>
+        </Button>
       </div>
 
       {/* Account info */}
-      <div className="flex justify-between text-xs text-slate-500 pt-1">
+      <div className="flex justify-between text-xs text-muted-foreground pt-1">
         <span>
           Balance: ${accountBalance.toLocaleString(undefined, { maximumFractionDigits: 2 })}
         </span>

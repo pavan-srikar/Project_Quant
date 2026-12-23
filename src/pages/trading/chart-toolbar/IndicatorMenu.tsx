@@ -16,6 +16,8 @@ import {
 } from "./IndicatorMenuRow.tsx";
 import { cn } from "../../../lib/utils.ts";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -115,7 +117,7 @@ export function IndicatorMenu({
       id: "favorites",
       label: (
         <span className="inline-flex items-center gap-1">
-          <Heart className="h-3 w-3 text-rose-400 fill-rose-400" />
+          <Heart className="h-3 w-3 text-destructive fill-destructive" />
           <span>({favorites.length})</span>
         </span>
       ),
@@ -152,7 +154,7 @@ export function IndicatorMenu({
             <BarChart3 className="h-3.5 w-3.5" />
             Indicators
             {activeIndicators.length > 0 && (
-              <span className="rounded-full bg-primary px-1.5 text-[9px] font-bold text-primary-foreground">
+              <span className="rounded-full bg-primary px-1.5 text-2xs font-bold text-primary-foreground">
                 {activeIndicators.length}
               </span>
             )}
@@ -162,64 +164,70 @@ export function IndicatorMenu({
 
       <DropdownMenuContent align="start" className="flex w-[390px] flex-col p-2 text-xs">
         <div className="mb-1.5 flex items-center justify-between border-b border-border pb-1.5">
-          <span className="text-[12px] font-semibold text-foreground">Indicators</span>
-          <button
+          <span className="text-xs font-semibold text-foreground">Indicators</span>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               onToggleIndicatorMenu();
               setEditingIndicator(null);
               setShowImportModal(true);
             }}
-            className="flex items-center gap-1 rounded-md bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/25"
+            className="h-auto gap-1 rounded-md bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent hover:bg-accent-soft hover:text-accent"
           >
             <Code2 className="h-3.5 w-3.5" />
             Pine Editor
-          </button>
+          </Button>
         </div>
 
         <div className="relative mb-1.5">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input
+          <Input
             ref={searchInputRef}
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search indicators & Pine scripts..."
-            className="w-full rounded-lg border border-border bg-background py-1 pl-8 pr-7 text-xs text-foreground transition-colors placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            className="pl-8 pr-7"
             autoFocus
           />
           {searchQuery && (
-            <button
+            <IconButton
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setSearchQuery("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute right-1.5 top-1/2 h-5 w-5 -translate-y-1/2"
             >
               <X className="h-3.5 w-3.5" />
-            </button>
+            </IconButton>
           )}
         </div>
 
         <div className="no-scrollbar mb-1.5 flex items-center gap-1 overflow-x-auto">
           {tabs.map((tab) => (
-            <button
+            <Button
               type="button"
               key={tab.id}
+              variant={category === tab.id ? "default" : "ghost"}
+              size="sm"
               onClick={() => setCategory(tab.id)}
               className={cn(
-                "shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
+                "h-auto shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-xs",
                 category === tab.id
-                  ? "bg-primary font-semibold text-primary-foreground shadow-sm"
+                  ? "font-semibold text-primary-foreground"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground",
               )}
             >
               {tab.label}
-            </button>
+            </Button>
           ))}
         </div>
 
         <div className="no-scrollbar max-h-72 space-y-0.5 overflow-y-auto pr-0.5">
           {filteredItems.length === 0 ? (
-            <div className="py-5 text-center text-[11px] text-muted-foreground">
+            <div className="py-5 text-center text-xs text-muted-foreground">
               {category === "favorites"
                 ? "No favorite indicators yet. Click ♥ on any item to pin it here."
                 : category === "on_chart"

@@ -134,27 +134,27 @@ export function BacktesterPanel({
           <TabsList className="bg-transparent p-0 h-auto gap-1">
             <TabsTrigger
               value="strategy"
-              className="h-6 px-2.5 rounded-md text-[11px] shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="h-6 px-2.5 rounded-sm text-xs shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground data-[state=active]:shadow-none text-muted-foreground hover:bg-accent-soft hover:text-foreground"
             >
               Strategy & Monte Carlo
             </TabsTrigger>
             <TabsTrigger
               value="frontier"
-              className="h-6 px-2.5 rounded-md text-[11px] gap-1 shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="h-6 px-2.5 rounded-sm text-xs gap-1 shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground data-[state=active]:shadow-none text-muted-foreground hover:bg-accent-soft hover:text-foreground"
             >
               <PieChart className="h-3 w-3" />
               Efficient Frontier
             </TabsTrigger>
             <TabsTrigger
               value="live"
-              className="h-6 px-2.5 rounded-md text-[11px] gap-1 shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="h-6 px-2.5 rounded-sm text-xs gap-1 shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground data-[state=active]:shadow-none text-muted-foreground hover:bg-accent-soft hover:text-foreground"
             >
               <ShieldAlert className="h-3 w-3" />
               Futures & Risk Guard
             </TabsTrigger>
             <TabsTrigger
               value="multi_asset"
-              className="h-6 px-2.5 rounded-md text-[11px] gap-1 shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="h-6 px-2.5 rounded-sm text-xs gap-1 shrink-0 data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground data-[state=active]:shadow-none text-muted-foreground hover:bg-accent-soft hover:text-foreground"
             >
               <Globe className="h-3 w-3" />
               Multi-Asset & MT5
@@ -165,7 +165,7 @@ export function BacktesterPanel({
           size="sm"
           variant="outline"
           onClick={() => setEditorOpen(true)}
-          className="h-6 px-2.5 text-[11px] gap-1 ml-auto"
+          className="h-6 px-2.5 text-xs gap-1 ml-auto"
         >
           <Code2 className="h-3 w-3" />
           Python Scripts
@@ -211,7 +211,7 @@ export function BacktesterPanel({
           />
 
       {activeRun && (
-        <div className="text-[11px] text-muted-foreground font-mono">
+        <div className="text-xs text-muted-foreground font-mono">
           Run {activeRun.run_id.slice(0, 8)} — status:{" "}
           <span className="text-foreground font-semibold">{activeRun.status}</span>
           {activeRun.error ? ` (${activeRun.error})` : ""}

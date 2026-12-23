@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { cn } from "../../../lib/utils.ts";
 import { TIMEFRAMES, type Timeframe } from "../constants.ts";
 
@@ -13,18 +14,18 @@ export function TimeframeSelector({
   return (
     <div className="flex items-center gap-0.5 ml-1 shrink-0">
       {TIMEFRAMES.map((tf) => (
-        <button
+        <Button
           key={tf}
+          variant={tf === timeframe ? "default" : "ghost"}
+          size="sm"
           onClick={() => onTimeframeChange(tf)}
           className={cn(
-            "px-2 py-1 rounded-md text-xs font-semibold transition-colors",
-            tf === timeframe
-              ? "bg-[#2962ff] text-white shadow-sm"
-              : "hover:bg-[#1e222d] text-neutral-400 hover:text-neutral-200",
+            "px-2 text-xs font-semibold",
+            tf !== timeframe && "text-muted-foreground hover:text-foreground",
           )}
         >
           {tf}
-        </button>
+        </Button>
       ))}
     </div>
   );

@@ -110,7 +110,7 @@ export function TradingPage() {
   const isDark = !document.documentElement.classList.contains("light");
 
   return (
-    <div className="flex h-full overflow-hidden bg-[#131722] text-neutral-200">
+    <div className="flex h-full overflow-hidden bg-background text-foreground">
       {/* Full-height left workspace rail — spans the top toolbar and workspace rows */}
       <LeftSidebar mode={workspace.mode} onSelectMode={workspace.setMode} />
 

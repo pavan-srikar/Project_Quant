@@ -134,10 +134,10 @@ export function TradingCenterView({
               onTouchStart={layout.handleRightResizeStart}
               data-testid="right-panel-resize-handle"
               className={cn(
-                "hidden md:flex w-1.5 cursor-col-resize items-center justify-center transition-colors group border-l border-[#2a2e39] bg-[#1e222d] touch-none select-none shrink-0",
+                "hidden md:flex w-1.5 cursor-col-resize items-center justify-center transition-colors group border-l border-border bg-panel touch-none select-none shrink-0",
                 layout.isResizingRight
-                  ? "bg-[#2962ff]/20 border-[#2962ff]"
-                  : "hover:bg-[#2962ff]/20 hover:border-[#2962ff]/60 active:bg-[#2962ff]/30",
+                  ? "bg-accent-soft border-primary"
+                  : "hover:bg-accent-soft hover:border-primary/60 active:bg-accent-soft",
               )}
               title="Drag to resize right panel"
             >
@@ -145,8 +145,8 @@ export function TradingCenterView({
                 className={cn(
                   "w-0.5 h-8 rounded-full transition-colors",
                   layout.isResizingRight
-                    ? "bg-[#2962ff]"
-                    : "bg-[#2a2e39] group-hover:bg-[#2962ff]/60",
+                    ? "bg-primary"
+                    : "bg-muted group-hover:bg-primary/60",
                 )}
               />
             </div>

@@ -16,15 +16,15 @@ export function DragPriceTooltip({ dragPrice, pipDigits }: DragPriceTooltipProps
     >
       <div
         className={cn(
-          "px-2 py-1 rounded text-[11px] font-mono font-bold shadow-lg border",
+          "px-2 py-1 rounded-sm text-xs font-mono font-bold shadow-panel border",
           dragPrice.field === "TP"
-            ? "bg-[#0ecb81]/20 text-[#0ecb81] border-[#0ecb81]/40"
-            : "bg-[#f6465d]/20 text-[#f6465d] border-[#f6465d]/40",
+            ? "bg-buy/20 text-buy border-buy/40"
+            : "bg-sell/20 text-sell border-sell/40",
         )}
       >
         {dragPrice.field} → {dragPrice.price.toFixed(pipDigits)}
         <span
-          className={dragPrice.pnlUsd >= 0 ? "ml-1.5 text-[#0ecb81]" : "ml-1.5 text-[#f6465d]"}
+          className={dragPrice.pnlUsd >= 0 ? "ml-1.5 text-buy" : "ml-1.5 text-sell"}
         >
           {dragPrice.pnlUsd >= 0 ? "+" : ""}${dragPrice.pnlUsd.toFixed(2)}
         </span>

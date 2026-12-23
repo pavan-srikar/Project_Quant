@@ -5,6 +5,8 @@ import type { ClosedPosition } from "../../../services/schemas.ts";
 import { formatDate, formatNumber, cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { AccountOption } from "./types";
 
 export function TradeHistoryTable({ accountId }: { accountId: string | null }) {
@@ -23,24 +25,18 @@ export function TradeHistoryTable({ accountId }: { accountId: string | null }) {
     }
   }, [accountId]);
 
-  if (!accountId)
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
-        Select an account
-      </div>
-    );
-  if (isLoading)
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
-        Loading...
-      </div>
-    );
+  if (!accountId) return <EmptyState message="Select an account" />;
+  if (isLoading) return <EmptyState message="Loading..." />;
   if (trades.length === 0)
     return (
-      <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
-        No trade history yet
-        {activeAccount ? ` for ${activeAccount.label || accountId?.slice(0, 8)}` : ""}
-      </div>
+      <EmptyState
+        message={
+          <>
+            No trade history yet
+            {activeAccount ? ` for ${activeAccount.label || accountId?.slice(0, 8)}` : ""}
+          </>
+        }
+      />
     );
 
   return (
@@ -95,24 +91,26 @@ export function TradeHistoryTable({ accountId }: { accountId: string | null }) {
         </TableBody>
       </Table>
       {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 py-1 border-t border-border text-[10px]">
-          <button
+        <div className="flex items-center justify-center gap-2 py-1 border-t border-border text-2xs">
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setPage(Math.max(1, page - 1))}
             disabled={page <= 1}
-            className="px-1.5 py-0.5 rounded bg-secondary hover:bg-secondary/80 disabled:opacity-40"
           >
             Prev
-          </button>
+          </Button>
           <span className="text-muted-foreground">
             {page} / {totalPages}
           </span>
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setPage(Math.min(totalPages, page + 1))}
             disabled={page >= totalPages}
-            className="px-1.5 py-0.5 rounded bg-secondary hover:bg-secondary/80 disabled:opacity-40"
           >
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>

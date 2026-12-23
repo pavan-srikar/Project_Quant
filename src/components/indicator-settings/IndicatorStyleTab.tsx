@@ -2,6 +2,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import type { IndicatorType } from "../../lib/indicators.ts";
 import type { IndicatorSettings } from "../../hooks/useIndicatorSettings.ts";
+import { Button } from "@/components/ui/button";
 import { ColorPicker } from "../color-picker/ColorPicker";
 import { PineScriptStyleSection } from "./PineScriptStyleSection";
 
@@ -21,7 +22,7 @@ export function IndicatorStyleTab({ type, draft, setDraft }: IndicatorStyleTabPr
           value={draft.histUpColor || draft.color || "rgba(209, 212, 220, 0.4)"}
           onChange={(val) => setDraft((d) => ({ ...d, histUpColor: val, color: val }))}
         />
-        <div className="pt-3 border-t border-[#2a2e39]/60">
+        <div className="pt-3 border-t border-border/60">
           <ColorPicker
             label="Bearish / Down Volume Color"
             value={draft.histDownColor || "rgba(93, 96, 107, 0.4)"}
@@ -38,23 +39,23 @@ export function IndicatorStyleTab({ type, draft, setDraft }: IndicatorStyleTabPr
     return (
       <div className="space-y-4">
         <div>
-          <label className="text-neutral-300 font-medium block mb-2 text-xs">EMA Colors & Opacity</label>
-          <div className="space-y-2 bg-[#131722] p-2.5 rounded-xl border border-[#2a2e39]">
+          <label className="text-foreground font-medium block mb-2 text-xs">EMA Colors & Opacity</label>
+          <div className="space-y-2 bg-background p-2.5 rounded-lg border border-border">
             {slots.map((slot, idx) => (
               <div
                 key={idx}
-                className="flex items-center justify-between py-1 border-b border-[#2a2e39]/50 last:border-0"
+                className="flex items-center justify-between py-1 border-b border-border/50 last:border-0"
               >
                 <div className="flex items-center gap-2">
                   <span
                     className="w-3 h-3 rounded-full"
                     style={{ backgroundColor: slot.color, opacity: slot.enabled ? 1 : 0.4 }}
                   />
-                  <span className={`text-xs font-medium ${slot.enabled ? "text-white" : "text-neutral-500"}`}>
+                  <span className={`text-xs font-medium ${slot.enabled ? "text-foreground" : "text-muted-foreground"}`}>
                     EMA {idx + 1} ({slot.period})
                   </span>
                   {!slot.enabled && (
-                    <span className="text-[10px] text-neutral-500 italic">(Disabled)</span>
+                    <span className="text-2xs text-muted-foreground italic">(Disabled)</span>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
@@ -72,7 +73,7 @@ export function IndicatorStyleTab({ type, draft, setDraft }: IndicatorStyleTabPr
                       }));
                     }}
                   />
-                  <span className="font-mono text-[11px] text-neutral-400 w-24 truncate">{slot.color}</span>
+                  <span className="font-mono text-xs text-muted-foreground w-24 truncate">{slot.color}</span>
                 </div>
               </div>
             ))}
@@ -80,23 +81,25 @@ export function IndicatorStyleTab({ type, draft, setDraft }: IndicatorStyleTabPr
         </div>
 
         {/* Line Thickness */}
-        <div className="pt-2 border-t border-[#2a2e39]/60">
-          <label className="text-neutral-300 font-medium block mb-2 text-xs">Line Thickness</label>
+        <div className="pt-2 border-t border-border/60">
+          <label className="text-foreground font-medium block mb-2 text-xs">Line Thickness</label>
           <div className="flex items-center gap-2">
             {[1, 1.5, 2, 3].map((w) => (
-              <button
+              <Button
                 key={w}
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setDraft((d) => ({ ...d, lineWidth: w }))}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg border text-xs font-mono font-medium transition-colors",
+                  "px-3 font-mono font-medium",
                   (draft.lineWidth ?? 1.5) === w
-                    ? "bg-[#2962ff]/20 text-[#2962ff] border-[#2962ff]"
-                    : "bg-[#131722] text-neutral-400 border-[#2a2e39] hover:text-white",
+                    ? "bg-accent-soft text-accent border-primary"
+                    : "bg-background text-muted-foreground hover:text-foreground",
                 )}
               >
                 {w}px
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -121,7 +124,7 @@ export function IndicatorStyleTab({ type, draft, setDraft }: IndicatorStyleTabPr
 
       {/* MACD / STOCH Signal Line Color */}
       {(type === "MACD" || type === "STOCH") && (
-        <div className="pt-3 border-t border-[#2a2e39]/60">
+        <div className="pt-3 border-t border-border/60">
           <ColorPicker
             label={type === "MACD" ? "Signal Line Color" : "%D Line Color"}
             value={draft.signalColor || "#ff6d00"}
@@ -133,14 +136,14 @@ export function IndicatorStyleTab({ type, draft, setDraft }: IndicatorStyleTabPr
       {/* Bollinger Bands Upper / Lower Lines */}
       {type === "BOLL" && (
         <>
-          <div className="pt-3 border-t border-[#2a2e39]/60">
+          <div className="pt-3 border-t border-border/60">
             <ColorPicker
               label="Upper Band Color"
               value={draft.upperColor || "rgba(41, 98, 255, 0.5)"}
               onChange={(val) => setDraft((d) => ({ ...d, upperColor: val }))}
             />
           </div>
-          <div className="pt-3 border-t border-[#2a2e39]/60">
+          <div className="pt-3 border-t border-border/60">
             <ColorPicker
               label="Lower Band Color"
               value={draft.lowerColor || "rgba(41, 98, 255, 0.5)"}
@@ -151,23 +154,25 @@ export function IndicatorStyleTab({ type, draft, setDraft }: IndicatorStyleTabPr
       )}
 
       {/* Line Thickness */}
-      <div className="pt-2 border-t border-[#2a2e39]/60">
-        <label className="text-neutral-300 font-medium block mb-2 text-xs">Line Thickness</label>
+      <div className="pt-2 border-t border-border/60">
+        <label className="text-foreground font-medium block mb-2 text-xs">Line Thickness</label>
         <div className="flex items-center gap-2">
           {[1, 1.5, 2, 3].map((w) => (
-            <button
+            <Button
               key={w}
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setDraft((d) => ({ ...d, lineWidth: w }))}
               className={cn(
-                "px-3 py-1.5 rounded-lg border text-xs font-mono font-medium transition-colors",
+                "px-3 font-mono font-medium",
                 (draft.lineWidth ?? 1.5) === w
-                  ? "bg-[#2962ff]/20 text-[#2962ff] border-[#2962ff]"
-                  : "bg-[#131722] text-neutral-400 border-[#2a2e39] hover:text-white",
+                  ? "bg-accent-soft text-accent border-primary"
+                  : "bg-background text-muted-foreground hover:text-foreground",
               )}
             >
               {w}px
-            </button>
+            </Button>
           ))}
         </div>
       </div>

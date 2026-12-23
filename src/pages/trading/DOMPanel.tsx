@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { formatNumber, cn } from "../../lib/utils.ts";
 import { useTradingStore } from "../../services/store.tsx";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { PanelHeader } from "@/components/ui/panel-header";
 
 export function DOMPanel({
   symbol,
@@ -55,12 +56,14 @@ export function DOMPanel({
 
   return (
     <div className="flex flex-col h-full bg-background">
-      <div className="flex items-center justify-between px-3.5 py-3 border-b border-border bg-card">
-        <span className="text-xs font-bold uppercase tracking-wider text-foreground/90">
-          Depth of Market
-        </span>
-        <span className="font-bold text-sm text-foreground">{symbol}</span>
-      </div>
+      <PanelHeader
+        title={
+          <span className="text-xs font-bold uppercase tracking-wider text-foreground/90">
+            Depth of Market
+          </span>
+        }
+        actions={<span className="font-bold text-sm text-foreground">{symbol}</span>}
+      />
       <div className="flex-1 overflow-y-auto">
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-card">

@@ -1,6 +1,8 @@
 import React, { memo } from "react";
 import { GripVertical, Trash2 } from "lucide-react";
 import { cn, formatNumber } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { toast } from "../../../services/toast.ts";
 import { usePlaceOrder } from "../../../services/queries.ts";
 import { useTradingStore } from "../../../services/store.tsx";
@@ -96,16 +98,16 @@ export const WatchlistSymbolRow = memo(function WatchlistSymbolRow({
       onClick={() => onSelect(s.name)}
       className={cn(
         "w-full flex items-center justify-between gap-1.5 pl-2.5 pr-2 py-1.5 text-xs group cursor-pointer transition-colors select-none relative",
-        isSelected ? "bg-[#1e222d]" : "hover:bg-[#181c28]",
-        draggedSymbol === s.name && "opacity-35 bg-[#181c28]",
-        dragOverSymbol === s.name && "border-t-2 border-t-[#2962ff] bg-[#2962ff]/10",
+        isSelected ? "bg-card" : "hover:bg-surface-hover",
+        draggedSymbol === s.name && "opacity-35 bg-surface-hover",
+        dragOverSymbol === s.name && "border-t-2 border-t-primary bg-accent-soft",
       )}
     >
       {/* Selected Active Indicator: Sleek vertical blue pill bar */}
       {isSelected && (
         <div
           data-testid="symbol-active-indicator"
-          className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#2962ff] rounded-r-full shadow-[0_0_8px_rgba(41,98,255,0.7)] pointer-events-none"
+          className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-r-full shadow-glow pointer-events-none"
         />
       )}
 
@@ -113,7 +115,7 @@ export const WatchlistSymbolRow = memo(function WatchlistSymbolRow({
       <div className="flex items-center gap-1.5 flex-1 min-w-0">
         {isDragAllowed && (
           <div
-            className="opacity-0 group-hover:opacity-40 hover:!opacity-100 cursor-grab active:cursor-grabbing text-neutral-400 shrink-0 transition-opacity"
+            className="opacity-0 group-hover:opacity-40 hover:!opacity-100 cursor-grab active:cursor-grabbing text-muted-foreground shrink-0 transition-opacity"
             title="Drag to rearrange order"
           >
             <GripVertical className="h-3.5 w-3.5" />
@@ -121,8 +123,9 @@ export const WatchlistSymbolRow = memo(function WatchlistSymbolRow({
         )}
 
         {/* Red Ribbon Flag Button */}
-        <button
+        <IconButton
           type="button"
+          size="sm"
           data-testid="flag-watchlist-symbol"
           onClick={(e) => {
             e.stopPropagation();
@@ -133,34 +136,34 @@ export const WatchlistSymbolRow = memo(function WatchlistSymbolRow({
             );
           }}
           className={cn(
-            "shrink-0 p-1 rounded hover:bg-[#2a2e39] transition-colors",
-            isFlagged ? "text-[#ff2604]" : "text-neutral-500 hover:text-[#ff2604]",
+            "shrink-0",
+            isFlagged ? "text-destructive" : "text-muted-foreground hover:text-destructive",
           )}
           title={isFlagged ? `Unflag ${s.name}` : `Flag ${s.name}`}
         >
           <RibbonFlagIcon className="h-3.5 w-3.5" filled={isFlagged} />
-        </button>
+        </IconButton>
 
-        <div className="w-6 h-6 rounded-full bg-[#1e222d] border border-[#2a2e39] flex items-center justify-center font-bold text-[9px] text-neutral-300 shrink-0">
+        <div className="w-6 h-6 rounded-full bg-card border border-border flex items-center justify-center font-bold text-2xs text-foreground shrink-0">
           {(baseAsset || s.name).slice(0, 3)}
         </div>
 
         <div className="text-left flex-1 min-w-0 pr-1">
           <div className="flex items-center gap-1.5">
-            <span className="font-bold text-xs text-neutral-100 truncate">{s.name}</span>
+            <span className="font-bold text-xs text-foreground truncate">{s.name}</span>
             {s.market === "futures" && (
-              <span className="text-[9px] font-semibold uppercase px-1 py-0.2 rounded bg-[#f0b90b]/15 text-[#f0b90b] shrink-0">
+              <span className="text-2xs font-semibold uppercase px-1 py-0.5 rounded-sm bg-warning/15 text-warning shrink-0">
                 PERP
               </span>
             )}
             {s.category && !s.displayName && (
-              <span className="text-[9px] font-semibold uppercase px-1 py-0.2 rounded bg-[#2a2e39] text-neutral-400 shrink-0">
+              <span className="text-2xs font-semibold uppercase px-1 py-0.5 rounded-sm bg-muted text-muted-foreground shrink-0">
                 {s.category}
               </span>
             )}
           </div>
           {s.displayName && s.displayName !== s.name && (
-            <div className="text-[10px] text-neutral-400 truncate">{s.displayName}</div>
+            <div className="text-2xs text-muted-foreground truncate">{s.displayName}</div>
           )}
         </div>
       </div>
@@ -179,43 +182,45 @@ export const WatchlistSymbolRow = memo(function WatchlistSymbolRow({
                     : 2;
             return (
               <div className="flex items-center gap-1">
-                <div className="text-right font-mono text-[11px] leading-tight">
-                  <div className={cn("font-semibold", isMarketClosed ? "text-[#8fbcbb]/75" : "text-[#0ecb81]")}>
+                <div className="text-right font-mono text-xs leading-tight tabular-nums">
+                  <div className={cn("font-semibold", isMarketClosed ? "text-buy/75" : "text-buy")}>
                     {formatNumber(t.bid, dec)}
                   </div>
-                  <div className={cn("font-semibold", isMarketClosed ? "text-[#bf616a]/75" : "text-[#f6465d]")}>
+                  <div className={cn("font-semibold", isMarketClosed ? "text-sell/75" : "text-sell")}>
                     {formatNumber(t.ask, dec)}
                   </div>
                 </div>
                 {oneClick && (
                   <div className="hidden group-hover:flex flex-col gap-0.5 ml-0.5">
-                    <button
+                    <Button
                       type="button"
+                      variant="buy"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleQuickTrade("BUY");
                       }}
-                      className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-[#0ecb81]/15 text-[#0ecb81] hover:bg-[#0ecb81] hover:text-white border border-[#0ecb81]/30 transition-colors"
+                      className="h-5 px-1.5 text-2xs font-bold"
                     >
                       B
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
+                      variant="sell"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleQuickTrade("SELL");
                       }}
-                      className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-[#f6465d]/15 text-[#f6465d] hover:bg-[#f6465d] hover:text-white border border-[#f6465d]/30 transition-colors"
+                      className="h-5 px-1.5 text-2xs font-bold"
                     >
                       S
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
             );
           })()
         ) : (
-          <span className="text-neutral-500 font-mono text-[11px]">--</span>
+          <span className="text-muted-foreground font-mono text-xs">--</span>
         )}
 
         {/* 24h % Change */}
@@ -223,37 +228,41 @@ export const WatchlistSymbolRow = memo(function WatchlistSymbolRow({
           <div
             data-testid="symbol-change-tag"
             className={cn(
-              "text-[11px] font-bold font-mono tracking-tight text-right min-w-[46px] shrink-0",
+              "text-xs font-bold font-mono tracking-tight text-right min-w-[46px] shrink-0 tabular-nums",
               isMarketClosed
                 ? isPositive
-                  ? "text-[#a3be8c]/70"
-                  : "text-[#bf616a]/70"
+                  ? "text-buy/70"
+                  : "text-sell/70"
                 : isPositive
-                  ? "text-[#0ecb81]"
-                  : "text-[#f6465d]",
+                  ? "text-buy"
+                  : "text-sell",
             )}
           >
             {isPositive ? "+" : ""}
             {change.toFixed(2)}%
           </div>
         ) : (
-          <div className="text-[11px] font-mono text-neutral-500 text-right min-w-[46px] shrink-0">--</div>
+          <div className="text-xs font-mono text-muted-foreground text-right min-w-[46px] shrink-0">
+            --
+          </div>
         )}
 
         {/* Bin Icon: appears on hover */}
         {(activeTab === "watchlist" || activeTab === "flagged") && (
-          <button
+          <IconButton
             type="button"
+            variant="destructive"
+            size="sm"
             data-testid="remove-watchlist-item"
             onClick={(e) => {
               e.stopPropagation();
               onRemove(s.name);
             }}
-            className="opacity-0 group-hover:opacity-100 p-1 rounded text-neutral-400 hover:text-[#f6465d] hover:bg-[#2a2e39] transition-all ml-1"
+            className="opacity-0 group-hover:opacity-100 ml-1"
             title={`Remove ${s.name}`}
           >
             <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          </IconButton>
         )}
       </div>
     </div>

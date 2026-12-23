@@ -1,4 +1,6 @@
 import { Sliders, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import type { IndicatorSettings } from "../../../hooks/useIndicatorSettings.ts";
 import { INDICATOR_REGISTRY, type IndicatorType } from "../../../lib/indicators.ts";
 import { cn } from "../../../lib/utils.ts";
@@ -141,7 +143,7 @@ export function IndicatorHeader({
           e.stopPropagation();
           onContextMenu({ x: e.clientX, y: e.clientY, type });
         }}
-        className="group flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono transition-colors border cursor-pointer backdrop-blur-sm bg-[#1e222d]/90 border-[#2a2e39] text-neutral-100 shadow-sm hover:bg-[#1e222d]"
+        className="group flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-xs font-mono transition-colors border cursor-pointer backdrop-blur-sm bg-card/90 border-border text-foreground shadow-sm hover:bg-surface-hover"
         title="Double-click for settings. Right-click for menu."
       >
         <span
@@ -174,39 +176,43 @@ export function IndicatorHeader({
 
         {/* Quick hover actions (TradingView style) */}
         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity ml-1">
-          <button
+          <IconButton
             type="button"
+            size="sm"
+            variant="ghost"
             onClick={(e) => {
               e.stopPropagation();
               onOpenSettings(type);
             }}
-            className="p-0.5 rounded hover:bg-neutral-700/60 text-neutral-400 hover:text-neutral-100"
             title="Settings"
           >
             <Sliders className="h-3 w-3" />
-          </button>
-          <button
+          </IconButton>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={(e) => {
               e.stopPropagation();
               openPineScriptEditor(type);
             }}
-            className="px-1 py-0.5 rounded hover:bg-neutral-700/60 text-neutral-400 hover:text-[#2962ff] font-mono text-[10px] font-bold"
+            className="px-1 font-mono text-2xs font-bold text-muted-foreground hover:text-primary"
             title="Edit Pine Script ({/})"
           >
             {"{/}"}
-          </button>
-          <button
+          </Button>
+          <IconButton
             type="button"
+            size="sm"
+            variant="destructive"
             onClick={(e) => {
               e.stopPropagation();
               onRemoveIndicator(type);
             }}
-            className="p-0.5 rounded hover:bg-neutral-700/60 text-neutral-400 hover:text-red-400"
             title="Remove indicator"
           >
             <X className="h-3 w-3" />
-          </button>
+          </IconButton>
         </div>
       </div>
     </div>

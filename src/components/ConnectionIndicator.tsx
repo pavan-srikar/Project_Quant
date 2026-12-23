@@ -28,7 +28,7 @@ export function DisconnectedTradingBanner({ className }: { className?: string })
   return (
     <div
       className={cn(
-        "bg-destructive/10 border border-destructive/30 rounded px-3 py-2 text-center",
+        "bg-destructive/10 border border-destructive/30 rounded-sm px-3 py-2 text-center",
         className,
       )}
     >
@@ -36,7 +36,7 @@ export function DisconnectedTradingBanner({ className }: { className?: string })
         <WifiOff className="h-3.5 w-3.5" />
         Data Feed Disconnected
       </div>
-      <p className="text-[10px] text-muted-foreground mt-0.5">
+      <p className="text-2xs text-muted-foreground mt-0.5">
         Trading is disabled until the connection is restored
       </p>
     </div>

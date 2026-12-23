@@ -39,7 +39,7 @@ export function BacktesterView({ timeframe, onOverlayChange }: BacktesterViewPro
 
   return (
     <div
-      className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#131722]"
+      className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
       data-testid="backtester-view"
     >
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
@@ -47,19 +47,19 @@ export function BacktesterView({ timeframe, onOverlayChange }: BacktesterViewPro
           <FlaskConical className="h-4 w-4 text-primary" />
           <div>
             <div className="text-sm font-semibold text-foreground">Backtester</div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Runs only on downloaded local data — never live
             </div>
           </div>
         </div>
 
-        <label className="ml-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <label className="ml-3 flex items-center gap-1.5 text-xs text-muted-foreground">
           Symbol
           <Select value={selectedSymbol} onValueChange={setSelectedSymbol}>
             <SelectTrigger
               aria-label="Backtest symbol"
               data-testid="backtest-symbol-select"
-              className="h-7 rounded border border-border bg-secondary px-2 text-foreground text-xs"
+              className="bg-secondary"
             >
               <SelectValue />
             </SelectTrigger>

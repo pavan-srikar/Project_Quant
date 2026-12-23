@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
@@ -113,9 +114,7 @@ export function DownloadDataDialog({ open, onClose, defaultSymbol }: DownloadDat
   if (!open) return null;
 
   const running = submitting || jobId !== null;
-  const onDisk = (coverage.data?.downloads ?? []).map(
-    (d) => `${d.interval}: ${d.months.join(", ")}`,
-  );
+  const onDisk = (coverage.data?.downloads ?? []).map((d) => `${d.interval}: ${d.months.join(", ")}`);
 
   const handleStart = async () => {
     setError(null);
@@ -176,13 +175,13 @@ export function DownloadDataDialog({ open, onClose, defaultSymbol }: DownloadDat
           </Button>
         </div>
 
-        <DialogDescription className="text-[11px]">
+        <DialogDescription className="text-xs">
           Binance Vision monthly klines → local Parquet lake. Backtests only read downloaded data.
         </DialogDescription>
 
         <div className="grid grid-cols-2 gap-2">
           <label className="space-y-1">
-            <span className="block text-[10px] uppercase text-muted-foreground">Symbol</span>
+            <span className="block text-2xs uppercase text-muted-foreground">Symbol</span>
             <Select
               value={symbol === "" ? "__none__" : symbol}
               disabled={running}
@@ -190,7 +189,7 @@ export function DownloadDataDialog({ open, onClose, defaultSymbol }: DownloadDat
             >
               <SelectTrigger
                 data-testid="download-symbol"
-                className="h-7 w-full rounded border border-border bg-secondary px-2 text-foreground text-xs"
+                className="h-7 w-full px-2 text-xs"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -206,11 +205,11 @@ export function DownloadDataDialog({ open, onClose, defaultSymbol }: DownloadDat
           </label>
 
           <label className="space-y-1">
-            <span className="block text-[10px] uppercase text-muted-foreground">Timeframe</span>
+            <span className="block text-2xs uppercase text-muted-foreground">Timeframe</span>
             <Select value={interval} disabled={running} onValueChange={setIntervalVal}>
               <SelectTrigger
                 data-testid="download-interval"
-                className="h-7 w-full rounded border border-border bg-secondary px-2 text-foreground text-xs"
+                className="h-7 w-full px-2 text-xs"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -225,31 +224,31 @@ export function DownloadDataDialog({ open, onClose, defaultSymbol }: DownloadDat
           </label>
 
           <label className="space-y-1">
-            <span className="block text-[10px] uppercase text-muted-foreground">Start month</span>
-            <input
+            <span className="block text-2xs uppercase text-muted-foreground">Start month</span>
+            <Input
               type="month"
               value={startMonth}
               disabled={running}
               onChange={(e) => setStartMonth(e.target.value)}
               data-testid="download-start-month"
-              className="h-7 w-full rounded border border-border bg-secondary px-2 font-mono text-foreground text-xs"
+              className="font-mono"
             />
           </label>
 
           <label className="space-y-1">
-            <span className="block text-[10px] uppercase text-muted-foreground">End month</span>
-            <input
+            <span className="block text-2xs uppercase text-muted-foreground">End month</span>
+            <Input
               type="month"
               value={endMonth}
               disabled={running}
               onChange={(e) => setEndMonth(e.target.value)}
               data-testid="download-end-month"
-              className="h-7 w-full rounded border border-border bg-secondary px-2 font-mono text-foreground text-xs"
+              className="font-mono"
             />
           </label>
         </div>
 
-        <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input
             type="checkbox"
             checked={force}
@@ -260,7 +259,7 @@ export function DownloadDataDialog({ open, onClose, defaultSymbol }: DownloadDat
         </label>
 
         {onDisk.length > 0 && (
-          <div className="text-[11px] text-muted-foreground" data-testid="download-on-disk">
+          <div className="text-xs text-muted-foreground" data-testid="download-on-disk">
             On disk: {onDisk.join(" · ")}
           </div>
         )}
@@ -268,7 +267,7 @@ export function DownloadDataDialog({ open, onClose, defaultSymbol }: DownloadDat
         {job && <DownloadProgress job={job} />}
 
         {error && (
-          <div className="rounded border border-sell/40 bg-sell/10 px-2 py-1.5 text-[11px] text-sell">
+          <div className="rounded-sm border border-sell/40 bg-sell/10 px-2 py-1.5 text-xs text-sell">
             {error}
           </div>
         )}

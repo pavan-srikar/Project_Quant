@@ -39,6 +39,7 @@ uv run --project backend pytest backend/tests
 
 - `npm test` and `pytest` must be **fully green** (live Binance/network checks live under `@pytest.mark.integration` and never run in the default offline gate). A red suite is a blocker; fix it before continuing.
 - `typecheck` and `mypy` must have **0 errors**. `lint` and `ruff` must have **0 errors** (warnings are visible, not fatal).
+- **Design-system guard:** `lint` includes `no-restricted-syntax` on JSX `className` (hex utilities like `bg-[#...]`, default Tailwind palette colours like `neutral-*`/`rose-*`, arbitrary `text-[Npx]`, `rounded-xl+`, `shadow-xl/2xl`, `animate-in`) — these are lint **errors**. `node scripts/forbidden-classes.mjs` checks the same patterns across `src/` (excluding `src/components/ui/` and tests) and is run by `scope_check.mjs`. Tokens are listed in `docs/DESIGN_SYSTEM.md` §3.
 - `test:e2e` starts its own Vite server on a fixed port and runs offline. In Phase 3+, `test:e2e:api` covers API-mode integration against FastAPI + Postgres.
 - One-time setup for e2e: `npx playwright install chromium`.
 
@@ -81,6 +82,7 @@ node scripts/scope_check.mjs
 - **Exit 0, one code subsystem** → leaf change. Layer A plus that subsystem's scoped check. Done.
 - **Exit 0, docs/tooling only** → no code tests required; keep docs in sync.
 - **Exit 1 (shared file or 2+ code subsystems)** → declare the blast radius, run the **full** `npm test` plus `test:e2e`, and do Layer B.
+- **Exit 1 with `FORBIDDEN UI CLASSES FOUND`** → fix the listed `src/` files before finishing (design-system guard, `docs/DESIGN_SYSTEM.md` §3).
 
 Shared = anything under `src/lib/utils.ts`, `src/services/schemas.ts`, `src/services/stores/`, `src/pages/trading/constants.ts`, `src/components/ui/`, `src/styles/`, `src/hooks/`, `src/vendor/`. Touching these affects every subsystem that imports them — the only case where "test everything" is justified.
 

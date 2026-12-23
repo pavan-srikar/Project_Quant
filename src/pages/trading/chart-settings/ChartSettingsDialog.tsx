@@ -3,6 +3,8 @@ import { useState } from "react";
 import { updateChartPreferences } from "../../../hooks/useChartPreferences.ts";
 import { useDragOffset } from "../../../hooks/useDragOffset.ts";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Dialog,
   DialogContent,
@@ -65,7 +67,7 @@ export function ChartSettingsDialog(props: ChartSettingsDialogProps) {
     >
       <DialogContent
         hideClose
-        className="flex h-[460px] w-[580px] max-w-[94vw] flex-col overflow-hidden rounded-xl sm:rounded-xl bg-background p-0 gap-0"
+        className="flex h-[460px] w-[580px] max-w-[94vw] flex-col overflow-hidden rounded-lg bg-background p-0 gap-0"
         style={dragStyle}
       >
         {/* Drag handle header */}
@@ -82,12 +84,9 @@ export function ChartSettingsDialog(props: ChartSettingsDialogProps) {
               Chart preferences and plugin settings
             </DialogDescription>
           </div>
-          <button
-            onClick={close}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <IconButton variant="ghost" size="md" onClick={close} aria-label="Close">
+            <X />
+          </IconButton>
         </div>
         <div className="flex min-h-0 flex-1">
           <div className="w-38 shrink-0 border-r border-border bg-secondary/40 p-2.5 space-y-1">
@@ -98,8 +97,8 @@ export function ChartSettingsDialog(props: ChartSettingsDialogProps) {
                 className={cn(
                   "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition-colors",
                   tab === t.id
-                    ? "bg-primary/15 text-primary font-semibold"
-                    : "text-muted-foreground hover:bg-border/60 hover:text-foreground",
+                    ? "bg-accent-soft text-accent font-semibold"
+                    : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
                 )}
               >
                 {t.icon}
@@ -114,22 +113,21 @@ export function ChartSettingsDialog(props: ChartSettingsDialogProps) {
         {/* Footer */}
         <div className="flex items-center justify-between border-t border-border bg-secondary px-4 py-2.5">
           {resetPayload ? (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 text-muted-foreground"
               onClick={() => updateChartPreferences(resetPayload)}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reset to defaults
-            </button>
+            </Button>
           ) : (
             <span />
           )}
-          <button
-            onClick={close}
-            className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/80 transition-colors shadow"
-          >
+          <Button className="px-4" onClick={close}>
             Ok
-          </button>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

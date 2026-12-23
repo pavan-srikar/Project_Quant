@@ -12,6 +12,8 @@ import { useFavoriteDrawingTools } from "../../../hooks/useFavoriteDrawingTools.
 import { cn } from "../../../lib/utils.ts";
 import type { DrawingLine, DrawingTool, MagnetMode } from "../constants.ts";
 import { DRAWING_TOOLS_LIST } from "../drawingToolMeta.ts";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 
 export interface DrawingOptionToggleProps {
   icon: LucideIcon;
@@ -28,18 +30,20 @@ export function DrawingOptionToggle({
 }: DrawingOptionToggleProps) {
   if (!onToggle) return null;
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="sm"
       onClick={onToggle}
       className={cn(
-        "w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium hover:bg-[#2a2e39] text-left text-neutral-200 transition-colors",
-        enabled && "text-[#2962ff]",
+        "w-full justify-start gap-2.5 px-3 text-left text-xs font-medium text-foreground hover:bg-surface-hover hover:text-foreground",
+        enabled && "text-accent hover:text-accent",
       )}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" />
       <span className="flex-1">{label}</span>
-      {enabled && <span className="text-[10px] text-[#2962ff] font-bold">ON</span>}
-    </button>
+      {enabled && <span className="text-2xs text-accent font-bold">ON</span>}
+    </Button>
   );
 }
 
@@ -93,23 +97,26 @@ export function DrawingToolsDropdown({
 
   return (
     <div ref={containerRef} className="relative">
-      <button
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
         onClick={() => setOpen((v) => !v)}
         title="Drawing Tools"
         className={cn(
-          "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors",
+          "gap-1.5 px-2.5 text-xs font-medium",
           isActive || open
-            ? "bg-[#2962ff]/15 text-[#2962ff]"
-            : "hover:bg-[#1e222d] text-neutral-400 hover:text-neutral-200",
+            ? "bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent"
+            : "text-muted-foreground hover:bg-accent-soft hover:text-foreground",
         )}
       >
         <Pencil className="h-3.5 w-3.5" />
         <span>Drawing Tools</span>
         <ChevronDown className={cn("h-3 w-3 opacity-60 transition-transform", open && "rotate-180")} />
-      </button>
+      </Button>
 
       {open && (
-        <div className="absolute top-full left-0 z-50 mt-1 bg-[#1e222d] border border-[#2a2e39] rounded-xl shadow-2xl py-1.5 min-w-[240px] max-h-[75vh] overflow-y-auto no-scrollbar backdrop-blur-md">
+        <div className="absolute top-full left-0 z-50 mt-1 min-w-[240px] max-h-[75vh] overflow-y-auto no-scrollbar rounded-lg border border-border bg-card py-1.5 shadow-panel backdrop-blur-md">
           {DRAWING_TOOLS_LIST.map(({ tool, icon: Icon, label, shortcut }) => {
             const favorited = isFavorite(tool);
             const isArmed = drawingTool === tool;
@@ -117,12 +124,14 @@ export function DrawingToolsDropdown({
               <div
                 key={tool}
                 className={cn(
-                  "group w-full flex items-center px-1.5 py-0.5 rounded-lg text-xs font-medium hover:bg-[#2a2e39] text-left transition-colors select-none",
-                  isArmed && "bg-[#2a2e39]",
+                  "group w-full flex items-center px-1.5 py-0.5 rounded-lg text-xs font-medium hover:bg-surface-hover text-left transition-colors select-none",
+                  isArmed && "bg-accent-soft",
                 )}
               >
-                <button
+                <IconButton
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   title={favorited ? `Remove ${label} from favorites` : `Add ${label} to favorites`}
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
@@ -130,43 +139,48 @@ export function DrawingToolsDropdown({
                     e.stopPropagation();
                     toggleFavorite(tool);
                   }}
-                  className="p-1 rounded-md hover:bg-[#363a45] text-neutral-400 hover:text-rose-400 transition-colors focus:outline-none shrink-0"
+                  className={cn(
+                    "shrink-0",
+                    favorited
+                      ? "text-destructive hover:text-destructive"
+                      : "text-muted-foreground opacity-60 group-hover:opacity-100 hover:text-destructive",
+                  )}
                 >
                   <Heart
                     className={cn(
                       "h-3.5 w-3.5 transition-colors",
-                      favorited
-                        ? "fill-rose-500 text-rose-500"
-                        : "text-neutral-500 hover:text-rose-400 opacity-60 group-hover:opacity-100",
+                      favorited && "fill-destructive text-destructive",
                     )}
                   />
-                </button>
+                </IconButton>
 
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => handleSelect(tool)}
-                  className="flex-1 flex items-center gap-2 py-1 pl-1 pr-1.5 text-left rounded-md transition-colors"
+                  className="flex-1 justify-start gap-2 px-1.5 py-1 text-left"
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0 text-neutral-400 group-hover:text-white" />
+                  <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
                   <span
                     className={cn(
                       "flex-1",
                       isArmed
-                        ? "text-[#2962ff] font-semibold"
-                        : "text-neutral-200 group-hover:text-white",
+                        ? "text-accent font-semibold"
+                        : "text-foreground group-hover:text-foreground",
                     )}
                   >
                     {label}
                   </span>
                   {shortcut && (
-                    <span className="text-[10px] text-neutral-500 font-mono">{shortcut}</span>
+                    <span className="text-2xs text-muted-foreground font-mono">{shortcut}</span>
                   )}
-                </button>
+                </Button>
               </div>
             );
           })}
 
-          <div className="my-1 border-t border-[#2a2e39]" />
+          <div className="my-1 border-t border-border" />
           <DrawingOptionToggle
             icon={Magnet}
             label={
@@ -188,14 +202,17 @@ export function DrawingToolsDropdown({
 
           {drawings.length > 0 && (
             <>
-              <div className="my-1 border-t border-[#2a2e39]" />
-              <button
+              <div className="my-1 border-t border-border" />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={handleClear}
-                className="w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium hover:bg-[#2a2e39] text-neutral-400 hover:text-[#f6465d] text-left transition-colors"
+                className="w-full justify-start gap-2.5 px-3 text-left text-xs font-medium text-muted-foreground hover:bg-surface-hover hover:text-destructive"
               >
                 <Trash2 className="h-3.5 w-3.5 shrink-0" />
                 Clear All
-              </button>
+              </Button>
             </>
           )}
         </div>

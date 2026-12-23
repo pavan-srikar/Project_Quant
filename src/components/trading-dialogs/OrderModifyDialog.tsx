@@ -4,6 +4,10 @@ import { toast } from "../../services/toast";
 import { formatNumber } from "@/lib/utils";
 import { X, SlidersHorizontal } from "lucide-react";
 import { useInstrumentLabels } from "../../hooks/useInstrumentLabels.ts";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -128,7 +132,7 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
     >
       <DialogContent
         hideClose
-        className="max-w-sm gap-0 overflow-hidden rounded-xl bg-background p-0"
+        className="max-w-sm gap-0 overflow-hidden rounded-lg bg-background p-0"
       >
         <div className="flex items-center justify-between border-b border-border bg-secondary px-5 py-3.5">
           <DialogTitle className="flex items-center gap-2 text-sm font-bold text-foreground">
@@ -138,62 +142,51 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
           <DialogDescription className="sr-only">
             Modify the price, quantity, take profit, and stop loss for this order
           </DialogDescription>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <IconButton variant="ghost" size="md" onClick={onClose} aria-label="Close">
+            <X />
+          </IconButton>
         </div>
 
         <div className="space-y-3.5 bg-background px-5 py-4">
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Price
-            </label>
-            <input
+            <Label>Price</Label>
+            <Input
               type="number"
               value={price}
               onChange={(e) => setPrice(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground outline-none transition-colors focus:border-primary"
+              className="mt-1 font-mono"
               step="0.00001"
             />
           </div>
           <div>
-            <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Quantity ({unitLabelCap})
-            </label>
-            <input
+            <Label>Quantity ({unitLabelCap})</Label>
+            <Input
               type="number"
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground outline-none transition-colors focus:border-primary"
+              className="mt-1 font-mono"
               step={isFutures ? "1" : "0.01"}
               min={isFutures ? "1" : "0.01"}
             />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Take Profit
-              </label>
-              <input
+              <Label>Take Profit</Label>
+              <Input
                 type="number"
                 value={tp}
                 onChange={(e) => setTp(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground outline-none transition-colors focus:border-primary"
+                className="mt-1 font-mono"
                 step="0.00001"
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Stop Loss
-              </label>
-              <input
+              <Label>Stop Loss</Label>
+              <Input
                 type="number"
                 value={sl}
                 onChange={(e) => setSl(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm text-foreground outline-none transition-colors focus:border-primary"
+                className="mt-1 font-mono"
                 step="0.00001"
               />
             </div>
@@ -203,13 +196,13 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
             <div className="flex gap-4 pt-1 text-xs text-muted-foreground">
               <span>
                 Bid:{" "}
-                <span className="font-mono font-semibold text-destructive">
+                <span className="font-mono font-semibold tabular-nums text-destructive">
                   {formatNumber(tick.bid, 5)}
                 </span>
               </span>
               <span>
                 Ask:{" "}
-                <span className="font-mono font-semibold text-success">
+                <span className="font-mono font-semibold tabular-nums text-success">
                   {formatNumber(tick.ask, 5)}
                 </span>
               </span>
@@ -218,21 +211,24 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
         </div>
 
         <div className="flex gap-2 border-t border-border bg-secondary px-5 py-3.5">
-          <button
+          <Button
             type="button"
-            className="h-9 flex-1 rounded-lg border border-border bg-background text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted"
+            variant="outline"
+            size="lg"
+            className="flex-1 text-muted-foreground"
             onClick={onClose}
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="h-9 flex-1 rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:bg-primary/90 disabled:opacity-50"
+            size="lg"
+            className="flex-1 font-bold"
             onClick={handleSave}
             disabled={saving}
           >
             {saving ? "Saving..." : "Save Changes"}
-          </button>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

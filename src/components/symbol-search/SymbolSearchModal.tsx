@@ -5,6 +5,9 @@ import { CategoryFilterBar } from "./CategoryFilterBar";
 import { SymbolSearchResultRow } from "./SymbolSearchResultRow";
 import { useSymbolSearchResults } from "./useSymbolSearchResults";
 import { toast } from "../../services/toast.ts";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -116,7 +119,7 @@ export function SymbolSearchModal({
         {/* Header / Search Input */}
         <div className="flex items-center px-4 py-3 border-b border-border/60 gap-3 bg-secondary/30">
           <Search className="w-5 h-5 text-muted-foreground shrink-0" />
-          <input
+          <Input
             ref={inputRef}
             type="text"
             value={query}
@@ -125,27 +128,30 @@ export function SymbolSearchModal({
               setSelectedIndex(0);
             }}
             placeholder="Search crypto symbols, Indian/US stocks (RELIANCE.NS, NVDA) or Forex (EURUSD)..."
-            className="flex-1 bg-transparent border-0 outline-none text-foreground placeholder:text-muted-foreground text-sm font-medium"
+            className="h-auto flex-1 bg-transparent border-0 px-0 py-0 outline-none focus-visible:ring-0 text-foreground placeholder:text-muted-foreground text-sm font-medium"
             autoFocus
           />
           {query && (
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setQuery("");
                 setSelectedIndex(0);
                 inputRef.current?.focus();
               }}
-              className="text-muted-foreground hover:text-foreground text-xs px-1.5 py-0.5 rounded bg-secondary hover:bg-secondary/80 transition-colors"
+              className="h-6 px-1.5 py-0.5 rounded-sm text-muted-foreground hover:text-foreground"
             >
               Clear
-            </button>
+            </Button>
           )}
-          <button
+          <IconButton
+            size="sm"
             onClick={onClose}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors"
+            className="p-1 rounded-md"
           >
             <X className="w-4 h-4" />
-          </button>
+          </IconButton>
         </div>
 
         {/* Categories Bar */}
@@ -204,19 +210,19 @@ export function SymbolSearchModal({
         </div>
 
         {/* Footer info bar */}
-        <div className="px-4 py-2 bg-secondary/30 border-t border-border/40 text-[11px] text-muted-foreground flex items-center justify-between">
+        <div className="px-4 py-2 bg-secondary/30 border-t border-border/40 text-xs text-muted-foreground flex items-center justify-between">
           <div className="flex items-center gap-4">
             <span>
-              Use <kbd className="px-1 py-0.5 rounded bg-secondary border border-border">↑</kbd>{" "}
-              <kbd className="px-1 py-0.5 rounded bg-secondary border border-border">↓</kbd> to
+              Use <kbd className="px-1 py-0.5 rounded-sm bg-secondary border border-border">↑</kbd>{" "}
+              <kbd className="px-1 py-0.5 rounded-sm bg-secondary border border-border">↓</kbd> to
               navigate
             </span>
             <span>
-              <kbd className="px-1 py-0.5 rounded bg-secondary border border-border">Enter</kbd> to
+              <kbd className="px-1 py-0.5 rounded-sm bg-secondary border border-border">Enter</kbd> to
               select
             </span>
             <span>
-              <kbd className="px-1 py-0.5 rounded bg-secondary border border-border">Esc</kbd> to
+              <kbd className="px-1 py-0.5 rounded-sm bg-secondary border border-border">Esc</kbd> to
               close
             </span>
           </div>

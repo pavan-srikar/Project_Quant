@@ -32,16 +32,16 @@ function getPositionClass(pos?: string): string {
 function getFontSizeClass(size?: string): string {
   switch (size) {
     case "tiny":
-      return "text-[10px] leading-tight";
+      return "text-2xs leading-tight";
     case "normal":
-      return "text-[12px] leading-normal";
+      return "text-xs leading-normal";
     case "large":
-      return "text-[14px] leading-normal font-semibold";
+      return "text-base leading-normal font-semibold";
     case "huge":
-      return "text-[16px] leading-normal font-bold";
+      return "text-lg leading-normal font-bold";
     case "small":
     default:
-      return "text-[11px] leading-snug";
+      return "text-xs leading-snug";
   }
 }
 
@@ -61,7 +61,7 @@ export function PineTablesOverlay({ tables }: PineTablesOverlayProps) {
         return (
           <div
             key={tbl.id}
-            className={`pointer-events-auto absolute ${posClass} select-none rounded-[4px] shadow-xl backdrop-blur-md transition-all`}
+            className={`pointer-events-auto absolute ${posClass} select-none rounded-md shadow-panel backdrop-blur-md transition-all`}
             style={{
               backgroundColor: bgColor,
               border: frameW > 0 ? `${frameW}px solid ${frameColor}` : "none",

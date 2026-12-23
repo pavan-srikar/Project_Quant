@@ -5,7 +5,8 @@ import { readTraderPrefs } from "../../../hooks/useTraderPreferences.ts";
 import { DisconnectedTradingBanner } from "../../../components/ConnectionIndicator.tsx";
 import type { PlaceOrderInput } from "../../../services/schemas.ts";
 import { toast } from "../../../services/toast.ts";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { OrderPanelProps } from "./types";
 import { OrderPanelHeader } from "./OrderPanelHeader";
 import { OrderSideSelector } from "./OrderSideSelector";
@@ -127,7 +128,7 @@ export function OrderPanel({
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#131722]" data-testid="order-form">
+    <div className="flex flex-col h-full bg-background" data-testid="order-form">
       <OrderPanelHeader
         symbol={symbol}
         soundMuted={soundMuted}
@@ -152,26 +153,26 @@ export function OrderPanel({
         {/* TP / SL */}
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-semibold">
+            <label className="text-2xs text-muted-foreground uppercase tracking-wider font-semibold">
               Take Profit
             </label>
-            <input
+            <Input
               type="number"
               value={takeProfit}
               onChange={(e) => setTakeProfit(e.target.value)}
-              className="w-full mt-1 text-sm font-mono rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-100 px-3 py-1.5 outline-none focus:border-[#2962ff] transition-colors"
+              className="mt-1 font-mono"
               step="0.00001"
             />
           </div>
           <div>
-            <label className="text-[10px] text-neutral-400 uppercase tracking-wider font-semibold">
+            <label className="text-2xs text-muted-foreground uppercase tracking-wider font-semibold">
               Stop Loss
             </label>
-            <input
+            <Input
               type="number"
               value={stopLoss}
               onChange={(e) => setStopLoss(e.target.value)}
-              className="w-full mt-1 text-sm font-mono rounded-lg bg-[#131722] border border-[#2a2e39] text-neutral-100 px-3 py-1.5 outline-none focus:border-[#2962ff] transition-colors"
+              className="mt-1 font-mono"
               step="0.00001"
             />
           </div>
@@ -189,14 +190,11 @@ export function OrderPanel({
         />
 
         {!isFeedConnected && <DisconnectedTradingBanner />}
-        <button
+        <Button
           type="button"
-          className={cn(
-            "w-full h-11 rounded-lg font-bold text-sm text-white shadow-lg transition-all flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed",
-            side === "BUY"
-              ? "bg-[#0ecb81] hover:bg-[#0ecb81]/90 shadow-[#0ecb81]/25"
-              : "bg-[#f6465d] hover:bg-[#f6465d]/90 shadow-[#f6465d]/25",
-          )}
+          variant={side === "BUY" ? "buy" : "sell"}
+          size="lg"
+          className="w-full h-11 font-bold"
           onClick={handleSubmit}
           disabled={!accountId || placeOrder.isPending || !isFeedConnected}
         >
@@ -205,15 +203,15 @@ export function OrderPanel({
             : placeOrder.isPending
               ? "Placing…"
               : `${side === "BUY" ? "Buy" : "Sell"} ${quantity} ${symbol}`}
-        </button>
+        </Button>
 
         {placeOrder.isError && (
-          <p className="text-[#f6465d] text-xs mt-1 p-2 bg-[#f6465d]/10 border border-[#f6465d]/20 rounded-lg">
+          <p className="text-destructive text-xs mt-1 p-2 bg-destructive/10 border border-destructive/20 rounded-md">
             {(placeOrder.error as { message?: string } | null)?.message || "Order failed"}
           </p>
         )}
         {placeOrder.isSuccess && (
-          <p className="text-[#0ecb81] text-xs mt-1 p-2 bg-[#0ecb81]/10 border border-[#0ecb81]/20 rounded-lg">
+          <p className="text-buy text-xs mt-1 p-2 bg-buy/10 border border-buy/20 rounded-md">
             Order placed successfully
           </p>
         )}

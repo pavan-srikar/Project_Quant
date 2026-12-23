@@ -7,6 +7,7 @@ import { RgbPickerPanel } from "./RgbPickerPanel";
 import { useColorPickerContext } from "./ColorPickerContext";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+import { IconButton } from "@/components/ui/icon-button";
 
 export interface ColorPickerProps {
   value: string;
@@ -57,11 +58,13 @@ export function ColorPicker({
   // Compact Mode (for table rows, toolbars, settings dialogs)
   if (compact) {
     const trigger = (
-      <button
+      <IconButton
         type="button"
+        variant="ghost"
+        size="sm"
         onClick={sideContext ? handleOpenPicker : undefined}
         className={cn(
-          "w-6 h-6 rounded border overflow-hidden relative shadow-sm hover:scale-105 transition-transform",
+          "rounded-sm border overflow-hidden relative hover:scale-105 transition-transform p-0",
           isCurrentActiveInContext || isOpen
             ? "border-primary ring-2 ring-primary/40"
             : "border-border",
@@ -70,27 +73,29 @@ export function ColorPicker({
         title={label || "Select color"}
       >
         <div className="w-full h-full" style={{ backgroundColor: value || "#2962ff" }} />
-      </button>
+      </IconButton>
     );
 
     const content = (
       <>
-        {label && <div className="font-bold text-foreground text-[11px] mb-1">{label}</div>}
+        {label && <div className="font-bold text-foreground text-xs mb-1">{label}</div>}
         {/* Quick palette at top */}
         <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-border/50">
           {COLOR_PALETTE.map((c) => {
             const isSelected = parsed.hex.toLowerCase() === c.toLowerCase();
             return (
-              <button
+              <IconButton
                 key={c}
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleSelectHex(c)}
-                className="w-5 h-5 rounded-full border border-border/40 flex items-center justify-center transition-transform hover:scale-110 shrink-0"
+                className="h-5 w-5 p-0 rounded-full border border-border/40 flex items-center justify-center transition-transform hover:scale-110 shrink-0"
                 style={{ backgroundColor: c }}
                 title={c}
               >
                 {isSelected && <Check className="w-3 h-3 text-foreground drop-shadow" />}
-              </button>
+              </IconButton>
             );
           })}
         </div>
@@ -127,25 +132,27 @@ export function ColorPicker({
 
   // Full Inline Mode (for indicator settings tabs)
   const plusButton = (
-    <button
+    <IconButton
       type="button"
+      variant="ghost"
+      size="sm"
       onClick={sideContext ? handleOpenPicker : undefined}
       className={cn(
-        "w-6 h-6 rounded-full border border-dashed flex items-center justify-center transition-all hover:scale-110 shrink-0",
+        "rounded-full border border-dashed flex items-center justify-center transition-all hover:scale-110 shrink-0",
         isCurrentActiveInContext || isOpen
-          ? "border-primary text-primary bg-primary/10 ring-2 ring-primary/30"
+          ? "border-primary text-accent bg-accent-soft ring-2 ring-primary/30"
           : "border-muted-foreground hover:border-foreground bg-input hover:bg-muted text-foreground hover:text-foreground",
       )}
       title="Pick custom color / Opacity"
     >
       <Plus className="w-3.5 h-3.5" />
-    </button>
+    </IconButton>
   );
 
   const colorBox = (
     <div
       className={cn(
-        "w-8 h-8 rounded-lg overflow-hidden border relative cursor-pointer shadow-inner shrink-0 transition-all",
+        "w-8 h-8 rounded-lg overflow-hidden border relative cursor-pointer shrink-0 transition-all",
         isCurrentActiveInContext || isOpen
           ? "border-primary ring-2 ring-primary/40"
           : "border-border hover:border-muted-foreground",
@@ -177,16 +184,18 @@ export function ColorPicker({
         {COLOR_PALETTE.map((c) => {
           const isSelected = parsed.hex.toLowerCase() === c.toLowerCase();
           return (
-            <button
+            <IconButton
               key={c}
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => handleSelectHex(c)}
-              className="w-6 h-6 rounded-full border border-border/40 flex items-center justify-center transition-transform hover:scale-110 shrink-0"
+              className="w-6 h-6 p-0 rounded-full border border-border/40 flex items-center justify-center transition-transform hover:scale-110 shrink-0"
               style={{ backgroundColor: c }}
               title={c}
             >
               {isSelected && <Check className="w-3.5 h-3.5 text-foreground drop-shadow" />}
-            </button>
+            </IconButton>
           );
         })}
 

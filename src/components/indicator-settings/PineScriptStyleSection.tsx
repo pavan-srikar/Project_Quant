@@ -5,6 +5,7 @@ import { getCustomPineIndicators, parsePineScript } from "../../lib/pinescript";
 import { useColorPickerContext } from "../color-picker/ColorPickerContext";
 import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { IconButton } from "@/components/ui/icon-button";
 
 export interface PineScriptStyleSectionProps {
   type: IndicatorType;
@@ -29,10 +30,10 @@ function TvCheckbox({
           onChange(!checked);
         }}
         className={cn(
-          "w-4 h-4 rounded-[3px] border flex items-center justify-center transition-colors shrink-0",
+          "w-4 h-4 rounded-sm border flex items-center justify-center transition-colors shrink-0",
           checked
-            ? "bg-[#2962ff] border-[#2962ff] text-white"
-            : "bg-[#131722] border-[#434651] group-hover:border-[#787b86]",
+            ? "bg-primary border-primary text-primary-foreground"
+            : "bg-input border-border group-hover:border-muted-foreground",
         )}
       >
         {checked && (
@@ -41,9 +42,7 @@ function TvCheckbox({
           </svg>
         )}
       </span>
-      <span className="text-[#d1d4dc] font-medium group-hover:text-white transition-colors truncate">
-        {label}
-      </span>
+      <span className="text-foreground font-medium transition-colors truncate">{label}</span>
     </label>
   );
 }
@@ -145,8 +144,8 @@ export function PineScriptStyleSection({
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   {/* Button 1: Line preview & Color button */}
-                  <button
-                    type="button"
+                  <IconButton
+                    type="button" variant="outline" size="md" active={isSelected}
                     onClick={() => {
                       if (isSelected) {
                         colorContext?.closePicker();
@@ -158,10 +157,7 @@ export function PineScriptStyleSection({
                         });
                       }
                     }}
-                    className={cn(
-                      "w-12 h-7 rounded bg-[#1e222d] border flex items-center justify-center transition-all hover:border-[#2962ff]",
-                      isSelected ? "border-[#2962ff] ring-2 ring-[#2962ff]/40" : "border-[#363a45]",
-                    )}
+                    className={cn("w-12", isSelected && "border-primary ring-2 ring-primary/40")}
                     title={`Change color: ${p.title || plotKey}`}
                   >
                     <span
@@ -177,26 +173,26 @@ export function PineScriptStyleSection({
                             : undefined,
                       }}
                     />
-                  </button>
+                  </IconButton>
 
                   {/* Button 2: Line thickness */}
-                  <button
-                    type="button"
+                  <IconButton
+                    type="button" variant="outline" size="md"
                     onClick={() => handlePlotWidthCycle(plotKey, plotWidth)}
-                    className="w-7 h-7 rounded bg-[#1e222d] border border-[#363a45] flex items-center justify-center hover:border-neutral-400 hover:text-white transition-colors"
+                    className="text-foreground"
                     title={`Line width: ${plotWidth}px (click to cycle)`}
                   >
                     <span
-                      className="w-3.5 bg-neutral-300 rounded-full"
+                      className="w-3.5 bg-foreground rounded-full"
                       style={{ height: Math.max(1, Math.min(4, plotWidth)) }}
                     />
-                  </button>
+                  </IconButton>
 
                   {/* Button 3: Line style curve */}
-                  <button
-                    type="button"
+                  <IconButton
+                    type="button" variant="outline" size="md"
                     onClick={() => handlePlotStyleCycle(plotKey, plotLineStyle)}
-                    className="w-7 h-7 rounded bg-[#1e222d] border border-[#363a45] flex items-center justify-center hover:border-neutral-400 text-neutral-300 hover:text-white transition-colors"
+                    className="text-foreground"
                     title={`Line style: ${plotLineStyle} (click to cycle)`}
                   >
                     <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5}>
@@ -206,7 +202,7 @@ export function PineScriptStyleSection({
                         strokeDasharray={plotLineStyle === "dashed" ? "3 2" : plotLineStyle === "dotted" ? "1 2" : undefined}
                       />
                     </svg>
-                  </button>
+                  </IconButton>
                 </div>
               </div>
             );
@@ -217,7 +213,7 @@ export function PineScriptStyleSection({
       {/* 2. Graphic Objects (Polylines / Boxes / Lines) */}
       {(hasPolylines || hasBoxes || hasLines) && (
         <div className="space-y-3">
-          <div className="text-[11px] font-semibold tracking-wider text-[#787b86] uppercase">
+          <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
             GRAPHIC OBJECTS
           </div>
           {hasPolylines && (
@@ -246,16 +242,16 @@ export function PineScriptStyleSection({
 
       {/* 3. Output Values */}
       <div className="space-y-3">
-        <div className="text-[11px] font-semibold tracking-wider text-[#787b86] uppercase">
+        <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
           OUTPUT VALUES
         </div>
         <div className="flex items-center justify-between text-xs">
-          <span className="text-[#d1d4dc] font-medium">Precision</span>
+          <span className="text-foreground font-medium">Precision</span>
           <Select
             value={draft.precision || "Default"}
             onValueChange={(v) => setDraft((d) => ({ ...d, precision: v }))}
           >
-            <SelectTrigger className="appearance-none w-28 px-3 py-1.5 pr-7 rounded bg-[#131722] border border-[#434651] text-[#d1d4dc] text-xs font-medium focus:outline-none focus:border-[#2962ff] cursor-pointer">
+            <SelectTrigger className="w-28 font-medium">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -284,7 +280,7 @@ export function PineScriptStyleSection({
 
       {/* 4. Input Values */}
       <div className="space-y-3">
-        <div className="text-[11px] font-semibold tracking-wider text-[#787b86] uppercase">
+        <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
           INPUT VALUES
         </div>
         <TvCheckbox

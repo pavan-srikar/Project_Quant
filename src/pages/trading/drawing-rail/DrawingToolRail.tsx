@@ -2,6 +2,7 @@ import { PenTool } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useDragOffset } from "../../../hooks/useDragOffset.ts";
 import { useFavoriteDrawingTools } from "../../../hooks/useFavoriteDrawingTools.ts";
+import { IconButton } from "@/components/ui/icon-button";
 import type { DrawingTool } from "../constants.ts";
 import type { DrawingToolRailProps } from "./types";
 import { useRailReorder } from "./useRailReorder";
@@ -49,15 +50,16 @@ export function DrawingToolRail({
   // Collapsed: a small restorable button where the rail was last positioned.
   if (hidden) {
     return (
-      <button
-        type="button"
+      <IconButton
+        variant="outline"
+        size="lg"
         title="Show favorite drawing tools"
         onClick={() => setHidden(false)}
         style={drag.style}
-        className="absolute left-2 top-1/2 z-20 rounded-xl border border-[#2a2e39] bg-[#1e222d]/90 p-2 text-neutral-400 shadow-xl backdrop-blur-md hover:text-[#2962ff] transition-colors"
+        className="absolute left-2 top-1/2 z-20 bg-card/90 shadow-panel backdrop-blur-md hover:text-primary transition-colors"
       >
         <PenTool className="h-4 w-4" />
-      </button>
+      </IconButton>
     );
   }
 

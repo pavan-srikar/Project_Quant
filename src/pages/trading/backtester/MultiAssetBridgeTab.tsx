@@ -131,7 +131,7 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
           </span>
           {sessions &&
             (["equities", "forex", "crypto"] as const).map((m) => (
-              <span key={m} className="font-mono text-[11px] px-2 py-0.5 rounded bg-secondary">
+              <span key={m} className="font-mono text-xs px-2 py-0.5 rounded-sm bg-secondary">
                 {m.toUpperCase()}:{" "}
                 <span className={sessions.markets[m].open ? "text-buy" : "text-muted-foreground"}>
                   {sessions.markets[m].open ? "OPEN" : "CLOSED"}
@@ -140,7 +140,7 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
               </span>
             ))}
         </div>
-        <Button size="sm" variant="ghost" onClick={loadSessions} className="h-6 px-2 text-[11px] gap-1">
+        <Button size="sm" variant="ghost" onClick={loadSessions} className="h-6 px-2 text-xs gap-1">
           <RefreshCw className="h-3 w-3" />
           Refresh ({selectedSymbol})
         </Button>
@@ -163,7 +163,7 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
               value={feedMode}
               onValueChange={(v) => setFeedMode(v as "iex" | "sip_delayed" | "sip_paid")}
             >
-              <SelectTrigger className="h-7 px-2 rounded bg-secondary border border-border">
+              <SelectTrigger className="h-7 px-2 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -174,20 +174,20 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
             </Select>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <Button size="sm" variant="outline" onClick={handleCheckFeed} className="h-7 text-[11px]">
+            <Button size="sm" variant="outline" onClick={handleCheckFeed} className="h-7 text-xs">
               Verify Feed Policy
             </Button>
-            <Button size="sm" variant="default" onClick={handleIngestAlpaca} className="h-7 text-[11px]">
+            <Button size="sm" variant="default" onClick={handleIngestAlpaca} className="h-7 text-xs">
               Ingest Alpaca (Split-Adj)
             </Button>
           </div>
-          {feedNote && <p className="text-[11px] text-muted-foreground leading-snug">{feedNote}</p>}
+          {feedNote && <p className="text-xs text-muted-foreground leading-snug">{feedNote}</p>}
         </Card>
 
         <Card className="p-2.5 bg-card border-border space-y-2">
           <div className="font-semibold flex items-center justify-between">
             <span>Windows MT5 Bridge (Forex / CFDs)</span>
-            <Button size="sm" variant="destructive" onClick={handleMt5Kill} className="h-6 px-2 text-[11px] gap-1">
+            <Button size="sm" variant="destructive" onClick={handleMt5Kill} className="h-6 px-2 text-xs gap-1">
               <OctagonAlert className="h-3 w-3" />
               MT5 Kill-All
             </Button>
@@ -197,18 +197,18 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
               value={mt5Url}
               onChange={(e) => setMt5Url(e.target.value)}
               placeholder="http://win-host:9001"
-              className="font-mono text-[11px]"
+              className="font-mono"
             />
             <Input
               type="password"
               value={mt5Token}
               onChange={(e) => setMt5Token(e.target.value)}
               placeholder="Bearer token"
-              className="font-mono text-[11px]"
+              className="font-mono"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button size="sm" variant="outline" onClick={handleConnectMt5} className="h-7 text-[11px]">
+            <Button size="sm" variant="outline" onClick={handleConnectMt5} className="h-7 text-xs">
               Connect
             </Button>
             <Input
@@ -217,7 +217,7 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
               placeholder="EURUSD"
               className="w-20 font-mono uppercase"
             />
-            <Button size="sm" variant="secondary" onClick={handleSyncMt5} className="h-7 text-[11px]">
+            <Button size="sm" variant="secondary" onClick={handleSyncMt5} className="h-7 text-xs">
               Sync Native
             </Button>
             <Input
@@ -225,15 +225,15 @@ export function MultiAssetBridgeTab({ selectedSymbol }: { selectedSymbol: string
               onChange={(e) => setMt5Lots(e.target.value)}
               className="w-14 font-mono"
             />
-            <Button size="sm" variant="buy" onClick={() => void handleMt5Order("BUY")} className="h-7 text-[11px]">
+            <Button size="sm" variant="buy" onClick={() => void handleMt5Order("BUY")} className="h-7 text-xs">
               Buy Lot
             </Button>
-            <Button size="sm" variant="sell" onClick={() => void handleMt5Order("SELL")} className="h-7 text-[11px]">
+            <Button size="sm" variant="sell" onClick={() => void handleMt5Order("SELL")} className="h-7 text-xs">
               Sell Lot
             </Button>
           </div>
           {mt5Sync && (
-            <div className="text-[11px] font-mono text-muted-foreground">
+            <div className="text-xs font-mono text-muted-foreground">
               {mt5Sync.symbol} ({mt5Sync.asset_class}) · spread {mt5Sync.spread_points} pts · swap L/S{" "}
               {mt5Sync.swap_long}/{mt5Sync.swap_short}
             </div>

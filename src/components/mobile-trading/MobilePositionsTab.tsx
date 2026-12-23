@@ -1,4 +1,7 @@
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useInstrumentLabels } from "../../hooks/useInstrumentLabels.ts";
 import type { MobilePosition } from "./types";
 
@@ -23,7 +26,7 @@ export function MobilePositionsTab({
   if (positions.length === 0) {
     return (
       <div className="p-3 space-y-2 max-h-[50vh] overflow-y-auto">
-        <div className="text-center py-8 text-slate-500 text-sm">No open positions</div>
+        <EmptyState className="py-8" message="No open positions" />
       </div>
     );
   }
@@ -31,14 +34,14 @@ export function MobilePositionsTab({
   return (
     <div className="p-3 space-y-2 max-h-[50vh] overflow-y-auto">
       {/* Total P&L bar */}
-      <div className="flex items-center justify-between bg-slate-800/60 rounded-lg p-2.5">
-        <span className="text-xs text-slate-400">
+      <div className="flex items-center justify-between bg-muted rounded-md p-2.5">
+        <span className="text-xs text-muted-foreground">
           Total P&L ({positions.length} positions)
         </span>
         <span
           className={cn(
-            "font-mono font-bold text-sm",
-            totalPnl >= 0 ? "text-emerald-400" : "text-red-400",
+            "font-mono font-bold text-sm tabular-nums",
+            totalPnl >= 0 ? "text-buy" : "text-sell",
           )}
         >
           {totalPnl >= 0 ? "+" : ""}${totalPnl.toFixed(2)}
@@ -54,51 +57,39 @@ export function MobilePositionsTab({
         return (
           <div
             key={pos.id}
-            className="bg-slate-800/40 border border-slate-700 rounded-xl p-3"
+            className="bg-card border border-border rounded-lg p-3"
           >
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
-                <span
-                  className={cn(
-                    "px-1.5 py-0.5 rounded text-xs font-bold",
-                    posSide === "BUY"
-                      ? "bg-emerald-500/20 text-emerald-400"
-                      : "bg-red-500/20 text-red-400",
-                  )}
-                >
-                  {posSide}
-                </span>
-                <span className="text-sm font-medium text-white">{posSymbol}</span>
-                <span className="text-xs text-slate-500">
+                <Badge variant={posSide === "BUY" ? "buy" : "sell"}>{posSide}</Badge>
+                <span className="text-sm font-medium text-foreground">{posSymbol}</span>
+                <span className="text-xs text-muted-foreground">
                   {formatQty(pos.quantity ?? 0)}
                 </span>
               </div>
               <span
                 className={cn(
-                  "font-mono text-sm font-bold",
-                  posPnl >= 0 ? "text-emerald-400" : "text-red-400",
+                  "font-mono text-sm font-bold tabular-nums",
+                  posPnl >= 0 ? "text-buy" : "text-sell",
                 )}
               >
                 {posPnl >= 0 ? "+" : ""}${posPnl.toFixed(2)}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-xs text-muted-foreground font-mono">
                 Entry: {pos.entryPrice?.toFixed(5) ?? "—"}
               </span>
               {onClosePosition && (
-                <button
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => onClosePosition(pos.id)}
                   disabled={closingPositionId === pos.id || closingAll}
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg text-xs font-medium transition active:scale-95",
-                    closingPositionId === pos.id
-                      ? "bg-slate-700/50 text-slate-500 cursor-not-allowed"
-                      : "bg-slate-700 hover:bg-red-600/40 active:bg-red-600/60 text-slate-300 hover:text-white",
-                  )}
+                  className="active:scale-95 hover:bg-destructive/15 hover:text-destructive"
                 >
                   {closingPositionId === pos.id ? "Closing…" : "Close"}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -107,18 +98,15 @@ export function MobilePositionsTab({
 
       {/* Close all button */}
       {positions.length > 1 && onCloseAllPositions && (
-        <button
+        <Button
+          variant="outline"
+          size="lg"
           onClick={onCloseAllPositions}
           disabled={closingAll}
-          className={cn(
-            "w-full py-3 rounded-xl text-sm font-semibold transition active:scale-[0.98]",
-            closingAll
-              ? "bg-slate-700/30 text-slate-500 cursor-not-allowed"
-              : "bg-red-600/20 hover:bg-red-600/30 active:bg-red-600/40 text-red-400",
-          )}
+          className="w-full border-destructive/30 text-destructive hover:bg-destructive/15 hover:text-destructive font-semibold active:scale-[0.98]"
         >
           {closingAll ? "Closing All…" : "Close All Positions"}
-        </button>
+        </Button>
       )}
     </div>
   );

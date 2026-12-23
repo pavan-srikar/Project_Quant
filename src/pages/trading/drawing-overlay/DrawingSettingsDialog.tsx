@@ -1,6 +1,8 @@
 import { GripVertical, Trash2, X } from "lucide-react";
 import { useDragOffset } from "../../../hooks/useDragOffset.ts";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { ColorPicker } from "../../../components/color-picker/ColorPicker";
 import type { DrawingLine } from "../constants.ts";
 import { FILLABLE, type DrawingSettingsProps } from "./types";
@@ -117,10 +119,10 @@ export function DrawingSettingsDialog({
   const drag = useDragOffset();
   const isText = drawing.type === "text";
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/40">
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/60">
       <div
         className={cn(
-          "rounded-lg bg-card border border-border shadow-2xl p-3 space-y-3",
+          "rounded-lg bg-card border border-border shadow-panel p-3 space-y-3",
           isText ? "w-80" : "w-64",
         )}
         style={drag.style}
@@ -133,13 +135,9 @@ export function DrawingSettingsDialog({
             <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60" />
             {drawing.type} settings
           </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded hover:bg-secondary text-muted-foreground"
-          >
+          <IconButton size="sm" onClick={onClose}>
             <X className="h-3.5 w-3.5" />
-          </button>
+          </IconButton>
         </div>
 
         {isText ? (
@@ -175,24 +173,22 @@ export function DrawingSettingsDialog({
         <StyleTools drawing={drawing} patch={patch} />
 
         <div className="flex items-center justify-between pt-1 border-t border-border">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               onRemove();
               onClose();
             }}
-            className="flex items-center gap-1.5 px-2 py-1 rounded text-xs text-[#f6465d] hover:bg-[#f6465d]/10"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           >
             <Trash2 className="h-3 w-3" />
             Delete
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-1 rounded text-xs bg-primary text-primary-foreground hover:opacity-90"
-          >
+          </Button>
+          <Button type="button" size="sm" onClick={onClose}>
             Done
-          </button>
+          </Button>
         </div>
       </div>
     </div>

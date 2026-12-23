@@ -22,8 +22,11 @@
   td {
     @apply px-1.5 py-1;
   }
+}
 
-  /* Touch-friendly tap targets (#65) */
+/* Touch-friendly tap targets + iOS zoom prevention — touch devices only (coarse pointer),
+   so narrow desktop windows keep compact 28px controls. */
+@media (pointer: coarse) {
   button,
   a,
   select,
@@ -50,13 +53,4 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
-}
-
-/* Larger touch targets on mobile */
-@media (max-width: 767px) {
-  button,
-  [role="button"],
-  a {
-    min-height: 36px;
-  }
 }

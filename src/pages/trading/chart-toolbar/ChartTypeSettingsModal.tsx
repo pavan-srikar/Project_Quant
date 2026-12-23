@@ -1,6 +1,7 @@
 import { CandlestickChart, Flame, Settings, X } from "lucide-react";
 import type { ComponentType } from "react";
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
 import {
   updateChartPreferences,
   useChartPreferences,
@@ -8,6 +9,8 @@ import {
 } from "../../../hooks/useChartPreferences.ts";
 import { FootprintIcon } from "./chartTypeOptions.tsx";
 import { HeatmapSettingsTab } from "./HeatmapSettingsTab.tsx";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Dialog,
   DialogContent,
@@ -65,13 +68,15 @@ export function ChartTypeSettingsModal({
               Configure chart visualization settings
             </DialogDescription>
           </div>
-          <button
+          <IconButton
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="text-muted-foreground hover:text-foreground p-1 rounded hover:bg-secondary transition-colors"
+            className="shrink-0"
           >
             <X className="w-4 h-4" />
-          </button>
+          </IconButton>
         </div>
 
         {/* Tab Navigation */}
@@ -79,19 +84,22 @@ export function ChartTypeSettingsModal({
           {TABS.map((tab) => {
             const TabIcon = tab.icon;
             return (
-              <button
+              <Button
                 key={tab.type}
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setActiveTab(tab.type)}
-                className={`flex-1 py-2.5 px-3 flex items-center justify-center gap-1.5 font-medium transition-colors border-b-2 ${
+                className={cn(
+                  "h-auto flex-1 justify-center gap-1.5 rounded-none border-b-2 px-3 py-2.5 font-medium",
                   activeTab === tab.type
-                    ? "border-primary text-foreground bg-card"
-                    : "border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/50"
-                }`}
+                    ? "border-primary bg-card text-foreground hover:bg-card hover:text-foreground"
+                    : "border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground",
+                )}
               >
                 <TabIcon className="w-3.5 h-3.5" />
                 <span>{tab.label}</span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -111,21 +119,24 @@ export function ChartTypeSettingsModal({
                 </div>
                 <div className="grid grid-cols-4 gap-2">
                   {[2.0, 2.5, 3.0, 4.0].map((ratio) => (
-                    <button
+                    <Button
                       key={ratio}
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => updateChartPreferences({ footprintImbalanceRatio: ratio })}
-                      className={`py-1.5 rounded border text-center transition-colors ${
+                      className={cn(
+                        "justify-center py-1.5 text-center",
                         prefs.footprintImbalanceRatio === ratio
-                          ? "bg-primary/20 border-primary text-foreground font-semibold"
-                          : "bg-secondary border-border text-muted-foreground hover:text-foreground"
-                      }`}
+                          ? "border-primary bg-accent-soft font-semibold text-accent hover:bg-accent-soft hover:text-accent"
+                          : "border-border bg-secondary text-muted-foreground hover:bg-accent-soft hover:text-foreground",
+                      )}
                     >
                       {ratio.toFixed(1)}x
-                    </button>
+                    </Button>
                   ))}
                 </div>
-                <span className="text-[10px] text-muted-foreground block">
+                <span className="text-2xs text-muted-foreground block">
                   Highlights aggressive buy/sell diagonal volume clusters.
                 </span>
               </div>
@@ -138,7 +149,7 @@ export function ChartTypeSettingsModal({
                     onChange={(e) =>
                       updateChartPreferences({ footprintShowSummary: e.target.checked })
                     }
-                    className="rounded accent-primary"
+                    className="rounded-sm accent-primary"
                   />
                   <span>Show Delta & Total Volume Cards below bars</span>
                 </label>
@@ -154,7 +165,7 @@ export function ChartTypeSettingsModal({
                     type="checkbox"
                     checked={prefs.showWicks}
                     onChange={(e) => updateChartPreferences({ showWicks: e.target.checked })}
-                    className="rounded accent-primary"
+                    className="rounded-sm accent-primary"
                   />
                   <span>Show Candlestick Wicks</span>
                 </label>
@@ -163,7 +174,7 @@ export function ChartTypeSettingsModal({
                     type="checkbox"
                     checked={prefs.showCandleBorders}
                     onChange={(e) => updateChartPreferences({ showCandleBorders: e.target.checked })}
-                    className="rounded accent-primary"
+                    className="rounded-sm accent-primary"
                   />
                   <span>Show Candlestick Borders</span>
                 </label>
@@ -171,21 +182,21 @@ export function ChartTypeSettingsModal({
 
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border">
                 <div>
-                  <label className="text-[11px] text-muted-foreground block mb-1">Up Candle</label>
+                  <label className="text-xs text-muted-foreground block mb-1">Up Candle</label>
                   <input
                     type="color"
                     value={prefs.candleUpColor || "#d1d4dc"}
                     onChange={(e) => updateChartPreferences({ candleUpColor: e.target.value })}
-                    className="w-full h-8 bg-transparent cursor-pointer rounded border border-border"
+                    className="w-full h-8 bg-transparent cursor-pointer rounded-sm border border-border"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] text-muted-foreground block mb-1">Down Candle</label>
+                  <label className="text-xs text-muted-foreground block mb-1">Down Candle</label>
                   <input
                     type="color"
                     value={prefs.candleDownColor || "#5d606b"}
                     onChange={(e) => updateChartPreferences({ candleDownColor: e.target.value })}
-                    className="w-full h-8 bg-transparent cursor-pointer rounded border border-border"
+                    className="w-full h-8 bg-transparent cursor-pointer rounded-sm border border-border"
                   />
                 </div>
               </div>
@@ -195,13 +206,9 @@ export function ChartTypeSettingsModal({
 
         {/* Footer */}
         <div className="px-4 py-2.5 bg-secondary/40 border-t border-border flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded font-medium transition-colors"
-          >
+          <Button type="button" onClick={onClose} className="px-4 font-medium">
             Done
-          </button>
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

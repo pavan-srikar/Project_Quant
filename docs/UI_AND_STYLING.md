@@ -99,6 +99,10 @@ src/
 │   │   ├── badge.tsx                 # Badge + badgeVariants (default/secondary/outline/destructive/success/buy/sell/warning)
 │   │   ├── input.tsx                 # Compact form input
 │   │   ├── popover.tsx               # Radix Popover (anchored flyout)
+│   │   ├── icon-button.tsx           # IconButton (ghost/outline/secondary/destructive, active state)
+│   │   ├── toolbar.tsx               # Toolbar, ToolbarGroup, ToolbarSeparator
+│   │   ├── panel-header.tsx          # PanelHeader (title + actions row)
+│   │   ├── empty-state.tsx           # EmptyState (centered muted message)
 │   │   ├── sonner.tsx                # Sonner Toaster wrapper (mounted in main.tsx)
 │   │   ├── label.tsx                 # Accessible form label
 │   │   └── separator.tsx             # Divider

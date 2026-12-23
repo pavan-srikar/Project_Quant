@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
@@ -103,9 +104,9 @@ export function MonteCarloView({ sourceRunId }: MonteCarloViewProps) {
   return (
     <Card className="p-2.5 bg-secondary/20 border-border space-y-2.5" data-testid="monte-carlo-card">
       <div className="flex flex-wrap items-end gap-2">
-        <div className="text-[11px] font-semibold text-foreground mr-2 self-center">Monte Carlo</div>
+        <div className="text-xs font-semibold text-foreground mr-2 self-center">Monte Carlo</div>
         <Select value={method} onValueChange={(v) => setMethod(v as MonteCarloMethod)}>
-          <SelectTrigger className="h-7 px-2 rounded bg-secondary border border-border text-foreground text-xs">
+          <SelectTrigger className="h-7 px-2 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -114,27 +115,27 @@ export function MonteCarloView({ sourceRunId }: MonteCarloViewProps) {
             <SelectItem value="slippage_sensitivity">Slippage Sensitivity</SelectItem>
           </SelectContent>
         </Select>
-        <input
+        <Input
           type="number"
           value={numPaths}
           onChange={(e) => setNumPaths(e.target.value)}
           aria-label="Monte Carlo Paths"
-          className="h-7 w-20 px-1.5 rounded bg-secondary border border-border text-foreground text-xs font-mono"
+          className="w-20 font-mono"
         />
-        <input
+        <Input
           type="number"
           value={seed}
           onChange={(e) => setSeed(e.target.value)}
           aria-label="Monte Carlo Seed"
-          className="h-7 w-16 px-1.5 rounded bg-secondary border border-border text-foreground text-xs font-mono"
+          className="w-16 font-mono"
         />
         {method === "block_bootstrap" && (
-          <input
+          <Input
             type="number"
             value={blockSize}
             onChange={(e) => setBlockSize(e.target.value)}
             aria-label="Block Size"
-            className="h-7 w-16 px-1.5 rounded bg-secondary border border-border text-foreground text-xs font-mono"
+            className="w-16 font-mono"
           />
         )}
         <div className="ml-auto">
@@ -156,23 +157,23 @@ export function MonteCarloView({ sourceRunId }: MonteCarloViewProps) {
         <div className="space-y-2">
           <div className="grid grid-cols-3 md:grid-cols-5 gap-2 text-xs">
             <Card className="p-2 bg-card">
-              <div className="text-[10px] text-muted-foreground uppercase">P5 Equity</div>
+              <div className="text-2xs text-muted-foreground uppercase">P5 Equity</div>
               <div className="font-mono font-bold text-sell">{formatCurrency(result.terminal_equity.p5)}</div>
             </Card>
             <Card className="p-2 bg-card">
-              <div className="text-[10px] text-muted-foreground uppercase">Median (P50)</div>
+              <div className="text-2xs text-muted-foreground uppercase">Median (P50)</div>
               <div className="font-mono font-bold text-foreground">{formatCurrency(result.terminal_equity.p50)}</div>
             </Card>
             <Card className="p-2 bg-card">
-              <div className="text-[10px] text-muted-foreground uppercase">P95 Equity</div>
+              <div className="text-2xs text-muted-foreground uppercase">P95 Equity</div>
               <div className="font-mono font-bold text-buy">{formatCurrency(result.terminal_equity.p95)}</div>
             </Card>
             <Card className="p-2 bg-card">
-              <div className="text-[10px] text-muted-foreground uppercase">95% Max DD</div>
+              <div className="text-2xs text-muted-foreground uppercase">95% Max DD</div>
               <div className="font-mono font-bold text-sell">-{result.max_drawdown_pct.p95.toFixed(2)}%</div>
             </Card>
             <Card className="p-2 bg-card">
-              <div className="text-[10px] text-muted-foreground uppercase">Loss / Ruin Prob</div>
+              <div className="text-2xs text-muted-foreground uppercase">Loss / Ruin Prob</div>
               <div className="font-mono font-bold text-foreground">
                 {result.prob_loss_pct.toFixed(1)}% / {result.prob_ruin_pct.toFixed(1)}%
               </div>

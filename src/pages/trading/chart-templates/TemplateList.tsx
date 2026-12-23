@@ -2,6 +2,9 @@ import React, { useState } from "react";
 import { Check, CloudUpload, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ChartTemplate } from "../../../services/api/chart-templates.ts";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
 
 export function MenuRow({
   icon,
@@ -15,16 +18,17 @@ export function MenuRow({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button
+      variant="ghost"
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-foreground hover:bg-secondary disabled:opacity-40 disabled:hover:bg-transparent"
+      className="flex w-full h-auto items-center justify-start gap-2 rounded-sm px-3 py-1.5 text-left text-xs font-normal text-foreground hover:bg-surface-hover disabled:opacity-40 disabled:hover:bg-transparent"
     >
       <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
         {icon}
       </span>
       <span className="truncate">{label}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -47,7 +51,7 @@ export function AutosaveRow({ enabled, onToggle }: { enabled: boolean; onToggle:
       >
         <span
           className={cn(
-            "inline-block h-3 w-3 rounded-full bg-white shadow transition-transform",
+            "inline-block h-3 w-3 rounded-full bg-white transition-transform",
             enabled ? "translate-x-[18px]" : "translate-x-[2px]",
           )}
         />
@@ -76,7 +80,7 @@ export function AddTemplateRow({ onAdd }: { onAdd: (name: string) => void }) {
   };
   return (
     <div className="px-3 py-1.5">
-      <input
+      <Input
         autoFocus
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -86,7 +90,7 @@ export function AddTemplateRow({ onAdd }: { onAdd: (name: string) => void }) {
         }}
         onBlur={commit}
         placeholder="Template name…"
-        className="w-full rounded border border-border bg-transparent px-2 py-1 text-xs text-foreground outline-none focus:border-primary"
+        className="h-auto w-full rounded-sm border-border bg-transparent px-2 py-1 text-xs text-foreground focus-visible:border-primary focus-visible:ring-0"
       />
     </div>
   );
@@ -106,29 +110,32 @@ export function TemplateList({
   onDelete: (t: ChartTemplate) => void;
 }) {
   if (templates.length === 0) {
-    return <div className="px-3 py-2 text-[11px] text-muted-foreground">No templates yet</div>;
+    return <div className="px-3 py-2 text-xs text-muted-foreground">No templates yet</div>;
   }
   return (
     <>
       {templates.map((t) => (
         <div key={t.id} className="group flex items-center">
-          <button
+          <Button
+            variant="ghost"
             onClick={() => onApply(t)}
-            className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left text-xs text-foreground hover:bg-secondary"
+            className="flex min-w-0 flex-1 h-auto items-center justify-start gap-2 rounded-sm px-3 py-1.5 text-left text-xs font-normal text-foreground hover:bg-surface-hover"
           >
             <span className="flex h-3.5 w-3.5 items-center justify-center text-primary">
               {t.name === activeName && <Check className="h-3.5 w-3.5" />}
             </span>
             <span className="truncate">{t.name}</span>
-          </button>
+          </Button>
           {manageMode && (
-            <button
+            <IconButton
+              variant="destructive"
+              size="sm"
               onClick={() => onDelete(t)}
               title={`Delete "${t.name}"`}
-              className="px-2 text-red-400/70 hover:text-red-400"
+              className="text-destructive/70 hover:text-destructive"
             >
               <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            </IconButton>
           )}
         </div>
       ))}

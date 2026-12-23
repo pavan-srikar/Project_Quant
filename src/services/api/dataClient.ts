@@ -45,8 +45,21 @@ export interface StartDownloadPayload {
 }
 
 export const dataApi = {
-  getCoverage: (symbol: string) =>
-    request<DataCoverageDto>(`/data/coverage?symbol=${encodeURIComponent(symbol)}`),
+  getCoverage: async (symbol: string): Promise<DataCoverageDto> => {
+    const res = await request<Partial<DataCoverageDto> | null>(
+      `/data/coverage?symbol=${encodeURIComponent(symbol)}`,
+    );
+    const dto = res ?? {};
+    return {
+      symbol: dto.symbol ?? symbol,
+      venue: dto.venue ?? "",
+      venue_symbol: dto.venue_symbol ?? symbol,
+      downloads: (dto.downloads ?? []).map((d) => ({
+        ...d,
+        months: d.months ?? [],
+      })),
+    };
+  },
   startDownload: (payload: StartDownloadPayload) =>
     request<{ job_id: string; status: string; total: number }>("/data/download", {
       method: "POST",

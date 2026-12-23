@@ -132,7 +132,7 @@ export function LiveRiskOpsTab({ selectedSymbol }: LiveRiskOpsTabProps) {
     <div className="space-y-2.5 text-xs">
       <Card className="p-2.5 flex flex-wrap items-end gap-2 bg-card border-border">
         <div className="space-y-1">
-          <label className="text-[10px] uppercase text-muted-foreground block">Max Order $</label>
+          <label className="text-2xs uppercase text-muted-foreground block">Max Order $</label>
           <Input
             type="number"
             value={maxOrder}
@@ -141,7 +141,7 @@ export function LiveRiskOpsTab({ selectedSymbol }: LiveRiskOpsTabProps) {
           />
         </div>
         <div className="space-y-1">
-          <label className="text-[10px] uppercase text-muted-foreground block">Max Pos $</label>
+          <label className="text-2xs uppercase text-muted-foreground block">Max Pos $</label>
           <Input
             type="number"
             value={maxPos}
@@ -150,7 +150,7 @@ export function LiveRiskOpsTab({ selectedSymbol }: LiveRiskOpsTabProps) {
           />
         </div>
         <div className="space-y-1">
-          <label className="text-[10px] uppercase text-muted-foreground block">Daily DD %</label>
+          <label className="text-2xs uppercase text-muted-foreground block">Daily DD %</label>
           <Input
             type="number"
             value={ddPct}
@@ -159,7 +159,7 @@ export function LiveRiskOpsTab({ selectedSymbol }: LiveRiskOpsTabProps) {
           />
         </div>
         <div className="space-y-1 flex-1 min-w-[140px]">
-          <label className="text-[10px] uppercase text-muted-foreground block">
+          <label className="text-2xs uppercase text-muted-foreground block">
             Symbol Whitelist (empty = all)
           </label>
           <Input
@@ -184,21 +184,21 @@ export function LiveRiskOpsTab({ selectedSymbol }: LiveRiskOpsTabProps) {
         )}
       </Card>
 
-      <div className="flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-secondary text-muted-foreground">
-          <ShieldAlert className="h-3 w-3 text-[#f0b90b]" />
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-secondary text-muted-foreground">
+          <ShieldAlert className="h-3 w-3 text-warning" />
           Live Lock: Built-in scripts only
         </span>
-        <span className="px-2 py-1 rounded bg-secondary font-mono">
+        <span className="px-2 py-1 rounded-sm bg-secondary font-mono">
           {futuresStatus?.ready
             ? `${futuresStatus.symbol} Futures Data Ready`
             : `${futuresStatus?.symbol ?? selectedSymbol} Futures Data Missing`}
         </span>
-        <Button size="sm" variant="outline" disabled={busy} onClick={handleIngestFutures} className="h-6 px-2 text-[11px] gap-1">
+        <Button size="sm" variant="outline" disabled={busy} onClick={handleIngestFutures} className="h-6 px-2 text-xs gap-1">
           <Database className="h-3 w-3" />
           Ingest USDⓈ-M Funding/Mark
         </Button>
-        <Button size="sm" variant="outline" onClick={handleClockCheck} className="h-6 px-2 text-[11px] gap-1">
+        <Button size="sm" variant="outline" onClick={handleClockCheck} className="h-6 px-2 text-xs gap-1">
           <Clock className="h-3 w-3" />
           Clock Sync
         </Button>
@@ -207,7 +207,7 @@ export function LiveRiskOpsTab({ selectedSymbol }: LiveRiskOpsTabProps) {
             size="sm"
             variant="outline"
             onClick={() => void liveApi.reconcileOrders(creds[0]!.id, true).then(() => loadAll())}
-            className="h-6 px-2 text-[11px] gap-1"
+            className="h-6 px-2 text-xs gap-1"
           >
             <RefreshCw className="h-3 w-3" />
             Reconcile ({orders.filter((o) => o.state === "unknown").length} unknown)

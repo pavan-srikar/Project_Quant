@@ -2,6 +2,8 @@ import { useRef } from "react";
 import { ChevronDown, ChevronUp, type LucideIcon } from "lucide-react";
 import { formatCurrency, cn } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import type { BottomPanelTab } from "./types";
 
 export interface TabItem {
@@ -61,7 +63,7 @@ export function BottomPanelTabBar({
               "flex items-center gap-1.5 px-3 py-1 rounded-md shrink-0 whitespace-nowrap text-xs transition-colors",
               tab === t.key
                 ? isCollapsed
-                  ? "data-[state=active]:bg-primary/20 data-[state=active]:text-primary data-[state=active]:shadow-none border border-primary/40 font-semibold"
+                  ? "data-[state=active]:bg-accent-soft data-[state=active]:text-accent data-[state=active]:shadow-none border border-primary/40 font-semibold"
                   : "data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm font-semibold"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
@@ -71,7 +73,7 @@ export function BottomPanelTabBar({
             {t.count !== undefined && t.count > 0 && (
               <span
                 className={cn(
-                  "rounded-full px-1.5 text-[9px] font-bold",
+                  "rounded-full px-1.5 text-2xs font-bold",
                   tab === t.key && !isCollapsed
                     ? "bg-primary-foreground/20 text-primary-foreground"
                     : "bg-muted text-foreground",
@@ -95,13 +97,14 @@ export function BottomPanelTabBar({
             P&L: {totalPnl >= 0 ? "+" : ""}
             {formatCurrency(totalPnl)}
           </span>
-          <button
+          <Button
+            variant="sell"
+            size="sm"
             onClick={onCloseAll}
-            className="px-2 py-0.5 text-[10px] font-bold rounded bg-sell/15 text-sell hover:bg-sell hover:text-primary-foreground border border-sell/30 transition-colors disabled:opacity-50"
             disabled={isClosingAllPending || !isFeedConnected}
           >
             Close All
-          </button>
+          </Button>
         </div>
       )}
 
@@ -110,16 +113,16 @@ export function BottomPanelTabBar({
         {activeAccountLabel &&
           (tab === "positions" || tab === "orders" || tab === "history" || tab === "indicators") &&
           !(tab === "positions" && openPositionCount > 0) && (
-            <span className="text-[10px] text-muted-foreground font-mono px-1">
+            <span className="text-2xs text-muted-foreground font-mono px-1">
               {activeAccountLabel}
             </span>
           )}
 
         {onToggleCollapse && (
-          <button
+          <IconButton
             type="button"
             onClick={onToggleCollapse}
-            className="flex items-center justify-center p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            aria-label={isCollapsed ? "Expand panel" : "Collapse panel"}
             title={isCollapsed ? "Expand panel" : "Collapse panel"}
           >
             {isCollapsed ? (
@@ -127,7 +130,7 @@ export function BottomPanelTabBar({
             ) : (
               <ChevronDown className="h-4 w-4" />
             )}
-          </button>
+          </IconButton>
         )}
       </div>
     </Tabs>

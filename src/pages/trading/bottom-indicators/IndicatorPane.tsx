@@ -74,7 +74,7 @@ export function IndicatorPane({
   );
 
   return (
-    <div className="flex-1 min-h-[90px] w-full flex flex-col relative bg-[#131722] overflow-hidden">
+    <div className="flex-1 min-h-[90px] w-full flex flex-col relative bg-background overflow-hidden">
       <IndicatorHeader
         type={type}
         settings={settings}

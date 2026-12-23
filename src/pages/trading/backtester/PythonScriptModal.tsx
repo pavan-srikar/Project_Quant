@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, ShieldAlert, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -127,7 +128,7 @@ export function PythonScriptModal({
         <div className="flex items-center justify-between">
           <DialogHeader>
             <DialogTitle>Python Strategy Editor (Sandboxed AST)</DialogTitle>
-            <DialogDescription className="text-[11px]">
+            <DialogDescription className="text-xs">
               Allowlisted modules only (polars, numpy, math, decimal, quant_sdk). No network, file IO, or lookahead.
             </DialogDescription>
           </DialogHeader>
@@ -143,7 +144,7 @@ export function PythonScriptModal({
               size="sm"
               variant={editingId === s.id ? "default" : "outline"}
               onClick={() => loadScript(s)}
-              className="h-6 px-2 text-[11px]"
+              className="h-6 px-2 text-xs"
             >
               {s.name}
             </Button>
@@ -159,24 +160,22 @@ export function PythonScriptModal({
               setAstErrors([]);
               setAstOk(false);
             }}
-            className="h-6 px-2 text-[11px]"
+            className="h-6 px-2 text-xs"
           >
             + New Template
           </Button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-          <input
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Strategy Name"
-            className="h-8 px-2 rounded bg-secondary border border-border text-foreground text-xs"
           />
-          <input
+          <Input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Short description"
-            className="h-8 px-2 rounded bg-secondary border border-border text-foreground text-xs"
           />
         </div>
 
@@ -188,11 +187,11 @@ export function PythonScriptModal({
           }}
           rows={12}
           spellCheck={false}
-          className="w-full p-2.5 rounded bg-secondary border border-border text-foreground font-mono text-xs resize-y"
+          className="w-full p-2.5 rounded-sm bg-secondary border border-border text-foreground font-mono text-xs resize-y"
         />
 
         {astErrors.length > 0 && (
-          <div className="p-2 rounded bg-destructive/15 border border-destructive/40 text-xs text-destructive space-y-0.5">
+          <div className="p-2 rounded-sm bg-destructive/15 border border-destructive/40 text-xs text-destructive space-y-0.5">
             {astErrors.map((err, i) => (
               <div key={i} className="flex items-center gap-1.5">
                 <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
