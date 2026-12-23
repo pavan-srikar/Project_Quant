@@ -6,6 +6,7 @@ import csv
 import hashlib
 import io
 import os
+import threading
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -155,7 +156,9 @@ def parse_kline_zip_bytes(
 def atomic_write_parquet(df: pl.DataFrame, target_path: Path) -> None:
     """Atomically write DataFrame to Parquet via temp-file + fsync + os.replace."""
     target_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = target_path.with_name(f".{target_path.name}.tmp.{os.getpid()}")
+    tmp_path = target_path.with_name(
+        f".{target_path.name}.tmp.{os.getpid()}.{threading.get_ident()}"
+    )
     try:
         df.write_parquet(tmp_path, compression="zstd")
         with tmp_path.open("rb") as fh:

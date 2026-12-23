@@ -104,7 +104,7 @@ export function DrawingToolsDropdown({
         onClick={() => setOpen((v) => !v)}
         title="Drawing Tools"
         className={cn(
-          "gap-1.5 px-2.5 text-xs font-medium",
+          "h-8 gap-1.5 px-2.5 text-xs font-medium",
           isActive || open
             ? "bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent"
             : "text-muted-foreground hover:bg-accent-soft hover:text-foreground",

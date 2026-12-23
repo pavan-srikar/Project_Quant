@@ -48,14 +48,21 @@ export interface ChartContextMenuProps {
 const NORMAL_ITEM = "gap-2.5 px-3 py-1.5";
 const DANGER_ITEM = "gap-2.5 px-3 py-1.5 text-destructive focus:bg-destructive/15 focus:text-destructive";
 
+/** Close the context menu first so its modal DismissableLayer cleans up before a dialog mounts. */
+const afterMenuClose = (onClose: () => void, fn: () => void) => () => {
+  onClose();
+  window.setTimeout(fn, 0);
+};
+
 function TradeSection({
   price,
   pipDigits,
   symbol,
   tick,
+  onClose,
   onQuickOrder,
   onAddAlert,
-}: Pick<ChartContextMenuProps, "pipDigits" | "symbol" | "tick" | "onQuickOrder" | "onAddAlert"> & {
+}: Pick<ChartContextMenuProps, "pipDigits" | "symbol" | "tick" | "onClose" | "onQuickOrder" | "onAddAlert"> & {
   price: number;
 }) {
   const p = price.toFixed(pipDigits);
@@ -71,13 +78,19 @@ function TradeSection({
       )}
       {onQuickOrder && tick && (
         <>
-          <DropdownMenuItem className={NORMAL_ITEM} onSelect={() => onQuickOrder("BUY", "MARKET", tick.ask)}>
+          <DropdownMenuItem
+            className={NORMAL_ITEM}
+            onSelect={afterMenuClose(onClose, () => onQuickOrder("BUY", "MARKET", tick.ask))}
+          >
             <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
               <ArrowUpFromLine className="h-3.5 w-3.5" />
             </span>
             <span className="flex-1 truncate">{`Buy ${symbol} Market @ ${tick.ask.toFixed(pipDigits)}`}</span>
           </DropdownMenuItem>
-          <DropdownMenuItem className={NORMAL_ITEM} onSelect={() => onQuickOrder("SELL", "MARKET", tick.bid)}>
+          <DropdownMenuItem
+            className={NORMAL_ITEM}
+            onSelect={afterMenuClose(onClose, () => onQuickOrder("SELL", "MARKET", tick.bid))}
+          >
             <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
               <ArrowDownToLine className="h-3.5 w-3.5" />
             </span>
@@ -185,7 +198,7 @@ export function ChartContextMenu(props: ChartContextMenuProps) {
               <DropdownMenuItem
                 key={type}
                 className={NORMAL_ITEM}
-                onSelect={() => onSelectIndicatorSettings(type)}
+                onSelect={afterMenuClose(onClose, () => onSelectIndicatorSettings(type))}
               >
                 <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
                   <Sliders className="h-3.5 w-3.5 text-primary" />
@@ -217,7 +230,10 @@ export function ChartContextMenu(props: ChartContextMenuProps) {
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem className={NORMAL_ITEM} onSelect={() => onOpenSettings()}>
+        <DropdownMenuItem
+          className={NORMAL_ITEM}
+          onSelect={afterMenuClose(onClose, onOpenSettings)}
+        >
           <span className="flex h-3.5 w-3.5 items-center justify-center text-muted-foreground">
             <Settings className="h-3.5 w-3.5" />
           </span>

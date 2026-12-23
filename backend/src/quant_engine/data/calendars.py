@@ -102,6 +102,66 @@ def is_nyse_trading_day(day: date) -> bool:
     return day.weekday() < 5 and day not in nyse_holidays(day.year)
 
 
+# Curated movable NSE market holidays (extend annually when NSE publishes circulars)
+_NSE_VARIABLE_HOLIDAYS: dict[int, set[date]] = {
+    2024: {
+        date(2024, 3, 8),
+        date(2024, 3, 25),
+        date(2024, 4, 11),
+        date(2024, 4, 17),
+        date(2024, 6, 17),
+        date(2024, 7, 17),
+        date(2024, 11, 1),
+        date(2024, 11, 15),
+    },
+    2025: {
+        date(2025, 2, 26),
+        date(2025, 3, 14),
+        date(2025, 3, 31),
+        date(2025, 4, 10),
+        date(2025, 4, 14),
+        date(2025, 8, 27),
+        date(2025, 10, 21),
+        date(2025, 10, 22),
+        date(2025, 11, 5),
+    },
+    2026: {
+        date(2026, 3, 3),
+        date(2026, 3, 26),
+        date(2026, 3, 31),
+        date(2026, 4, 14),
+        date(2026, 5, 28),
+        date(2026, 6, 26),
+        date(2026, 9, 14),
+        date(2026, 10, 20),
+        date(2026, 11, 10),
+        date(2026, 11, 24),
+    },
+    2027: {
+        date(2027, 3, 22),
+        date(2027, 4, 14),
+        date(2027, 10, 29),
+    },
+}
+
+
+def nse_holidays(year: int) -> set[date]:
+    """Return fixed national + curated movable NSE equity trading holidays for a year."""
+    fixed = {
+        date(year, 1, 26),  # Republic Day
+        date(year, 5, 1),  # Maharashtra Day
+        date(year, 8, 15),  # Independence Day
+        date(year, 10, 2),  # Gandhi Jayanti
+        date(year, 12, 25),  # Christmas
+        _easter_sunday(year) - timedelta(days=2),  # Good Friday
+    }
+    return fixed | _NSE_VARIABLE_HOLIDAYS.get(year, set())
+
+
+def is_nse_trading_day(day: date) -> bool:
+    return day.weekday() < 5 and day not in nse_holidays(day.year)
+
+
 def annualization_days(asset_class: str) -> float:
     """Return annualization period factor for daily Sharpe & covariance by asset class."""
     ac = asset_class.strip().lower()
@@ -143,7 +203,7 @@ def is_market_open(
     utc_dt = ts.astimezone(UTC) if ts.tzinfo else ts.replace(tzinfo=UTC)
     if profile == "nse":
         ist_dt = utc_dt.astimezone(IST_TZ)
-        if ist_dt.weekday() >= 5:
+        if not is_nse_trading_day(ist_dt.date()):
             return False
         return NSE_OPEN_IST <= ist_dt.time() < NSE_CLOSE_IST
     ny_dt = utc_dt.astimezone(NY_TZ)
@@ -204,11 +264,30 @@ def get_symbol_session_metadata(
     }
 
 
-def trading_session_date(ts: datetime, asset_class: str = "crypto") -> str:
+def trading_session_date(
+    ts: datetime, asset_class: str = "crypto", *, is_daily: bool = False
+) -> str:
     """Map an observation timestamp to its canonical YYYY-MM-DD market close session date."""
     utc_dt = ts.astimezone(UTC) if ts.tzinfo else ts.replace(tzinfo=UTC)
     ac = asset_class.strip().lower()
-    if ac == "crypto" or (utc_dt.hour == 0 and utc_dt.minute == 0 and utc_dt.second == 0):
+    if ac == "crypto" or is_daily:
+        return utc_dt.date().isoformat()
+    if (
+        utc_dt.hour == 0
+        and utc_dt.minute == 0
+        and utc_dt.second == 0
+        and ac
+        not in (
+            "equities",
+            "equity",
+            "stock",
+            "stocks",
+            "etf",
+            "forex",
+            "fx",
+            "cfd",
+        )
+    ):
         return utc_dt.date().isoformat()
     ny_dt = utc_dt.astimezone(NY_TZ)
     if ac in ("forex", "fx", "cfd"):
@@ -222,6 +301,82 @@ def trading_session_date(ts: datetime, asset_class: str = "crypto") -> str:
             session_d += timedelta(days=1)
         return session_d.isoformat()
     return ny_dt.date().isoformat()
+
+
+_INTERVAL_MS: dict[str, int] = {
+    "1m": 60_000,
+    "5m": 300_000,
+    "15m": 900_000,
+    "30m": 1_800_000,
+    "1h": 3_600_000,
+    "4h": 14_400_000,
+    "1d": 86_400_000,
+    "1w": 604_800_000,
+}
+
+
+def count_missing_session_gaps(
+    ts_ms: list[int],
+    *,
+    profile: str = "crypto",
+    interval: str = "1m",
+) -> int:
+    """Count missing bars strictly inside open market sessions (avoids weekend/holiday noise)."""
+    step_ms = _INTERVAL_MS.get(interval)
+    if step_ms is None or len(ts_ms) < 2:
+        return 0
+    if profile == "crypto":
+        gaps = 0
+        for prev_t, cur_t in zip(ts_ms, ts_ms[1:], strict=False):
+            diff = cur_t - prev_t
+            if diff > step_ms:
+                gaps += (diff // step_ms) - 1
+        return gaps
+
+    ac = "forex" if profile == "forex" else "equities"
+    sym = ".NS" if profile == "nse" else ""
+    gaps = 0
+    for prev_t, cur_t in zip(ts_ms, ts_ms[1:], strict=False):
+        diff = cur_t - prev_t
+        if diff <= step_ms:
+            continue
+        if interval in ("1d", "1w"):
+            if interval == "1w":
+                if diff > step_ms:
+                    gaps += (diff // step_ms) - 1
+                continue
+            d = datetime.fromtimestamp(prev_t / 1000.0, tz=UTC).date() + timedelta(days=1)
+            end_d = datetime.fromtimestamp(cur_t / 1000.0, tz=UTC).date()
+            while d < end_d:
+                if profile == "nyse":
+                    if is_nyse_trading_day(d):
+                        gaps += 1
+                elif profile == "nse":
+                    if is_nse_trading_day(d):
+                        gaps += 1
+                elif d.weekday() < 5:
+                    if not (profile == "forex" and d in (date(d.year, 12, 25), date(d.year, 1, 1))):
+                        gaps += 1
+                d += timedelta(days=1)
+            continue
+
+        # Intraday: cap expensive per-step scan at 10k steps per gap to stay O(reasonable)
+        missing_slots = (diff // step_ms) - 1
+        if missing_slots > 10_000:
+            probe_t = prev_t + step_ms
+            while probe_t < cur_t:
+                dt = datetime.fromtimestamp(probe_t / 1000.0, tz=UTC)
+                if is_market_open(dt, asset_class=ac, symbol=sym):
+                    gaps += 1
+                probe_t += max(step_ms, 3_600_000)
+            continue
+        probe_t = prev_t + step_ms
+        while probe_t < cur_t:
+            dt = datetime.fromtimestamp(probe_t / 1000.0, tz=UTC)
+            if is_market_open(dt, asset_class=ac, symbol=sym):
+                gaps += 1
+            probe_t += step_ms
+    return gaps
 
 
 def session_status_summary(now: datetime | None = None) -> dict[str, Any]:

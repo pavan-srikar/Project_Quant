@@ -148,14 +148,6 @@ export function ChartPanel({
     ...drawingRefs,
   });
 
-  const { dragPrice, pineTables } = useChartOverlaysIntegration({
-    containerRef: refs.containerRef, chartRef: refs.chartRef, candleSeriesRef: refs.candleSeriesRef,
-    slTpLinesRef: refs.slTpLinesRef, drawingTool, onModifyPosition, pipDigits, symbolInfo,
-    chartEpoch, selectedSymbol, chartData, activeIndicators, isDark,
-  });
-
-  useBacktestMarkers(refs.candleSeriesRef, selectedSymbol, chartEpoch, backtestOverlay);
-
   const makeRtCtx = useCallback(
     (series: ISeriesApi<"Candlestick">): RtCtx => ({
       series,
@@ -179,11 +171,22 @@ export function ChartPanel({
     [colors, timeframe, selectedSymbol, queryClient],
   );
 
+  // Must run BEFORE useChartOverlaysIntegration (useIndicators) so candleSeries
+  // sets data, locks logicalRange, and sets isApplyingHistoryRef before EMA/overlays update.
   useRealtimeEffects({
     ...refs, chartData, volumeData, selectedSymbol, timeframe, makeRtCtx, setLegend,
     queryClient, chartPrefs, positions, orders, colors, symbolInfo,
     setCountdown,
   });
+
+  const { dragPrice, pineTables } = useChartOverlaysIntegration({
+    containerRef: refs.containerRef, chartRef: refs.chartRef, candleSeriesRef: refs.candleSeriesRef,
+    slTpLinesRef: refs.slTpLinesRef, drawingTool, onModifyPosition, pipDigits, symbolInfo,
+    chartEpoch, selectedSymbol, chartData, activeIndicators, isDark,
+    deferredDataSyncRef: refs.deferredDataSyncRef, deferredSyncSeq: refs.deferredSyncSeq,
+  });
+
+  useBacktestMarkers(refs.candleSeriesRef, selectedSymbol, chartEpoch, backtestOverlay);
 
   useChartPluginAttachment({
     candleSeriesRef: refs.candleSeriesRef,

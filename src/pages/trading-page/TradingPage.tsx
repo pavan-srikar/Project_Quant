@@ -175,6 +175,7 @@ export function TradingPage() {
       {/* ── Main Layout ──────────────────────────────────── */}
       <TradingCenterView
         workspaceMode={workspace.mode}
+        onSelectWorkspaceMode={workspace.setMode}
         layout={layout}
         chartControls={chartControls}
         tradingActions={tradingActions}

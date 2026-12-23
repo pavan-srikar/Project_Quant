@@ -5,7 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from api.persistence_schemas import MigratePersistenceRequest, SyncWatchlistsRequest
@@ -113,8 +113,19 @@ def apply_migration(session: Session, body: MigratePersistenceRequest) -> dict[s
 
 def replace_watchlists_state(session: Session, body: SyncWatchlistsRequest) -> dict[str, Any]:
     """Persist full watchlist ordering, active tab, and flags in Postgres."""
+    bind = session.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        # Serialize concurrent full-replace writes under READ COMMITTED so two
+        # simultaneous PUT /api/persistence/watchlists calls cannot race on PK insert.
+        session.execute(text("SELECT pg_advisory_xact_lock(749201)"))
     session.execute(delete(WatchlistRow))
-    for idx, wl in enumerate(body.watchlists):
+    seen_ids: set[str] = set()
+    unique_watchlists = []
+    for wl in body.watchlists:
+        if wl.id not in seen_ids:
+            seen_ids.add(wl.id)
+            unique_watchlists.append(wl)
+    for idx, wl in enumerate(unique_watchlists):
         session.add(
             WatchlistRow(
                 id=wl.id,
@@ -130,7 +141,7 @@ def replace_watchlists_state(session: Session, body: SyncWatchlistsRequest) -> d
     session.merge(WorkspaceStateRow(key="flagged_symbols", value_json=body.flagged_symbols))
     session.commit()
     return {
-        "watchlists": [wl.model_dump() for wl in body.watchlists],
+        "watchlists": [wl.model_dump() for wl in unique_watchlists],
         "active_watchlist_id": body.active_watchlist_id,
         "flagged_symbols": body.flagged_symbols,
     }

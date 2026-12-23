@@ -1,24 +1,27 @@
-import { DownloadCloud, FlaskConical } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Download, FlaskConical } from "lucide-react";
+import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSymbols } from "../../../services/queries.ts";
 import { useTradingStore } from "../../../services/store.tsx";
 import { BacktesterPanel } from "./BacktesterPanel.tsx";
-import { DownloadDataDialog } from "./DownloadDataDialog.tsx";
 import type { ChartBacktestOverlay } from "./types.ts";
 
 interface BacktesterViewProps {
   timeframe: string;
   onOverlayChange?: (overlay: ChartBacktestOverlay | null) => void;
+  onOpenDataManager?: () => void;
 }
 
 /** Full-screen Backtester workspace (replaces the live chart; local data only). */
-export function BacktesterView({ timeframe, onOverlayChange }: BacktesterViewProps) {
+export function BacktesterView({
+  timeframe,
+  onOverlayChange,
+  onOpenDataManager,
+}: BacktesterViewProps) {
   const selectedSymbol = useTradingStore((s) => s.selectedSymbol);
   const setSelectedSymbol = useTradingStore((s) => s.setSelectedSymbol);
   const { data: symbols = [] } = useSymbols();
-  const [downloadOpen, setDownloadOpen] = useState(false);
 
   const options = useMemo(() => {
     const spot = symbols.filter((s) => s.venue === "binance_spot" || s.market === "spot");
@@ -74,17 +77,19 @@ export function BacktesterView({ timeframe, onOverlayChange }: BacktesterViewPro
         </label>
 
         <div className="ml-auto flex items-center gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setDownloadOpen(true)}
-            className="h-7 gap-1 text-xs"
-            data-testid="open-download-data"
-          >
-            <DownloadCloud className="h-3.5 w-3.5" />
-            Download Data
-          </Button>
+          {onOpenDataManager && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={onOpenDataManager}
+              className="h-7 gap-1 text-xs"
+              data-testid="open-download-data"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download Data
+            </Button>
+          )}
         </div>
       </div>
 
@@ -95,12 +100,6 @@ export function BacktesterView({ timeframe, onOverlayChange }: BacktesterViewPro
           onOverlayChange={onOverlayChange}
         />
       </div>
-
-      <DownloadDataDialog
-        open={downloadOpen}
-        onClose={() => setDownloadOpen(false)}
-        defaultSymbol={selectedSymbol}
-      />
     </div>
   );
 }

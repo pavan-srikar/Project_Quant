@@ -27,6 +27,8 @@ import { getChartPreferencesFromStorage } from "../hooks/useChartPreferences.ts"
 import { areCandlesConnecting, hasDiscontinuity } from "../services/market-data/candleContiguity.ts";
 import { handlePriceScaleWheel } from "../pages/trading/chart/chartWheelHandler.ts";
 import { resolvePreservedTimeScale } from "../pages/trading/chart/useChartStateRefs.ts";
+import { renderBuiltinOverlays, upsertIndicatorLineSeries } from "../pages/trading/useIndicatorsBuiltins.ts";
+import { useIndicators } from "../pages/trading/useIndicators.ts";
 import { hasForwardExtendedToLive } from "../pages/trading-page/useChartViewportController.ts";
 
 describe("Chart Performance & History Preserving Tests", () => {
@@ -1247,5 +1249,103 @@ describe("Chart Performance & History Preserving Tests", () => {
     // Switching symbol to TATACOMM.NS clears historicalExtra synchronously during render #1
     rerender({ symbol: "TATACOMM.NS", tf: "1d" as any });
     expect(result.current.historicalExtra).toEqual([]);
+  });
+
+  it("upsertIndicatorLineSeries never calls setVisibleLogicalRange (preserves pending InvalidateMask locks)", () => {
+    const setVisibleLogicalRange = vi.fn();
+    const lineSeries: any = {
+      applyOptions: vi.fn(),
+      setData: vi.fn(),
+      update: vi.fn(),
+    };
+    const mockChart: any = {
+      timeScale: () => ({
+        getVisibleLogicalRange: () => ({ from: 1910, to: 2005 }),
+        setVisibleLogicalRange,
+      }),
+      addLineSeries: vi.fn(() => lineSeries),
+    };
+    const seriesMap = new Map<string, any>([["EMA_1", lineSeries]]);
+    const lastKeyMap = new Map<string, string>([["EMA_1", "old_key"]]);
+    const activeKeys = new Set<string>();
+
+    upsertIndicatorLineSeries({
+      chart: mockChart,
+      seriesMap,
+      lastKeyMap,
+      activeKeys,
+      key: "EMA_1",
+      values: [
+        { time: 100, value: 50 },
+        { time: 200, value: 51 },
+      ],
+      opts: { color: "#fff" },
+      dataKey: "new_key",
+      isLiveTick: false,
+    });
+
+    expect(lineSeries.setData).toHaveBeenCalledTimes(1);
+    expect(setVisibleLogicalRange).not.toHaveBeenCalled();
+  });
+
+  it("useIndicators defers EMA setData while deferredDataSyncRef is true and flushes after deferredSyncSeq increments", () => {
+    const lineSetDataSpy = vi.fn();
+    const mockLineSeries: any = {
+      applyOptions: vi.fn(),
+      setData: lineSetDataSpy,
+      update: vi.fn(),
+    };
+    const mockChart: any = {
+      timeScale: () => ({
+        getVisibleLogicalRange: () => ({ from: 0, to: 40 }),
+        setVisibleLogicalRange: vi.fn(),
+        applyOptions: vi.fn(),
+      }),
+      addLineSeries: vi.fn(() => mockLineSeries),
+      removeSeries: vi.fn(),
+    };
+    const chartRef = { current: mockChart };
+    const candleSeriesRef = { current: { detachPrimitive: vi.fn() } as any };
+    const deferredDataSyncRef = { current: false };
+
+    const makeBars = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        time: (1700000000 + i * 3600) as any,
+        open: 50000 + i,
+        high: 50010 + i,
+        low: 49990 + i,
+        close: 50005 + i,
+      }));
+
+    const initialBars = makeBars(30);
+    const { rerender } = renderHook(
+      (props: { data: any[]; seq: number }) =>
+        useIndicators(
+          chartRef,
+          candleSeriesRef,
+          props.data,
+          ["EMA"],
+          true,
+          "BTCUSD",
+          1,
+          deferredDataSyncRef,
+          props.seq,
+        ),
+      { initialProps: { data: initialBars, seq: 0 } },
+    );
+
+    expect(lineSetDataSpy).toHaveBeenCalledTimes(1);
+
+    // Simulate active pointerdown: useRealtimeEffects sets deferredDataSyncRef = true
+    deferredDataSyncRef.current = true;
+    const extendedBars = makeBars(60);
+    rerender({ data: extendedBars, seq: 0 });
+    expect(lineSetDataSpy).toHaveBeenCalledTimes(1);
+
+    // Simulate pointerup flush: deferredDataSyncRef = false and deferredSyncSeq increments
+    deferredDataSyncRef.current = false;
+    rerender({ data: extendedBars, seq: 1 });
+    expect(lineSetDataSpy).toHaveBeenCalledTimes(2);
+    expect(renderBuiltinOverlays).toBeTypeOf("function");
   });
 });

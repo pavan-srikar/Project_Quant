@@ -20,7 +20,7 @@ export function TimeframeSelector({
           size="sm"
           onClick={() => onTimeframeChange(tf)}
           className={cn(
-            "px-2 text-xs font-semibold",
+            "h-8 px-2.5 text-xs font-semibold",
             tf !== timeframe && "text-muted-foreground hover:text-foreground",
           )}
         >

@@ -2,12 +2,13 @@ import { badgeVariants } from "@/components/ui/badge";
 import { cn } from "@/lib/utils.ts";
 import type { DownloadJobDto } from "../../../services/api/dataClient.ts";
 
-type BadgeVariant = "default" | "secondary" | "success" | "sell";
+type BadgeVariant = "default" | "secondary" | "success" | "sell" | "warning";
 
 const STATUS_VARIANT: Record<string, BadgeVariant> = {
   pending: "secondary",
   running: "default",
   ready: "success",
+  partial: "warning",
   skipped: "secondary",
   failed: "sell",
 };

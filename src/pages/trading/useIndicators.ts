@@ -9,7 +9,7 @@ import type { PineTable } from "../../lib/pinescript/types.ts";
 import type { PineRendererPrimitive } from "../../lib/chart-plugins/pine-primitive";
 import { toIndicatorCandles } from "./utils.ts";
 import { useIndicatorSettings } from "../../hooks/useIndicatorSettings.ts";
-import { renderBuiltinOverlays } from "./useIndicatorsBuiltins.ts";
+import { renderBuiltinOverlays, upsertIndicatorLineSeries } from "./useIndicatorsBuiltins.ts";
 import { applyPineEvaluationResult } from "./useIndicatorsPineApply.ts";
 
 export function useIndicators(
@@ -20,6 +20,8 @@ export function useIndicators(
   isDark: boolean,
   selectedSymbol?: string,
   chartEpoch?: number,
+  deferredDataSyncRef?: React.RefObject<boolean>,
+  deferredSyncSeq?: number,
 ): { pineTables: PineTable[] } {
   const indicatorSeriesRef = useRef<Map<string, ISeriesApi<"Line">>>(new Map());
   const lastSeriesDataKeyRef = useRef<Map<string, string>>(new Map());
@@ -70,6 +72,7 @@ export function useIndicators(
   useEffect(() => {
     const chart = chartRef.current, candleSeries = candleSeriesRef.current;
     if (!chart || !candleSeries || chartData.length === 0) return;
+    if (deferredDataSyncRef?.current) return;
 
     const isDifferentSymbol = Boolean(selectedSymbol && lastSymbolRef.current && selectedSymbol !== lastSymbolRef.current);
     const isNewChart =
@@ -135,30 +138,17 @@ export function useIndicators(
       opts: any,
       dataKey?: string,
     ) => {
-      const curChart = chartRef.current;
-      if (!curChart) return;
-      let s = indicatorSeriesRef.current.get(key);
-      const prevKey = lastSeriesDataKeyRef.current.get(key);
-      const lastPoint = values[values.length - 1];
-      if (s) {
-        if (isLiveTick && prevKey === dataKey && lastPoint) {
-          try { s.update({ time: lastPoint.time as Time, value: lastPoint.value }); } catch {}
-        } else if (!dataKey || prevKey !== dataKey) {
-          try {
-            s.applyOptions(opts);
-            s.setData(values.map((p) => ({ time: p.time as Time, value: p.value })));
-            if (dataKey) lastSeriesDataKeyRef.current.set(key, dataKey);
-          } catch {}
-        }
-      } else {
-        try {
-          s = curChart.addLineSeries(opts);
-          s.setData(values.map((p) => ({ time: p.time as Time, value: p.value })));
-          indicatorSeriesRef.current.set(key, s);
-          if (dataKey) lastSeriesDataKeyRef.current.set(key, dataKey);
-        } catch {}
-      }
-      activeKeys.add(key);
+      upsertIndicatorLineSeries({
+        chart: chartRef.current,
+        seriesMap: indicatorSeriesRef.current,
+        lastKeyMap: lastSeriesDataKeyRef.current,
+        activeKeys,
+        key,
+        values,
+        opts,
+        dataKey,
+        isLiveTick,
+      });
     };
 
     const pineIndicators = activeIndicators.filter((t) => t.startsWith("pine_"));
@@ -290,7 +280,7 @@ export function useIndicators(
       setPineTables((prev) => (prev.length === 0 ? prev : []));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndicators, chartData, isDark, settings, pineRevision, selectedSymbol, chartEpoch]);
+  }, [activeIndicators, chartData, isDark, settings, pineRevision, selectedSymbol, chartEpoch, deferredSyncSeq]);
 
   return { pineTables };
 }

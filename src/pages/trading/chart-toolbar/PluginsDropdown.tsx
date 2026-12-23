@@ -53,11 +53,11 @@ export function PluginsDropdown({
       <IconButton
         type="button"
         variant="ghost"
-        size="md"
+        size="lg"
         active={isActive}
         onClick={() => setOpen((v) => !v)}
         title="Chart Plugins"
-        className="w-auto gap-1 px-1.5"
+        className="w-auto gap-1 px-2"
       >
         <SlidersHorizontal className="h-3.5 w-3.5" />
         {isActive && (

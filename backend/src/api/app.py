@@ -18,6 +18,7 @@ from api.data_download_jobs import DownloadJobRegistry
 from api.market_hub import MarketWsHub
 from api.routes_backtests import router as backtests_router
 from api.routes_data import router as data_router
+from api.routes_data_upload import router as data_upload_router
 from api.routes_futures import router as futures_router
 from api.routes_live import router as live_router
 from api.routes_market import router as market_router
@@ -112,6 +113,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             yield
         finally:
             await ws_hub.stop_upstream()
+            app_instance.state.download_jobs.shutdown()
             engine.dispose()
 
     app_instance = FastAPI(
@@ -135,6 +137,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
 
     app_instance.include_router(market_router)
     app_instance.include_router(data_router)
+    app_instance.include_router(data_upload_router)
     app_instance.include_router(scripts_router)
     app_instance.include_router(backtests_router)
     app_instance.include_router(research_router)

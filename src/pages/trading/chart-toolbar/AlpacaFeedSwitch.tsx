@@ -20,7 +20,7 @@ export function AlpacaFeedSwitch({ selectedSymbol, symbolInfo }: AlpacaFeedSwitc
   }
 
   return (
-    <div className="flex items-center gap-1 rounded-md bg-secondary border border-border px-1.5 py-0.5 text-xs">
+    <div className="flex h-8 items-center gap-1 rounded-md bg-secondary border border-border px-1.5 py-0.5 text-xs">
       <Button
         type="button"
         variant="ghost"

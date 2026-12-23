@@ -22,5 +22,7 @@ export const queryKeys = {
   },
   data: {
     coverage: (symbol: string) => ["data", "coverage", symbol] as const,
+    inventory: (search = "", assetClass = "all") =>
+      ["data", "inventory", search, assetClass] as const,
   },
 } as const;

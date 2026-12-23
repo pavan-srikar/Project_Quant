@@ -82,7 +82,7 @@ export function ChartTemplatesMenu(props: ChartTemplatesMenuProps) {
               if (e.detail === 0) setOpen((v) => !v);
             }}
             className={cn(
-              "h-7 gap-1 rounded-sm px-2 py-1 text-xs font-normal transition-colors hover:bg-secondary [&_svg]:size-3.5",
+              "h-8 gap-1 rounded-md px-2.5 py-1 text-xs font-normal transition-colors hover:bg-secondary [&_svg]:size-3.5",
               open ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >

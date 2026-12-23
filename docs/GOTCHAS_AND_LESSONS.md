@@ -100,7 +100,7 @@ This document catalogs non-obvious engineering gotchas, solved bugs, and archite
 ### B. Unidirectional Pagination Causing Forward Voids
 - **Symptom**: Scrolling forward on a historical chart or switching timeframes while viewing past data left an empty black void on the right where forward candles would not load.
 - **Root Cause**: `makeHistoryLoader` only listened for left-edge scroll (`barsBefore <= 20`). When viewing past windows, the right edge was treated as a dead end.
-- **Fix**: Added bidirectional loader with `isLoadForwardEligible(logicalRange, totalBars, newestBarMs)` that fetches 1,000-bar chunks strictly after `newestMs` (`fromMs = newestMs + 1`, deduplicated by `lastFetchedAfterMs` + `5s` cooldown). `useCandlesMerge` retains contiguous loaded bars per `${symbol}:${timeframe}` so clearing `historicalTargetTime` (deferred until `lr.to` actually reaches the live edge) never drops left-side history, and `chartDataSync.ts` locks `{ min, max }` price range + applies backward `+prepended` `logicalRange` shifts synchronously with `series.setData()`.
+- **Fix**: Added bidirectional loader with `isLoadForwardEligible(logicalRange, totalBars, newestBarMs)` that fetches 1,000-bar chunks strictly after `newestMs` (`fromMs = newestMs + 1`, deduplicated by `lastFetchedAfterMs` + `5s` cooldown). `useCandlesMerge` retains contiguous loaded bars per `${symbol}:${timeframe}` so clearing `historicalTargetTime` (deferred until `lr.to` actually reaches the live edge) never drops left-side history, and `chartDataSync.ts` locks `{ min, max }` price range + applies backward `+prepended` `logicalRange` shifts synchronously with `series.setData()`. `ChartPanel.tsx` runs `useRealtimeEffects` before `useChartOverlaysIntegration` (`useIndicators`), and `useIndicators` skips updates while `deferredDataSyncRef.current` is true (never calling `getVisibleLogicalRange`/`setVisibleLogicalRange` synchronously after `syncSeriesDataWithLocks`, because Lightweight Charts defers `setVisibleLogicalRange` to `InvalidateMask` until RAF).
 
 ### C. Single-Consumption Framing Targets vs. Recursive Scroll Loops
 - **Symptom**: Zooming out on 4h and switching to 30m caused the chart to slowly scroll backwards indefinitely every 500ms.
@@ -189,4 +189,17 @@ This document catalogs non-obvious engineering gotchas, solved bugs, and archite
 ### B. `AbortSignal` Mismatch Between Node Fetch and jsdom
 - **Trap**: jsdom provides its own `AbortController`/`AbortSignal`, while `fetch` is Node's undici, which rejects a jsdom signal with `TypeError: RequestInit: Expected signal ... to be an instance of AbortSignal`.
 - **Rule**: Unit tests must not perform real network I/O. Mock the transport at the module boundary; keep live calls for a scoped integration check. If the messages come from a deliberately failing-path test, assert the retry/fallback behaviour instead of suppressing the log.
+
+---
+
+## 6. Radix UI Modal & Pointer-Events Gotchas
+
+### A. Duplicate `@radix-ui/react-dismissable-layer` Leaves `body { pointer-events: none }`
+- **Symptom**: Opening Chart Settings from `ChartContextMenu` and closing it left `document.body.style.pointerEvents = "none"`, blocking all clicks across the terminal. Nested `ColorPicker` `Popover`s inside `ChartSettingsDialog` were also blocked.
+- **Root Cause**:
+  1. `@radix-ui/react-tooltip@1.2.9` pinned `@radix-ui/react-dismissable-layer@1.1.12` at the root of `node_modules`, forcing `@radix-ui/react-dialog`, `@radix-ui/react-menu`, `@radix-ui/react-popover`, and `@radix-ui/react-select` to install separate nested copies of `1.2.5`, each with its own `DismissableLayerContext` and `originalBodyPointerEvents` state.
+  2. `ChartContextMenu`'s `DropdownMenuItem.onSelect` fired inside `ReactDOM.flushSync` before `rootContext.onClose()`, so `ChartSettingsDialog` mounted while `body.style.pointerEvents === "none"` and saved `"none"` as `originalBodyPointerEvents`, restoring `"none"` on close.
+- **Fix & Rule**:
+  1. Keep `@radix-ui/react-tooltip` (`^1.5.1`) aligned on `@radix-ui/react-dismissable-layer@1.2.5` and `@radix-ui/react-portal@1.3.1` so all Radix primitives share one deduplicated `DismissableLayerContext` (`npm ls @radix-ui/react-dismissable-layer` shows `deduped`).
+  2. In `ChartContextMenu.tsx`, close the menu (`onClose()`) and defer dialog-opening actions (`afterMenuClose` via `window.setTimeout(fn, 0)`) so the menu's `DismissableLayer` tears down before the modal mounts.
 

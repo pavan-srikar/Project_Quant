@@ -24,6 +24,8 @@ export interface ChartOverlaysIntegrationParams {
   chartData: CandlestickData<Time>[];
   activeIndicators: IndicatorType[];
   isDark: boolean;
+  deferredDataSyncRef?: RefObject<boolean>;
+  deferredSyncSeq?: number;
 }
 
 export function useChartOverlaysIntegration(params: ChartOverlaysIntegrationParams) {
@@ -41,6 +43,8 @@ export function useChartOverlaysIntegration(params: ChartOverlaysIntegrationPara
     chartData,
     activeIndicators,
     isDark,
+    deferredDataSyncRef,
+    deferredSyncSeq,
   } = params;
 
   const dragPrice = useSlTpDrag(
@@ -63,6 +67,8 @@ export function useChartOverlaysIntegration(params: ChartOverlaysIntegrationPara
     isDark,
     selectedSymbol,
     chartEpoch,
+    deferredDataSyncRef,
+    deferredSyncSeq,
   );
 
   return { dragPrice, pineTables };

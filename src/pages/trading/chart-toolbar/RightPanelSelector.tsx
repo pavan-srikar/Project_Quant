@@ -39,7 +39,7 @@ export function RightPanelSelector({
       <ToolbarSeparator />
       <IconButton
         variant="ghost"
-        size="md"
+        size="lg"
         onClick={onToggleRightPanel}
         title="Toggle right panel"
         aria-label="Toggle right panel"

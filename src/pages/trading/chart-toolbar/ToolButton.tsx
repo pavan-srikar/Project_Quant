@@ -17,7 +17,7 @@ export function ToolButton({
   return (
     <IconButton
       variant="ghost"
-      size="md"
+      size="lg"
       active={active}
       title={tooltip}
       aria-label={tooltip}

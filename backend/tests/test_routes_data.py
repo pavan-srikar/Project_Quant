@@ -110,7 +110,7 @@ def test_coverage_and_download_validation(pg_env: tuple[sessionmaker[Session], P
             json={
                 "symbol": "BTCUSD",
                 "interval": "1m",
-                "start_month": "2022-01",
+                "start_month": "2014-01",
                 "end_month": "2024-12",
             },
         )

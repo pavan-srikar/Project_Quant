@@ -23,7 +23,7 @@
     --border-subtle: 224 16% 15%; /* low-contrast dividers */
     --input: 224 28% 10%; /* #131722 */
     --ring: 224 100% 58%; /* #2962ff */
-    --radius: 0.375rem; /* 6px — lg=6, md=4, sm=2 */
+    --radius: 0.625rem; /* 10px — lg=10, md=8, sm=6 */
     --success: 156 87% 43%; /* #0ecb81 */
     --warning: 38 92% 50%;
     --buy: 156 87% 43%; /* #0ecb81 */
@@ -57,7 +57,7 @@
     --border-subtle: 214 32% 95%;
     --input: 214 32% 91%;
     --ring: 168 80% 38%;
-    --radius: 0.375rem;
+    --radius: 0.625rem;
     --success: 160 84% 35%;
     --warning: 38 92% 45%;
     --buy: 160 84% 35%;

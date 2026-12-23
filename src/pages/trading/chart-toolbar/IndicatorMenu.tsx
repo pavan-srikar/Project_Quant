@@ -145,7 +145,7 @@ export function IndicatorMenu({
               if (e.detail === 0) onToggleIndicatorMenu();
             }}
             className={cn(
-              "h-7 gap-1.5 px-2.5 py-1 text-xs font-medium transition-colors [&_svg]:size-3.5",
+              "h-8 gap-1.5 px-2.5 py-1 text-xs font-medium transition-colors [&_svg]:size-3.5",
               activeIndicators.length > 0
                 ? "bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground",

@@ -542,3 +542,51 @@ def test_query_candles_backfills_left_before_first_parquet(monkeypatch: object) 
         int(t_p1.timestamp()),
         int(t_p2.timestamp()),
     ]
+
+
+def test_concurrent_put_watchlists_no_unique_violation(
+    pg_env: tuple[sessionmaker[Session], Path],
+) -> None:
+    """Concurrent PUT /api/persistence/watchlists calls serialize without PK collisions."""
+    _, data_dir = pg_env
+    app = create_app(
+        AppConfig(
+            data_dir=data_dir,
+            database_url=TEST_SA_URL,
+            enable_upstream_ws=False,
+            seed_on_startup=False,
+        )
+    )
+    payload = {
+        "watchlists": [
+            {"id": "main", "name": "Main", "symbols": ["BTCUSD", "ETHUSD"]},
+            {"id": "wl_1", "name": "Custom", "symbols": ["SOLUSD"]},
+            {"id": "main", "name": "Main Dup", "symbols": ["BTCUSD"]},
+        ],
+        "active_watchlist_id": "main",
+        "flagged_symbols": ["BTCUSD"],
+    }
+    statuses: list[int] = []
+    errors: list[Exception] = []
+
+    with TestClient(app) as client:
+        barrier = threading.Barrier(4)
+
+        def _worker() -> None:
+            try:
+                barrier.wait(timeout=5)
+                resp = client.put("/api/persistence/watchlists", json=payload)
+                statuses.append(resp.status_code)
+            except Exception as exc:  # pragma: no cover
+                errors.append(exc)
+
+        threads = [threading.Thread(target=_worker) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=10)
+
+        assert not errors
+        assert statuses == [200, 200, 200, 200]
+        state = client.get("/api/persistence/state").json()
+        assert [w["id"] for w in state["watchlists"]] == ["main", "wl_1"]

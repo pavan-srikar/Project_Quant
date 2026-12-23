@@ -1,5 +1,4 @@
-// Global toast store backed by sonner.
-// Keeps the same lightweight pub-sub API so call sites don't change.
+// Global toast facade backed by sonner.
 
 import { toast as sonnerToast } from "sonner";
 
@@ -9,13 +8,7 @@ export interface ToastPayload {
   message: string;
 }
 
-type Listener = (t: ToastPayload) => void;
-const listeners = new Set<Listener>();
-
 function fireToast(type: ToastPayload["type"], title: string, message: string) {
-  const payload: ToastPayload = { type, title, message };
-  listeners.forEach((fn) => fn(payload));
-
   const fn =
     type === "success"
       ? sonnerToast.success
@@ -44,13 +37,5 @@ export const toast = {
   },
   warning(title: string, message: string) {
     fireToast("warning", title, message);
-  },
-
-  /** Subscribe — returns unsubscribe function. */
-  subscribe(fn: Listener) {
-    listeners.add(fn);
-    return () => {
-      listeners.delete(fn);
-    };
   },
 };

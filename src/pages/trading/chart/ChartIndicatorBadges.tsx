@@ -68,7 +68,7 @@ export function ChartIndicatorBadges({
         return (
           <div
             key={type}
-            className="group flex w-fit cursor-pointer select-none items-center gap-1.5 rounded-sm border border-border bg-card/80 px-1.5 py-0.5 font-mono text-xs text-foreground backdrop-blur-sm transition-colors hover:bg-accent-soft"
+            className="group flex w-fit cursor-pointer select-none items-center gap-1.5 rounded-md border border-border bg-card/80 px-2 py-0.5 font-mono text-xs text-foreground backdrop-blur-sm transition-colors hover:bg-accent-soft"
             onDoubleClick={(e) => {
               e.stopPropagation();
               onOpenIndicatorSettings?.(type);

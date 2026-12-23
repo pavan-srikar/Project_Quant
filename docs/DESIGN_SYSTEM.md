@@ -46,7 +46,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 
 ### `Dialog` — `@/components/ui/dialog`
 - Exports: `Dialog`, `DialogTrigger`, `DialogPortal`, `DialogOverlay`, `DialogContent`, `DialogHeader`, `DialogFooter`, `DialogTitle`, `DialogDescription`, `DialogClose`.
-- `DialogContent` renders the portal + overlay + a top-right X close button automatically (pass `hideClose` if the dialog has its own close affordance). Base styling is compact: `bg-card border-border shadow-lg p-4 gap-3 max-h-[85vh] overflow-y-auto max-w-lg`, centered via `left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50`.
+- `DialogContent` renders the portal + overlay + a top-right X close button automatically (pass `hideClose` if the dialog has its own close affordance). Base styling is compact: `bg-card border-border shadow-panel p-4 gap-3 max-h-[85vh] overflow-y-auto max-w-lg sm:rounded-lg`, centered via `left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50`.
 - Always include a `DialogTitle` and a `DialogDescription` (can be `sr-only`) — Radix logs console errors without them. Radix handles Escape and outside-click close; drop hand-written backdrop/Escape handlers.
 - Use for: every modal dialog. Never rebuild a `fixed inset-0` overlay by hand.
 
@@ -54,24 +54,23 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 - Exports: `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuCheckboxItem`, `DropdownMenuLabel`, `DropdownMenuSeparator`, `DropdownMenuGroup`, `DropdownMenuPortal`.
 - Content renders in a portal with `z-50 bg-card border-border p-1 text-xs` styling. Pass the trigger's existing `data-testid` onto the trigger element (`Button asChild` or `DropdownMenuTrigger asChild`) so tests keep working.
 
-### `Label` — `@/components/ui/label` and `Separator` — `@/components/ui/separator`
-- `Label` is the compact form label (`text-[10px] uppercase text-muted-foreground`) with Radix `htmlFor` association.
-- `Separator` is a token-colored divider (horizontal/vertical).
+### `Label` — `@/components/ui/label`
+- `Label` is the compact form label (`text-2xs uppercase text-muted-foreground`) with Radix `htmlFor` association.
 
 ### `Select` — `@/components/ui/select`
 - Exports: `Select`, `SelectGroup`, `SelectValue`, `SelectTrigger`, `SelectContent`, `SelectLabel`, `SelectItem`, `SelectSeparator`.
-- `Select` takes controlled `value` + `onValueChange` (string, same value as the old `<option value>`); `SelectTrigger` is compact (`h-7 text-xs bg-secondary border-border`) and renders the ChevronDown automatically; `SelectContent` renders in a portal (`z-50 bg-card border-border text-xs`).
+- `Select` takes controlled `value` + `onValueChange` (string, same value as the old `<option value>`); `SelectTrigger` is compact (`h-7 rounded-md text-xs bg-panel border-border`) and renders the ChevronDown automatically; `SelectContent` renders in a portal (`z-50 bg-card border-border text-card-foreground shadow-panel`).
 - Radix forbids an empty-string `SelectItem` value — map a legacy `<option value="">` to a sentinel string such as `"__none__"` (or `"all"`) and translate it in `onValueChange`.
 
 ### `Table` — `@/components/ui/table`
 - Exports: `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHead`, `TableCell`, `TableCaption`.
-- Compact settings: `Table` = `w-full border-collapse text-xs`; `TableHead` = `px-2.5 py-1.5 text-[11px] uppercase tracking-wider text-muted-foreground`; `TableCell` = `px-2.5 py-1.5`; `TableRow` = `border-b border-border/50 hover:bg-muted/40`. Add `font-mono` / value color per cell.
+- Compact settings: `Table` = `w-full border-collapse text-xs tabular-nums`; `TableHead` = `px-2.5 py-1.5 text-2xs font-medium uppercase tracking-wider text-muted-foreground`; `TableCell` = `px-2.5 py-1.5`; `TableRow` = `border-b border-border/50 hover:bg-muted/40`. Add `font-mono` / value color per cell.
 - For sticky headers pass `className="sticky top-0 z-10 bg-card"` on `TableHeader`.
 
 ### `Tabs` — `@/components/ui/tabs`
 - Exports: `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent`. Controlled `value` + `onValueChange`.
 - **Role change:** `TabsTrigger` renders `role="tab"` (not `role="button"`). Any test or e2e that queried these controls as buttons must be updated in the same change.
-- Compact defaults: `TabsList` = `h-8 gap-1 rounded-md bg-muted p-0.5`; `TabsTrigger` = `px-2.5 py-1 text-xs`, active via `data-[state=active]:bg-card data-[state=active]:text-foreground`. Override active colors with `data-[state=active]:` prefixed classes in `className`.
+- Compact defaults: `TabsList` = `h-8 gap-1 rounded-md bg-muted p-0.5`; `TabsTrigger` = `h-7 px-2.5 text-xs`, active via `data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm`. Override active colors with `data-[state=active]:` prefixed classes in `className`.
 
 ### `Badge` — `@/components/ui/badge`
 - `Badge` + `badgeVariants`; variants `default`, `secondary`, `outline`, `destructive`, `success`, `buy`, `sell`, `warning`.
@@ -84,14 +83,14 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 - `Toaster` wrapper themed with tokens, mounted once in `src/main.tsx`. Toasts are fired through `src/services/toast.ts` (`toast.success(title, message)` etc.) — never import sonner directly in feature code.
 
 ### `Popover` — `@/components/ui/popover`
-- Exports: `Popover`, `PopoverTrigger`, `PopoverContent`, `PopoverAnchor`. `PopoverContent` renders in a portal (`z-50 w-72 rounded-md border border-border bg-card p-3 text-xs shadow-md`) and accepts `align`, `side`, `sideOffset`, `className`.
+- Exports: `Popover`, `PopoverTrigger`, `PopoverContent`, `PopoverAnchor`. `PopoverContent` renders in a portal (`z-50 w-72 rounded-md border border-border bg-card p-3 text-xs text-card-foreground shadow-panel`) and accepts `align`, `side`, `sideOffset`, `className`.
 - Use for anchored floating panels (e.g. the color picker flyout). Radix handles outside-click and Escape.
 
 ### `IconButton` — `@/components/ui/icon-button`
 - Icon-only button: variants `ghost` (default), `outline`, `secondary`, `destructive`; sizes `sm` (h-6), `md` (h-7), `lg` (h-8). Boolean `active` prop applies the armed state (`bg-accent-soft text-accent`). Pass `aria-label`/`title` + a lucide icon child.
 
 ### `Toolbar` — `@/components/ui/toolbar`
-- `Toolbar` (h-9 flex row, `bg-panel`, border-b), `ToolbarGroup` (flex gap-1), `ToolbarSeparator` (1px vertical rule). Compose toolbar rows from these + `IconButton`/`Button` (sm).
+- `Toolbar` (`min-h-11` flex row, `bg-panel`, border-b, `py-1.5`), `ToolbarGroup` (flex gap-1), `ToolbarSeparator` (1px vertical rule). Compose toolbar rows from these + `IconButton`/`Button` (sm/lg).
 
 ### `PanelHeader` — `@/components/ui/panel-header`
 - `PanelHeader` renders the standard panel header row (h-8, `bg-panel-header`, title left / `actions` right). Pass `title` and `actions`; do not hand-build header rows.
@@ -131,7 +130,7 @@ All colors come from CSS variables in `src/styles/theme.css`, exposed as Tailwin
 | Negative / bearish | `bg-sell`, `text-destructive` (`--sell`, `--destructive`) |
 | Warning | `bg-warning`, `text-warning` |
 | Focus ring | `ring-ring` |
-| Radius | `rounded-lg` (6px) / `rounded-md` (4px) / `rounded-sm` (2px) from `--radius` |
+| Radius | `rounded-lg` (10px) / `rounded-md` (8px) / `rounded-sm` (6px) from `--radius` |
 | Shadow | `shadow-panel` (floating surfaces) / `shadow-glow` (armed glow) / `shadow-sm` (cards) |
 | Type scale | `text-2xs` 10 / `text-xs` 12 / `text-sm` 13 / `text-base` 14 / `text-lg` 16 |
 | Control heights | `h-7` 28 (toolbar/rows/sm) · `h-8` 32 (default) · `h-9` 36 (large) |
@@ -139,6 +138,8 @@ All colors come from CSS variables in `src/styles/theme.css`, exposed as Tailwin
 
 Rules:
 - **No raw hex or arbitrary color values** (`bg-[#1e222d]`, `text-neutral-400`, `text-[11px]`, `rounded-xl`, `shadow-2xl`) anywhere. Legacy hardcoded colors are slop — replace with tokens. If a token is genuinely missing, add it to `theme.css` (both `:root` and `.light`) and `tailwind.config.js`, then use the token.
+- **Enforced automatically:** `npm run lint` (`no-restricted-syntax` on JSX `className`) and `node scripts/forbidden-classes.mjs` (called by `scripts/scope_check.mjs`) fail on raw hex utilities, default Tailwind palette colours (`neutral-*`, `rose-*`, `amber-*`, …), arbitrary `text-[Npx]`, `rounded-xl+`, `shadow-xl/2xl`, and `animate-in`/`fade-in-0`/`zoom-in-95`/`slide-in-*`.
+- **Fonts:** bundled via `@fontsource-variable/geist` + `@fontsource-variable/jetbrains-mono`, imported once in `src/main.tsx`. Two families only — do not add more font packages.
 - Numeric cells use `font-mono` + `tabular-nums` (Table primitive applies `tabular-nums` by default).
 - Buy/sell/PnL semantics always use `buy`/`sell`/`success`/`destructive` tokens — never green/red Tailwind defaults.
 - Size and spacing conventions: compact terminal density. Toolbar controls `h-7`–`h-8`, panels `text-xs`–`text-sm`, section padding `p-3`/`p-4`, gaps `gap-1`–`gap-2`.
@@ -165,6 +166,7 @@ Before writing UI code, run this in order:
 - Use semantic tokens from §3. Support light and dark automatically (no `.light`-specific hacks).
 - Must stay **under 300 lines** (`AGENTS.md` §3).
 - No new dependencies without an explicit ask.
+- `components.json` at repo root is hand-written shadcn CLI metadata. Never run `npx shadcn init` (it rewrites `src/styles/global.css` and overwrites primitives) — add or edit primitives by hand.
 - Radix primitives are allowed (installed: `@radix-ui/react-slot`, `@radix-ui/react-tooltip`, `@radix-ui/react-dialog`, `@radix-ui/react-dropdown-menu`, `@radix-ui/react-select`, `@radix-ui/react-tabs`, `@radix-ui/react-popover`, `@radix-ui/react-label`); check `package.json` before importing anything else.
 - Edit to `src/components/ui/` is a **shared-path blast radius**: declare it in your reply and run the full gate plus Layer B review (`docs/testing/TESTING.md`).
 

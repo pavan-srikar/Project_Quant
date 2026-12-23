@@ -7,7 +7,7 @@ const Toolbar = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEle
       ref={ref}
       role="toolbar"
       className={cn(
-        "flex h-9 shrink-0 items-center gap-1 border-b border-border bg-panel px-2",
+        "flex min-h-11 shrink-0 items-center gap-1 border-b border-border bg-panel px-2 py-1.5",
         className,
       )}
       {...props}

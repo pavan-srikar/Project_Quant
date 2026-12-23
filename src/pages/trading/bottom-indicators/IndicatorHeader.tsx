@@ -143,7 +143,7 @@ export function IndicatorHeader({
           e.stopPropagation();
           onContextMenu({ x: e.clientX, y: e.clientY, type });
         }}
-        className="group flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-xs font-mono transition-colors border cursor-pointer backdrop-blur-sm bg-card/90 border-border text-foreground shadow-sm hover:bg-surface-hover"
+        className="group flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-mono transition-colors border cursor-pointer backdrop-blur-sm bg-card/90 border-border text-foreground shadow-sm hover:bg-surface-hover"
         title="Double-click for settings. Right-click for menu."
       >
         <span

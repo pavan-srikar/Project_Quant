@@ -2,6 +2,7 @@ import type { IChartApi } from "lightweight-charts";
 import { cn } from "../../lib/utils.ts";
 import type { Candle, Symbol } from "../../services/schemas.ts";
 import { BacktesterView } from "../trading/backtester/BacktesterView.tsx";
+import { DataManagerView } from "../trading/data-manager/DataManagerView.tsx";
 import { TradingMainArea } from "./TradingMainArea.tsx";
 import { TradingRightPanel } from "./TradingRightPanel.tsx";
 import type { useTradingActions } from "./useTradingActions.ts";
@@ -38,6 +39,7 @@ export interface TradingCenterViewProps {
   backtestOverlay?: ChartBacktestOverlay | null;
   onBacktestOverlayChange?: (overlay: ChartBacktestOverlay | null) => void;
   workspaceMode: WorkspaceMode;
+  onSelectWorkspaceMode?: (mode: WorkspaceMode) => void;
 }
 
 export function TradingCenterView({
@@ -66,6 +68,7 @@ export function TradingCenterView({
   backtestOverlay,
   onBacktestOverlayChange,
   workspaceMode,
+  onSelectWorkspaceMode,
 }: TradingCenterViewProps) {
   return (
     <div className="flex flex-col md:flex-row flex-1 overflow-hidden">
@@ -73,6 +76,17 @@ export function TradingCenterView({
         <BacktesterView
           timeframe={timeframe}
           onOverlayChange={onBacktestOverlayChange}
+          onOpenDataManager={
+            onSelectWorkspaceMode ? () => onSelectWorkspaceMode("data") : undefined
+          }
+        />
+      ) : workspaceMode === "data" ? (
+        <DataManagerView
+          defaultSymbol={selectedSymbol}
+          onOpenInBacktester={(sym) => {
+            setSelectedSymbol(sym);
+            onSelectWorkspaceMode?.("backtest");
+          }}
         />
       ) : (
         <>

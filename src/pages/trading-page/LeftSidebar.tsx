@@ -1,4 +1,4 @@
-import { CandlestickChart, FlaskConical } from "lucide-react";
+import { CandlestickChart, Download, FlaskConical } from "lucide-react";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils.ts";
 import type { WorkspaceMode } from "./useWorkspaceMode.ts";
@@ -17,6 +17,13 @@ const ITEMS = [
     testId: "sidebar-chart-button",
   },
   {
+    mode: "data",
+    label: "Download Data",
+    hint: "Download, upload, and manage local historical data",
+    Icon: Download,
+    testId: "sidebar-data-button",
+  },
+  {
     mode: "backtest",
     label: "Backtester",
     hint: "Open the Backtester (local data only)",
@@ -25,7 +32,7 @@ const ITEMS = [
   },
 ] as const;
 
-/** Slim left rail: Live Chart (candlestick) + Backtester (flask) workspace switches. */
+/** Slim left rail: Live Chart, Download Data, and Backtester workspace switches. */
 export function LeftSidebar({ mode, onSelectMode }: LeftSidebarProps) {
   return (
     <aside

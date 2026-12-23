@@ -1,18 +1,20 @@
 import { useCallback, useState } from "react";
 
-export type WorkspaceMode = "chart" | "backtest";
+export type WorkspaceMode = "chart" | "data" | "backtest";
 
 const STORAGE_KEY = "workspaceMode";
 
 function readInitialMode(): WorkspaceMode {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "backtest" ? "backtest" : "chart";
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw === "backtest" || raw === "data") return raw;
+    return "chart";
   } catch {
     return "chart";
   }
 }
 
-/** Trading workspace mode: live chart vs full-screen Backtester (persisted). */
+/** Trading workspace mode: live chart, Download Data manager, or Backtester (persisted). */
 export function useWorkspaceMode() {
   const [mode, setModeState] = useState<WorkspaceMode>(readInitialMode);
 

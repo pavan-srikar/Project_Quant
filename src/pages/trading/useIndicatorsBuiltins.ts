@@ -1,9 +1,57 @@
-import { LineStyle } from "lightweight-charts";
+import { LineStyle, type IChartApi, type ISeriesApi, type Time } from "lightweight-charts";
 import {
   sma, ema, bollingerBands, vwap,
   INDICATOR_REGISTRY, type IndicatorType, type CandleData,
 } from "../../lib/indicators.ts";
 import type { IndicatorSettings } from "../../hooks/useIndicatorSettings.ts";
+
+export interface UpsertLineSeriesParams {
+  chart: IChartApi | null;
+  seriesMap: Map<string, ISeriesApi<"Line">>;
+  lastKeyMap: Map<string, string>;
+  activeKeys: Set<string>;
+  key: string;
+  values: { time: number; value: number }[];
+  opts: any;
+  dataKey?: string;
+  isLiveTick: boolean;
+}
+
+export function upsertIndicatorLineSeries({
+  chart,
+  seriesMap,
+  lastKeyMap,
+  activeKeys,
+  key,
+  values,
+  opts,
+  dataKey,
+  isLiveTick,
+}: UpsertLineSeriesParams): void {
+  if (!chart) return;
+  let s = seriesMap.get(key);
+  const prevKey = lastKeyMap.get(key);
+  const lastPoint = values[values.length - 1];
+  if (s) {
+    if (isLiveTick && prevKey === dataKey && lastPoint) {
+      try { s.update({ time: lastPoint.time as Time, value: lastPoint.value }); } catch {}
+    } else if (!dataKey || prevKey !== dataKey) {
+      try {
+        s.applyOptions(opts);
+        s.setData(values.map((p) => ({ time: p.time as Time, value: p.value })));
+        if (dataKey) lastKeyMap.set(key, dataKey);
+      } catch {}
+    }
+  } else {
+    try {
+      s = chart.addLineSeries(opts);
+      s.setData(values.map((p) => ({ time: p.time as Time, value: p.value })));
+      seriesMap.set(key, s);
+      if (dataKey) lastKeyMap.set(key, dataKey);
+    } catch {}
+  }
+  activeKeys.add(key);
+}
 
 export interface RenderBuiltinsParams {
   builtinOverlayIndicators: IndicatorType[];

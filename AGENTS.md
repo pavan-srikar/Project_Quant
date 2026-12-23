@@ -62,6 +62,7 @@ UI-touching changes also run `npm run test:e2e` (and `npm run test:e2e:api` once
 - Fix the root cause, not the symptom, and fix the sibling call path if it shares the flaw.
 - No dead code, placeholders, or TODO comments left behind.
 - Match the existing style. Reuse existing components, hooks, and utilities instead of writing twins. See `docs/DESIGN_SYSTEM.md` for the UI reuse rules and primitive inventory.
+- Design tokens + primitives only. `npm run lint` and `node scripts/forbidden-classes.mjs` (run by `scope_check.mjs`) fail on raw hex utilities, default Tailwind palette colours, arbitrary `text-[Npx]`, `rounded-xl+`, `shadow-xl/2xl`, and `animate-in`/`fade-in-0`/`zoom-in-95`/`slide-in-*`; use the tokens and `src/components/ui/` primitives in `docs/DESIGN_SYSTEM.md` §2–3.
 - Stop when the acceptance criteria pass. Extra polish is a separate task.
 
 ## 7. Documentation sync

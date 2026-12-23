@@ -9,6 +9,7 @@ import {
 } from "../../../hooks/useChartPreferences.ts";
 import { FootprintIcon } from "./chartTypeOptions.tsx";
 import { HeatmapSettingsTab } from "./HeatmapSettingsTab.tsx";
+import { ColorPicker } from "../../../components/color-picker/ColorPicker";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import {
@@ -181,22 +182,24 @@ export function ChartTypeSettingsModal({
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border">
-                <div>
-                  <label className="text-xs text-muted-foreground block mb-1">Up Candle</label>
-                  <input
-                    type="color"
+                <div className="flex items-center justify-between gap-2 rounded-sm border border-border bg-panel px-2.5 py-2">
+                  <span className="text-xs text-muted-foreground">Up Candle</span>
+                  <ColorPicker
+                    compact
+                    align="left"
+                    label="Up Candle"
                     value={prefs.candleUpColor || "#d1d4dc"}
-                    onChange={(e) => updateChartPreferences({ candleUpColor: e.target.value })}
-                    className="w-full h-8 bg-transparent cursor-pointer rounded-sm border border-border"
+                    onChange={(v) => updateChartPreferences({ candleUpColor: v })}
                   />
                 </div>
-                <div>
-                  <label className="text-xs text-muted-foreground block mb-1">Down Candle</label>
-                  <input
-                    type="color"
+                <div className="flex items-center justify-between gap-2 rounded-sm border border-border bg-panel px-2.5 py-2">
+                  <span className="text-xs text-muted-foreground">Down Candle</span>
+                  <ColorPicker
+                    compact
+                    align="right"
+                    label="Down Candle"
                     value={prefs.candleDownColor || "#5d606b"}
-                    onChange={(e) => updateChartPreferences({ candleDownColor: e.target.value })}
-                    className="w-full h-8 bg-transparent cursor-pointer rounded-sm border border-border"
+                    onChange={(v) => updateChartPreferences({ candleDownColor: v })}
                   />
                 </div>
               </div>

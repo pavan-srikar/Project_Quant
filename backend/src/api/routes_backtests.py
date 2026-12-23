@@ -94,7 +94,7 @@ def _covered_months(
     covered: set[str] = set()
     for mon in months:
         entry = manifest.entries.get(DataManifestFile.key_for(venue, venue_symbol, interval, mon))
-        if entry is not None and entry.status == "ready" and entry.bar_count > 0:
+        if entry is not None and entry.status in ("ready", "partial") and entry.bar_count > 0:
             covered.add(mon)
     return covered
 

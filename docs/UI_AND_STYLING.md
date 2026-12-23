@@ -11,8 +11,8 @@ src/
 ├── pages/
 │   ├── trading-page/                 # Master page layout coordinator (<280 lines each)
 │   │   ├── TradingPage.tsx           # Assembles header, main center view, and right sidebar
-│   │   ├── LeftSidebar.tsx           # Full-height left rail with the Live Chart + Backtester icon buttons
-│   │   ├── useWorkspaceMode.ts       # chart | backtest workspace mode, persisted in localStorage "workspaceMode"
+│   │   ├── LeftSidebar.tsx           # Full-height left rail: Live Chart, Download Data, Backtester icon buttons
+│   │   ├── useWorkspaceMode.ts       # chart | data | backtest workspace mode, persisted in localStorage "workspaceMode"
 │   │   ├── TradingPageHeader.tsx     # Brand header wrapper, MarketClosedBanner & FeedStatusBanner (HTTP 429 countdown + delay pill)
 │   │   ├── TradingMainArea.tsx       # Center area hosting tool rail, chart, bottom indicators
 │   │   ├── TradingCenterView.tsx     # Main chart canvas and bottom indicator splitters
@@ -47,37 +47,46 @@ src/
 │       ├── drawing-rail/             # Left vertical tool rail (<200 lines each)
 │       │   ├── DrawingToolRail.tsx   # Primary tool rail with active indicators & magnets
 │       │   ├── CompactRail.tsx       # Compact rail variant for narrower screens
-│       │   ├── RailButton.tsx        # Interactive button with hover tooltip and active dot
 │       │   ├── ReorganizePanel.tsx   # Modal for drag-and-drop tool reordering
-│       │   └── useRailReorder.ts     # Hook managing favorite tool order in localStorage
+│       │   ├── useRailReorder.ts     # Hook managing favorite tool order in localStorage
+│       │   └── types.ts              # Rail tool & reorder types
 │       ├── drawing-overlay/          # Floating drawing toolbars & dialogs
-│       │   ├── DrawingToolsOverlay.tsx # Container mounting floating toolbars over drawings
 │       │   ├── DrawingFloatingToolbar.tsx # Floating quick-action bar (color, width, delete)
-│       │   ├── DrawingSettingsDialog.tsx # Full coordinates and style editor dialog
-│       │   └── DrawingContextMenu.tsx # Context menu (clone, lock, hide, delete)
+│       │   ├── DrawingSettingsDialog.tsx # Full coordinates and style editor dialog (settings/ subfolder)
+│       │   ├── DrawingContextMenu.tsx # Context menu (clone, lock, hide, delete)
+│       │   └── types.ts              # Overlay & callback types
 │       ├── chart-settings/           # Canvas settings modal (<200 lines each)
 │       │   ├── ChartSettingsDialog.tsx # Modal container coordinating settings tabs
+│       │   ├── form-controls.tsx     # Shared switch / toggle / colour rows
 │       │   ├── tabs/AppearanceTab.tsx # Background color, grid lines, watermark, countdown
 │       │   ├── tabs/ColorsTab.tsx    # Bullish/bearish candle bodies, wicks, and borders
-│       │   ├── tabs/ScalesTab.tsx    # Auto, normal, log, percent price scale modes
 │       │   ├── tabs/TradingTab.tsx   # Toggle positions, order lines, and execution arrows
-│       │   └── tabs/EventsTab.tsx    # Session break lines and economic news markers
+│       │   ├── tabs/EventsTab.tsx    # Session break lines and economic news markers
+│       │   └── types.tsx             # Chart settings types
 │       ├── chart-templates/          # Layout & indicator template persistence
 │       │   ├── ChartTemplatesMenu.tsx# Dropdown menu to save/apply templates
 │       │   ├── TemplateList.tsx      # Saved templates list with delete actions
-│       │   └── templateSerializer.ts # JSON serializer for indicators and chart options
+│       │   ├── templateSerializer.ts # JSON serializer for indicators and chart options
+│       │   ├── useChartTemplates.ts  # Template save/apply hook
+│       │   └── types.ts              # Template types
 │       └── bottom-panel/             # Bottom tabbed tray (<270 lines each)
 │           ├── BottomPanel.tsx       # Tray coordinator with minimize/maximize toggles
-│           ├── BottomPanelTabBar.tsx # Tab bar with badge counters (Positions, Orders, Trade History, etc.)
-│           ├── OrdersTab.tsx         # Active working orders table with cancel buttons
-│           ├── PositionsTab.tsx      # Open positions table with live PnL & TP/SL inputs
-│           └── TradeHistoryTable.tsx # Historical ledger of closed trades and fees
+│           ├── BottomPanelTabBar.tsx # Radix Tabs bar with badge counters (Positions, Orders, Trade History, etc.)
+│           ├── TradeHistoryTable.tsx # Historical ledger of closed trades and fees
+│           └── types.ts              # Bottom tab types (Orders/Positions tables live at trading/OrdersTable.tsx, PositionsTable.tsx)
+│       └── data-manager/             # Full-screen Download Data workspace (<300 lines each)
+│           ├── DataManagerView.tsx   # Page header, 2-card Download/Upload grid, and inventory table
+│           ├── DownloadBox.tsx       # Searchable Binance/Yahoo/Alpaca/Dukascopy download card
+│           ├── downloadSources.ts    # Source metadata, supported intervals, depth hints & search option types
+│           ├── useDownloadJob.ts     # Download job start/poll/cancel hook with toast feedback
+│           ├── UploadBox.tsx         # Two-step CSV/TSV/Parquet/ZIP upload dropzone + UTC preview
+│           ├── UploadMappingForm.tsx # Column mapping, TZ (incl. HistData UTC-5), calendar & split-adj controls
+│           └── DataInventoryTable.tsx# Searchable, filterable DB library keyed by venue+symbol with delete
 │       └── backtester/               # Strategy Backtester, Monte Carlo, Frontier, Risk & Multi-Asset UI (<300 lines each)
-│           ├── BacktesterView.tsx    # Full-screen backtest workspace (replaces live chart): symbol picker, Download Data, Live Chart exit
+│           ├── BacktesterView.tsx    # Full-screen backtest workspace: symbol picker & Download Data jump button
 │           ├── BacktesterPanel.tsx   # Main Backtester, Frontier, Futures & Multi-Asset coordinator
 │           ├── CoverageBar.tsx       # Local-data coverage banner (ready vs missing months for the selected window)
-│           ├── DownloadDataDialog.tsx # Binance Vision crypto download modal (symbol/interval/month range, force, polling)
-│           ├── DownloadProgress.tsx  # Per-month download status chips for an active job
+│           ├── DownloadProgress.tsx  # Per-month download status chips for an active job (shared with data-manager)
 │           ├── StrategyRunForm.tsx   # Compact backtest launch controls card
 │           ├── BacktestResultsView.tsx # Equity/drawdown SVGs, fills table & Monte Carlo section
 │           ├── MonteCarloView.tsx    # Trade reshuffle, block bootstrap & slippage fan/table UI
@@ -104,8 +113,7 @@ src/
 │   │   ├── panel-header.tsx          # PanelHeader (title + actions row)
 │   │   ├── empty-state.tsx           # EmptyState (centered muted message)
 │   │   ├── sonner.tsx                # Sonner Toaster wrapper (mounted in main.tsx)
-│   │   ├── label.tsx                 # Accessible form label
-│   │   └── separator.tsx             # Divider
+│   │   └── label.tsx                 # Accessible form label
 │   ├── color-picker/                 # TradingView-style color picker system
 │   │   ├── ColorPicker.tsx           # Palette swatch button with inline & flyout popovers
 │   │   ├── ColorPickerContext.tsx    # Context managing flyout positioning & active target
@@ -139,7 +147,7 @@ src/
 ## 2. Layout Structure & Resizing (`src/pages/trading-page/`)
 
 The terminal utilizes a full-height left workspace rail beside a column holding the top toolbar and the two-column workspace (chart+right panel):
-1. **Workspace Rail (`LeftSidebar.tsx`, `useWorkspaceMode.ts`)**: 44px full-height rail rendered at page level in `TradingPage` (so it extends to the very top alongside the toolbar) with two square icon buttons — Live Chart (candlestick) then Backtester (flask). Clicking sets `workspaceMode` (`chart` | `backtest`, persisted in `localStorage`, active icon highlighted). In `backtest` mode the live header, chart, bottom panel and right sidebar unmount and `BacktesterView` fills the workspace (local-data-only backtests). Click the candlestick icon to return.
+1. **Workspace Rail (`LeftSidebar.tsx`, `useWorkspaceMode.ts`)**: 44px full-height rail rendered at page level in `TradingPage` (so it extends to the very top alongside the toolbar) with three square icon buttons — Live Chart (candlestick), Download Data (download arrow), then Backtester (flask). Clicking sets `workspaceMode` (`chart` | `data` | `backtest`, persisted in `localStorage`, active icon highlighted). In `data` mode `DataManagerView` fills the workspace (multi-source downloads, CSV/Parquet/ZIP uploads, searchable local inventory). In `backtest` mode `BacktesterView` fills the workspace (local-data-only backtests). Click the candlestick icon to return.
 2. **Top Toolbar**: `ChartToolbar` strip (`px-3 py-1.5`, horizontal scroll on mobile, wrap on desktop); `ChartPanel` fills remaining height or splits with `BottomIndicatorsPanel` via the draggable horizontal splitter (`useTradingLayoutResize.ts`, persisted in `localStorage`).
    - `BottomPanel`: Tabbed tray (Indicators, Positions, Orders, Trade History) with minimize toggle. Backtester is no longer a bottom tab — it lives in the left workspace rail.
 3. **Drawing Rail**: Floating tools overlay inside the chart (48px default, 36px compact).
@@ -164,7 +172,7 @@ The terminal utilizes a full-height left workspace rail beside a column holding 
 ### Combined Symbol & Chart Visualization Capsule (`SymbolAndChartTypeCapsule.tsx`)
 Inspired by TradingView's compact header layout, the symbol search trigger and the chart type visualization selector are unified into a single rounded pill:
 - **Left Capsule Section**: Current symbol trigger (e.g. `BTCUSDT`), opens the symbol search modal (`onOpenSymbolSearch`) or fallback inline dropdown.
-- **Inner Separator**: Subtle vertical divider (`w-px h-3.5 bg-[#2a2e39]`).
+- **Inner Separator**: Subtle vertical divider (`h-4 w-px bg-border mx-1`).
 - **Right Capsule Section**: Icon button displaying the active visualization mode (`CandlestickChart`, `FootprintIcon`, or `Flame`) with a subtle down chevron. Clicking opens the visualization dropdown.
 - **Clean Dropdown Menu**: Individual gear settings buttons next to options are removed. Each option displays its icon, title, description, and an active checkmark. Clicking any row selects the mode and closes the dropdown immediately.
 - **Dedicated Settings Gear**: A quick settings gear button sits right after the capsule, immediately before the timeframe selector, opening the `ChartTypeSettingsModal` for configuring Footprint and Liquidation Heatmap parameters.
@@ -180,22 +188,25 @@ The toolbar uses professional TradingView/CoinGlass-aligned vector iconography:
 
 ## 2b. Shared UI Primitives & Reuse Policy
 
-See [`docs/DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) for the canonical primitive inventory (Button, Card, Tooltip), the design-token table, the reuse decision flow, and the rules for adding new primitives. Any UI change must reuse existing primitives rather than hand-rolling a button, card, tooltip, modal shell, or icon set. Known gaps (no primitive yet): Input, Select, Modal/Dialog, Badge, Table.
+See [`docs/DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) for the canonical primitive inventory — `Button`, `IconButton`, `Card`, `Tooltip`, `Dialog`, `DropdownMenu`, `Select`, `Table`, `Tabs`, `Badge`, `Input`, `Label`, `Popover`, `Toaster` (sonner), `Toolbar`, `PanelHeader`, `EmptyState` — plus the design-token table, the reuse decision flow, and the rules for adding new primitives. Any UI change must reuse existing primitives rather than hand-rolling a button, card, tooltip, modal shell, or icon set.
 
 ---
 
 ## 3. Color System, Theme Tokens & CSS (`src/styles/`)
 
-`src/styles/global.css` imports `theme.css` and `components.css` alongside Tailwind layers. `components.css` provides custom scrollbars, `.safe-area-bottom`, `.no-scrollbar`, and mobile touch-target rules (`max-width: 768px`).
+`src/styles/global.css` imports `theme.css` and `components.css` alongside Tailwind layers. `components.css` provides custom scrollbars, `.safe-area-bottom`, `.no-scrollbar`, mobile body/table density at `max-width: 768px`, and touch-target rules (`44px` tap targets + `16px` inputs to stop iOS zoom) scoped to `@media (pointer: coarse)` so narrow desktop windows keep compact 28px controls.
 
 Project Quant implements HSL CSS custom properties in `src/styles/theme.css`:
 
 | Token Group | CSS Variables | Purpose |
 | :--- | :--- | :--- |
-| **Surfaces & Ink** | `--background`, `--foreground`, `--card`, `--secondary`, `--muted`, `--panel-header` | Page canvas, headers, sidebars, cards & panels |
-| **Borders & Focus** | `--border`, `--input`, `--ring`, `--radius`, `--glow` | Panel borders, form outlines & focus rings |
-| **Brand & Accent** | `--primary`, `--accent` | Active controls, primary buttons & highlights |
+| **Surfaces & Ink** | `--background`, `--foreground`, `--panel`, `--card`, `--panel-header`, `--secondary`, `--muted`, `--surface-hover` | Page canvas, chrome/sidebar/toolbar (`--panel`), headers, cards, row hover |
+| **Borders & Focus** | `--border`, `--border-subtle`, `--input`, `--ring`, `--radius`, `--glow` | Panel borders, low-contrast dividers, form outlines & focus rings |
+| **Brand & Accent** | `--primary`, `--accent`, `--accent-soft` | Active controls, primary buttons, armed/soft-primary surfaces |
 | **Trading Semantics** | `--buy`, `--sell`, `--success`, `--destructive`, `--warning` | Bullish/bearish actions, positive/negative PnL & alerts |
+| **Elevation** | `--shadow-panel`, `--shadow-glow` | Floating surfaces (dialogs, menus, popovers) & armed glow |
+
+Type scale (`text-2xs` 10 → `text-3xl` 26), control heights (28/32/36), fonts (Geist Variable / JetBrains Mono Variable, imported in `src/main.tsx` via `@fontsource-variable/*`), and the forbidden-class guard live in `docs/DESIGN_SYSTEM.md` §3.
 
 ---
 

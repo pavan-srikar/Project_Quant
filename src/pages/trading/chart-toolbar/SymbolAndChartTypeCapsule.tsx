@@ -80,7 +80,7 @@ export function SymbolAndChartTypeCapsule({
     <>
       <div className="flex items-center gap-1.5 shrink-0">
         {/* Unified Capsule (TradingView layout inspiration) */}
-        <div className="flex items-center h-8 rounded-lg bg-card border border-border px-1 py-0.5 transition-colors">
+        <div className="flex items-center h-9 rounded-lg bg-card border border-border px-1 py-0.5 transition-colors">
           {/* Symbol Trigger Button */}
           <div ref={symbolSearchRef} className="relative h-full flex items-center">
             <Button
@@ -229,7 +229,7 @@ export function SymbolAndChartTypeCapsule({
           }}
           title="Configure Chart Visualization Settings"
           aria-label="Configure Chart Visualization Settings"
-          className="rounded-lg"
+          className="h-9 w-9 rounded-lg"
         >
           <Settings />
         </IconButton>

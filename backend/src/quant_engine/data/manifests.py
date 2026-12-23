@@ -2,13 +2,50 @@
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import os
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from pydantic import BaseModel, Field
 
 from quant_engine.data.contracts import manifest_dir_path
+
+_MANIFEST_RLOCK = threading.RLock()
+_LOCK_LOCAL = threading.local()
+_ACTIVE_STATUSES = frozenset({"ready", "partial"})
+
+
+@contextmanager
+def manifest_lock(data_dir: Path) -> Iterator[None]:
+    """Serialize manifest read-modify-write across threads and processes (re-entrant)."""
+    mdir = manifest_dir_path(data_dir)
+    mdir.mkdir(parents=True, exist_ok=True)
+    lock_path = (mdir / ".manifest.lock").resolve()
+    key = str(lock_path)
+    with _MANIFEST_RLOCK:
+        held: dict[str, int] = getattr(_LOCK_LOCAL, "held", {})
+        depth = held.get(key, 0)
+        if depth > 0:
+            held[key] = depth + 1
+            _LOCK_LOCAL.held = held
+            try:
+                yield
+            finally:
+                held[key] -= 1
+            return
+        with lock_path.open("a+", encoding="utf-8") as fh:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            held[key] = 1
+            _LOCK_LOCAL.held = held
+            try:
+                yield
+            finally:
+                held.pop(key, None)
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
 
 class DataManifestEntry(BaseModel):
@@ -58,7 +95,7 @@ class UniverseSnapshotsFile(BaseModel):
 
 def _atomic_write_text(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+    tmp_path = path.with_name(f".{path.name}.tmp.{os.getpid()}.{threading.get_ident()}")
     try:
         with tmp_path.open("w", encoding="utf-8") as fh:
             fh.write(content)
@@ -88,10 +125,10 @@ def save_data_manifest(data_dir: Path, manifest: DataManifestFile) -> Path:
 
 
 def derive_universe_snapshots(manifest: DataManifestFile) -> UniverseSnapshotsFile:
-    """Derive monthly universe snapshots strictly from ready archive presence."""
+    """Derive monthly universe snapshots strictly from ready/partial archive presence."""
     grouped: dict[tuple[str, str], set[str]] = {}
     for entry in manifest.entries.values():
-        if entry.status != "ready" or entry.bar_count <= 0:
+        if entry.status not in _ACTIVE_STATUSES or entry.bar_count <= 0:
             continue
         grouped.setdefault((entry.month, entry.venue), set()).add(entry.venue_symbol)
 
@@ -121,15 +158,50 @@ def load_universe_snapshots(data_dir: Path) -> UniverseSnapshotsFile:
     return UniverseSnapshotsFile.model_validate_json(path.read_text(encoding="utf-8"))
 
 
+def record_manifest_entries(data_dir: Path, entries: list[DataManifestEntry]) -> tuple[Path, Path]:
+    """Batch-upsert manifest entries and rebuild universe_snapshots.json under lock."""
+    with manifest_lock(data_dir):
+        manifest = load_data_manifest(data_dir)
+        for entry in entries:
+            key = DataManifestFile.key_for(
+                entry.venue, entry.venue_symbol, entry.interval, entry.month
+            )
+            manifest.entries[key] = entry
+        manifest_path = save_data_manifest(data_dir, manifest)
+        snapshots = derive_universe_snapshots(manifest)
+        snapshots_path = save_universe_snapshots(data_dir, snapshots)
+        return manifest_path, snapshots_path
+
+
 def record_manifest_entry(data_dir: Path, entry: DataManifestEntry) -> tuple[Path, Path]:
-    """Upsert a manifest entry and rebuild universe_snapshots.json atomically."""
-    manifest = load_data_manifest(data_dir)
-    key = DataManifestFile.key_for(entry.venue, entry.venue_symbol, entry.interval, entry.month)
-    manifest.entries[key] = entry
-    manifest_path = save_data_manifest(data_dir, manifest)
-    snapshots = derive_universe_snapshots(manifest)
-    snapshots_path = save_universe_snapshots(data_dir, snapshots)
-    return manifest_path, snapshots_path
+    """Upsert a manifest entry and rebuild universe_snapshots.json atomically under lock."""
+    return record_manifest_entries(data_dir, [entry])
+
+
+def delete_manifest_entries(
+    data_dir: Path,
+    venue: str,
+    venue_symbol: str,
+    *,
+    interval: str | None = None,
+) -> tuple[list[DataManifestEntry], Path, Path]:
+    """Remove matching manifest entries under lock and rebuild universe_snapshots.json."""
+    with manifest_lock(data_dir):
+        manifest = load_data_manifest(data_dir)
+        removed: list[DataManifestEntry] = []
+        keep: dict[str, DataManifestEntry] = {}
+        for key, entry in manifest.entries.items():
+            same_inst = entry.venue == venue and entry.venue_symbol == venue_symbol
+            same_tf = interval is None or entry.interval == interval
+            if same_inst and same_tf:
+                removed.append(entry)
+            else:
+                keep[key] = entry
+        manifest.entries = keep
+        manifest_path = save_data_manifest(data_dir, manifest)
+        snapshots = derive_universe_snapshots(manifest)
+        snapshots_path = save_universe_snapshots(data_dir, snapshots)
+        return removed, manifest_path, snapshots_path
 
 
 def compute_manifest_hash(manifest: DataManifestFile) -> str:
