@@ -379,13 +379,47 @@ def test_upload_preview_inventory_and_delete_preserves_instrument(tmp_path: Path
         assert p1["total_bars"] == 60
         assert p1["returned_bars"] == 50
         assert p1["has_more"] is True
+        assert p1["has_newer"] is False
         p2 = client.get(
             f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=PAGETEST"
             f"&interval=1m&limit=50&before_ts={p1['candles'][0]['time']}"
         ).json()
         assert p2["returned_bars"] == 10
         assert p2["has_more"] is False
+        assert p2["has_newer"] is True
         assert p2["candles"][-1]["time"] < p1["candles"][0]["time"]
+
+        # Bidirectional forward loading via after_ts returns strictly newer bars
+        p_fwd = client.get(
+            f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=PAGETEST"
+            f"&interval=1m&limit=50&after_ts={p2['candles'][-1]['time']}"
+        ).json()
+        assert p_fwd["returned_bars"] == 50
+        assert p_fwd["has_more"] is True
+        assert p_fwd["has_newer"] is False
+        assert p_fwd["candles"][0]["time"] > p2["candles"][-1]["time"]
+
+        # Reject conflicting or invalid pagination cursors
+        assert (
+            client.get(
+                f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=PAGETEST"
+                f"&before_ts={p1['candles'][0]['time']}&after_ts={p2['candles'][0]['time']}"
+            ).status_code
+            == 400
+        )
+        assert (
+            client.get(
+                f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=PAGETEST&after_ts=-1"
+            ).status_code
+            == 400
+        )
+        assert (
+            client.get(
+                f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=PAGETEST"
+                "&after_ts=1735776000000000"
+            ).status_code
+            == 400
+        )
 
         deleted = client.delete(f"/api/data/{VENUE_CUSTOM_UPLOAD}/AAPL")
         assert deleted.status_code == 200

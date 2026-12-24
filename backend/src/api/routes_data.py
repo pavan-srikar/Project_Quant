@@ -293,8 +293,9 @@ def preview_local_dataset(
     interval: str = "1d",
     limit: int = 500,
     before_ts: int | None = None,
+    after_ts: int | None = None,
 ) -> dict[str, Any]:
-    """Return raw local Parquet candles (before_ts/time in UTC sec; first_ts/last_ts in ms)."""
+    """Return raw local Parquet candles (before_ts/after_ts/time UTC sec; first/last in ms)."""
     if venue not in _SOURCE_LABELS:
         raise HTTPException(status_code=400, detail=f"Unsupported venue '{venue}'")
     try:
@@ -303,17 +304,24 @@ def preview_local_dataset(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    cutoff_dt: datetime | None = None
-    if before_ts is not None:
-        if before_ts < 0:
-            raise HTTPException(status_code=400, detail="before_ts must be non-negative")
+    if before_ts is not None and after_ts is not None:
+        raise HTTPException(
+            status_code=400, detail="Provide either before_ts or after_ts, not both"
+        )
+
+    def _parse_sec(val: int, name: str) -> datetime:
+        if val < 0:
+            raise HTTPException(status_code=400, detail=f"{name} must be non-negative")
         try:
-            cutoff_dt = datetime.fromtimestamp(int(before_ts), tz=UTC)
+            return datetime.fromtimestamp(int(val), tz=UTC)
         except (OverflowError, OSError, ValueError) as exc:
             raise HTTPException(
                 status_code=400,
-                detail="Invalid before_ts (expected Unix epoch seconds, not milliseconds)",
+                detail=f"Invalid {name} (expected Unix epoch seconds, not milliseconds)",
             ) from exc
+
+    before_dt = _parse_sec(before_ts, "before_ts") if before_ts is not None else None
+    after_dt = _parse_sec(after_ts, "after_ts") if after_ts is not None else None
 
     capped = max(50, min(int(limit), 2000))
     raw_df = load_candles(
@@ -332,6 +340,7 @@ def preview_local_dataset(
             "returned_bars": 0,
             "skipped_invalid": 0,
             "has_more": False,
+            "has_newer": False,
             "first_ts": None,
             "last_ts": None,
             "candles": [],
@@ -359,6 +368,7 @@ def preview_local_dataset(
             "returned_bars": 0,
             "skipped_invalid": skipped_invalid,
             "has_more": False,
+            "has_newer": False,
             "first_ts": None,
             "last_ts": None,
             "candles": [],
@@ -371,14 +381,24 @@ def preview_local_dataset(
     first_ts = int(first_dt.timestamp() * 1000) if isinstance(first_dt, datetime) else None
     last_ts = int(last_dt.timestamp() * 1000) if isinstance(last_dt, datetime) else None
 
-    window_df = df
-    if cutoff_dt is not None:
-        window_df = df.filter(pl.col("ts") < pl.lit(cutoff_dt).cast(pl.Datetime("ms", "UTC")))
+    ts_dtype = df.schema["ts"]
+    if after_dt is not None:
+        window_df = df.filter(pl.col("ts") > pl.lit(after_dt).cast(ts_dtype))
+        page_df = window_df.head(capped)
+        has_more = int(df.height - window_df.height) > 0
+        has_newer = int(window_df.height) > int(page_df.height)
+    elif before_dt is not None:
+        window_df = df.filter(pl.col("ts") < pl.lit(before_dt).cast(ts_dtype))
+        page_df = window_df.tail(capped)
+        has_more = int(window_df.height) > int(page_df.height)
+        has_newer = int(df.height - window_df.height) > 0
+    else:
+        page_df = df.tail(capped)
+        has_more = int(df.height) > int(page_df.height)
+        has_newer = False
 
-    tail = window_df.tail(capped)
-    has_more = int(window_df.height) > int(tail.height)
     candles_by_sec: dict[int, dict[str, Any]] = {}
-    for row in tail.to_dicts():
+    for row in page_df.to_dicts():
         t_sec = int(row["ts"].timestamp())
         vol_raw = row.get("volume")
         vol = float(vol_raw) if vol_raw is not None and vol_raw == vol_raw else 0.0
@@ -399,6 +419,7 @@ def preview_local_dataset(
         "returned_bars": len(candles),
         "skipped_invalid": skipped_invalid,
         "has_more": has_more,
+        "has_newer": has_newer,
         "first_ts": first_ts,
         "last_ts": last_ts,
         "candles": candles,

@@ -167,6 +167,7 @@ export interface DataPreviewResponseDto {
   returned_bars: number;
   skipped_invalid?: number;
   has_more?: boolean;
+  has_newer?: boolean;
   /** Epoch milliseconds for the earliest bar in the dataset. */
   first_ts: number | null;
   /** Epoch milliseconds for the latest bar in the dataset. */
@@ -232,6 +233,8 @@ export const dataApi = {
     limit?: number;
     /** Strict upper bound in UTC epoch seconds (matches candles[].time). */
     beforeTs?: number;
+    /** Strict lower bound in UTC epoch seconds (matches candles[].time). */
+    afterTs?: number;
     signal?: AbortSignal;
   }) => {
     const qs = new URLSearchParams({
@@ -242,6 +245,9 @@ export const dataApi = {
     });
     if (params.beforeTs !== undefined) {
       qs.set("before_ts", String(params.beforeTs));
+    }
+    if (params.afterTs !== undefined) {
+      qs.set("after_ts", String(params.afterTs));
     }
     return request<DataPreviewResponseDto>(`/data/preview?${qs.toString()}`, {
       signal: params.signal,

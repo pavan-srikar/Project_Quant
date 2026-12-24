@@ -5,6 +5,8 @@ import { LeftSidebar } from "../pages/trading-page/LeftSidebar.tsx";
 import { useWorkspaceMode } from "../pages/trading-page/useWorkspaceMode.ts";
 import { DataInventoryTable } from "../pages/trading/data-manager/DataInventoryTable.tsx";
 import {
+  fmtDateDMY,
+  fmtLongDateUtc,
   fmtPreviewTime,
   fmtPrice,
   fmtVolume,
@@ -181,5 +183,9 @@ describe("Download Data workspace & inventory", () => {
     expect(fmtPreviewTime(1735776000, "1d")).toBe("2025-01-02 UTC");
     expect(fmtPreviewTime(1735776000, "1h")).toBe("2025-01-02 00:00 UTC");
     expect(fmtPreviewTime(-1, "1d")).toBe("—");
+    expect(fmtLongDateUtc(Date.UTC(2017, 2, 1))).toBe("2017 Mar 1");
+    expect(fmtLongDateUtc(Date.UTC(2027, 3, 30))).toBe("2027 Apr 30");
+    expect(fmtDateDMY(Date.UTC(2025, 0, 1))).toBe("01-01-2025");
+    expect(fmtDateDMY(Date.UTC(2026, 10, 30))).toBe("30-11-2026");
   });
 });

@@ -1,4 +1,4 @@
-import { Eye, Loader2, Maximize2, RotateCcw, X } from "lucide-react";
+import { Eye, Loader2, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useChartPreferences } from "../../../hooks/useChartPreferences.ts";
 import type { DataInventoryItemDto } from "../../../services/api/dataClient.ts";
 import { CHART_COLORS, mergeChartColors } from "../constants.ts";
-import { fmtPreviewTime, fmtPrice, fmtVolume } from "./previewFormatters.ts";
+import { fmtLongDateUtc, fmtPreviewTime, fmtPrice, fmtVolume } from "./previewFormatters.ts";
 import { usePreviewChart } from "./usePreviewChart.ts";
 
 const STANDARD_INTERVALS = ["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"] as const;
@@ -83,25 +83,26 @@ function PreviewDialogBody({ item }: { item: DataInventoryItemDto }) {
     <>
       <DialogHeader className="space-y-1">
         <div className="flex flex-wrap items-center gap-2 pr-6">
-          <DialogTitle className="flex items-center gap-1.5 font-mono text-base">
+          <DialogTitle className="flex items-center gap-1.5 font-mono text-base leading-none">
             <Eye className="h-4 w-4 text-primary" />
             {item.display_symbol}
           </DialogTitle>
-          <Badge variant="secondary">{item.source_label}</Badge>
-          <Badge variant="outline" className="uppercase">
-            {item.asset_class}
-          </Badge>
-          <Badge variant="outline" className="font-mono">
-            {item.price_adjustment}
-          </Badge>
+          {item.first_ts !== null && item.last_ts !== null && (
+            <>
+              <span className="h-3.5 w-px bg-border" aria-hidden="true" />
+              <span className="font-mono text-xs leading-none text-muted-foreground">
+                {fmtLongDateUtc(item.first_ts)} → {fmtLongDateUtc(item.last_ts)}
+              </span>
+            </>
+          )}
         </div>
         <DialogDescription className="text-xs">
-          Raw (uncleaned) local Parquet preview using your Chart Settings — scroll left for older
-          bars. Intervals marked * are resampled from 1m.
+          Raw (uncleaned) local Parquet preview using your Chart Settings — scroll left/right for
+          more history. Intervals marked * are resampled from 1m.
         </DialogDescription>
       </DialogHeader>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Preview timeframe">
           {availableIntervals.map((tf) => {
             const isResampled = !storedSet.has(tf) && storedSet.has("1m");
@@ -122,44 +123,36 @@ function PreviewDialogBody({ item }: { item: DataInventoryItemDto }) {
               </Button>
             );
           })}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={preview.fitScale}
-            title="Fit visible candles to screen"
-            aria-label="Fit visible candles to screen"
-            className="ml-1 h-7 gap-1 px-2 text-xs text-muted-foreground"
-          >
-            <Maximize2 className="h-3 w-3" />
-            Fit
-          </Button>
         </div>
 
-        {chartPrefs.showOhlcLegend && active && (
-          <div className="flex flex-wrap items-center gap-2 font-mono text-2xs tabular-nums text-muted-foreground">
-            <span>
-              {fmtPreviewTime(active.time, interval)}
-              {!preview.isHovering && <span className="ml-1">(latest)</span>}
-            </span>
-            <span>
-              O <span className="text-foreground">{fmtPrice(active.open, preview.precision)}</span>
-            </span>
-            <span>
-              H <span className="text-foreground">{fmtPrice(active.high, preview.precision)}</span>
-            </span>
-            <span>
-              L <span className="text-foreground">{fmtPrice(active.low, preview.precision)}</span>
-            </span>
-            <span>
-              C{" "}
-              <span style={{ color: active.close >= active.open ? colors.up : colors.down }}>
-                {fmtPrice(active.close, preview.precision)}
-              </span>
-            </span>
-            <span>
-              V <span className="text-foreground">{fmtVolume(active.volume)}</span>
-            </span>
+        {chartPrefs.showOhlcLegend && (
+          <div className="flex h-4 items-center gap-2 overflow-hidden whitespace-nowrap font-mono text-2xs tabular-nums text-muted-foreground">
+            {active && (
+              <>
+                <span className="shrink-0">
+                  {fmtPreviewTime(active.time, interval)}
+                  {!preview.isHovering && !preview.hasNewer && <span className="ml-1">(latest)</span>}
+                </span>
+                <span className="shrink-0">
+                  O <span className="text-foreground">{fmtPrice(active.open, preview.precision)}</span>
+                </span>
+                <span className="shrink-0">
+                  H <span className="text-foreground">{fmtPrice(active.high, preview.precision)}</span>
+                </span>
+                <span className="shrink-0">
+                  L <span className="text-foreground">{fmtPrice(active.low, preview.precision)}</span>
+                </span>
+                <span className="shrink-0">
+                  C{" "}
+                  <span style={{ color: active.close >= active.open ? colors.up : colors.down }}>
+                    {fmtPrice(active.close, preview.precision)}
+                  </span>
+                </span>
+                <span className="shrink-0">
+                  V <span className="text-foreground">{fmtVolume(active.volume)}</span>
+                </span>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -195,16 +188,16 @@ function PreviewDialogBody({ item }: { item: DataInventoryItemDto }) {
             <EmptyState message={`No local candles found for ${interval}.`} />
           </div>
         )}
-        {preview.loadingMore && (
+        {(preview.loadingMore || preview.loadingNewer) && (
           <div
             role="status"
             className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-sm border border-border bg-card/90 px-2 py-0.5 text-2xs text-muted-foreground"
           >
             <Loader2 className="h-3 w-3 animate-spin" />
-            Loading older bars…
+            {preview.loadingNewer ? "Loading newer bars…" : "Loading older bars…"}
           </div>
         )}
-        {!preview.loadingMore && preview.loadMoreError && (
+        {!preview.loadingMore && !preview.loadingNewer && preview.loadMoreError && (
           <div
             role="alert"
             className="absolute left-2 top-2 flex items-center gap-1.5 rounded-sm border border-destructive/40 bg-card/95 px-2 py-1 text-2xs text-destructive"
@@ -234,7 +227,15 @@ function PreviewDialogBody({ item }: { item: DataInventoryItemDto }) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-muted-foreground">
-        <span className="font-mono">{item.key}</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="secondary">{item.source_label}</Badge>
+          <Badge variant="outline" className="uppercase">
+            {item.asset_class}
+          </Badge>
+          <Badge variant="outline" className="font-mono">
+            {item.price_adjustment}
+          </Badge>
+        </div>
         {!preview.loadingInitial && !preview.error && (
           <span className="font-mono">
             Loaded {preview.loadedCount.toLocaleString()} of {preview.totalBars.toLocaleString()}{" "}
@@ -242,7 +243,13 @@ function PreviewDialogBody({ item }: { item: DataInventoryItemDto }) {
             {preview.skippedInvalid > 0
               ? ` · ${preview.skippedInvalid} invalid skipped`
               : ""}
-            {preview.hasMore ? " · scroll left for more" : " · all loaded"}
+            {preview.hasMore && preview.hasNewer
+              ? " · scroll left/right for more"
+              : preview.hasMore
+                ? " · scroll left for more"
+                : preview.hasNewer
+                  ? " · scroll right for newer"
+                  : " · all loaded"}
           </span>
         )}
       </div>

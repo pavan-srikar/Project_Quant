@@ -81,11 +81,12 @@ src/
 │           ├── useDownloadJob.ts     # Download job start/poll/cancel hook with toast feedback
 │           ├── UploadBox.tsx         # Two-step CSV/TSV/Parquet/ZIP upload dropzone + UTC preview
 │           ├── UploadMappingForm.tsx # Column mapping, TZ (incl. HistData UTC-5), calendar & split-adj controls
-│           ├── DataInventoryTable.tsx# Searchable, filterable DB library keyed by venue+symbol with fixed columns, Preview & 2-click Delete
-│           ├── DataPreviewDialog.tsx # Standalone local-Parquet candlestick + volume preview dialog (zero live WS/store mutation)
-│           ├── usePreviewChart.ts    # Imperative lightweight-charts hook with scroll-left lazy loading & live option sync
-│           ├── previewChartSetup.ts  # Chart/series factory, option sync & last-price line helpers
-│           └── previewFormatters.ts  # Candle merge (prependedCount), dynamic FX/crypto price precision, volume & UTC formatters
+│           ├── DataInventoryTable.tsx# Searchable, filterable DB library keyed by venue+symbol with fixed columns, DD-MM-YYYY dates, Preview & 2-click Delete
+│           ├── DataPreviewDialog.tsx # Standalone local-Parquet preview: YYYY Mon D header range, fixed OHLCV row, bottom-left metadata badges & TF selector
+│           ├── usePreviewChart.ts    # React wrapper for preview state & live Chart Settings option sync (skips redundant volume redraws)
+│           ├── previewChartController.ts # Imperative preview lifecycle: bidirectional scroll loading, wheel price-zoom/clamp & TF anchor framing
+│           ├── previewChartSetup.ts  # Chart/series factory, non-timeScale option sync, viewport anchor capture/frame & edge-only last-price line
+│           └── previewFormatters.ts  # Candle merge (prependedCount), FX/crypto price precision, volume & UTC formatters (YYYY Mon D, DD-MM-YYYY)
 │       └── backtester/               # Strategy Backtester, Monte Carlo, Frontier, Risk & Multi-Asset UI (<300 lines each)
 │           ├── BacktesterView.tsx    # Full-screen backtest workspace: symbol picker & Download Data jump button
 │           ├── BacktesterPanel.tsx   # Main Backtester, Frontier, Futures & Multi-Asset coordinator

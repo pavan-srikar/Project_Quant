@@ -70,3 +70,24 @@ export function fmtPreviewTime(sec: number, interval: string): string {
   if (interval === "1d" || interval === "1w") return `${iso.slice(0, 10)} UTC`;
   return `${iso.replace("T", " ").slice(0, 16)} UTC`;
 }
+
+const MONTH_NAMES = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
+/** Format epoch ms as "YYYY Mon D" in UTC (e.g. "2025 Jan 1"). */
+export function fmtLongDateUtc(ms: number | null): string {
+  if (ms === null || !Number.isFinite(ms)) return "—";
+  const d = new Date(ms);
+  return `${d.getUTCFullYear()} ${MONTH_NAMES[d.getUTCMonth()] ?? ""} ${d.getUTCDate()}`;
+}
+
+/** Format epoch ms as "DD-MM-YYYY" in UTC (e.g. "01-01-2025"). */
+export function fmtDateDMY(ms: number | null): string {
+  if (ms === null || !Number.isFinite(ms)) return "—";
+  const d = new Date(ms);
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  return `${dd}-${mm}-${d.getUTCFullYear()}`;
+}

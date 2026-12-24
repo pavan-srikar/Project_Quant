@@ -18,6 +18,7 @@ import { dataApi, type DataInventoryItemDto } from "../../../services/api/dataCl
 import { queryKeys } from "../../../services/queries/keys.ts";
 import { toast } from "../../../services/toast.ts";
 import { DataPreviewDialog } from "./DataPreviewDialog.tsx";
+import { fmtDateDMY } from "./previewFormatters.ts";
 
 const FILTER_PILLS = [
   { id: "all", label: "All" },
@@ -33,11 +34,6 @@ const CALENDAR_LABELS: Record<string, string> = {
   nse: "NSE IST",
   forex: "FX 17:00 ET",
 };
-
-function fmtDate(ms: number | null): string {
-  if (ms === null || !Number.isFinite(ms)) return "—";
-  return new Date(ms).toISOString().slice(0, 10);
-}
 
 interface DataInventoryTableProps {
   onOpenInBacktester: (symbol: string) => void;
@@ -202,7 +198,7 @@ export function DataInventoryTable({ onOpenInBacktester }: DataInventoryTablePro
                         {CALENDAR_LABELS[item.calendar_profile] ?? item.calendar_profile}
                       </TableCell>
                       <TableCell className="align-top font-mono text-xs text-muted-foreground">
-                        {fmtDate(item.first_ts)} → {fmtDate(item.last_ts)}
+                        {fmtDateDMY(item.first_ts)} → {fmtDateDMY(item.last_ts)}
                       </TableCell>
                       <TableCell className="align-top">
                         <div className="flex flex-wrap gap-1">
