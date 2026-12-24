@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Database, FlaskConical, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, Database, Eye, FlaskConical, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import {
 import { dataApi, type DataInventoryItemDto } from "../../../services/api/dataClient.ts";
 import { queryKeys } from "../../../services/queries/keys.ts";
 import { toast } from "../../../services/toast.ts";
+import { DataPreviewDialog } from "./DataPreviewDialog.tsx";
 
 const FILTER_PILLS = [
   { id: "all", label: "All" },
@@ -50,6 +51,7 @@ export function DataInventoryTable({ onOpenInBacktester }: DataInventoryTablePro
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const [armedDeleteKey, setArmedDeleteKey] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<DataInventoryItemDto | null>(null);
 
   const inventory = useQuery({
     queryKey: queryKeys.data.inventory(search, assetFilter),
@@ -84,7 +86,7 @@ export function DataInventoryTable({ onOpenInBacktester }: DataInventoryTablePro
 
   return (
     <Card data-testid="data-inventory-card">
-      <CardHeader className="p-3 pb-2">
+      <CardHeader className="p-4 pb-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-1.5 text-sm">
             <Database className="h-4 w-4 text-primary" />
@@ -135,17 +137,17 @@ export function DataInventoryTable({ onOpenInBacktester }: DataInventoryTablePro
           />
         ) : (
           <div className="overflow-auto">
-            <Table data-testid="inventory-table">
+            <Table data-testid="inventory-table" className="min-w-[920px] table-fixed">
               <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow>
-                  <TableHead>Instrument</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Calendar</TableHead>
-                  <TableHead>Date Range</TableHead>
-                  <TableHead>Timeframes</TableHead>
-                  <TableHead className="text-right">Bars</TableHead>
-                  <TableHead className="text-right">Gaps</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="w-[18%] pl-4">Instrument</TableHead>
+                  <TableHead className="w-[11%]">Source</TableHead>
+                  <TableHead className="w-[9%]">Calendar</TableHead>
+                  <TableHead className="w-[15%]">Date Range</TableHead>
+                  <TableHead className="w-[10%]">Timeframes</TableHead>
+                  <TableHead className="w-[9%] text-right">Bars</TableHead>
+                  <TableHead className="w-[6%] text-right">Gaps</TableHead>
+                  <TableHead className="w-[22%] pr-4 text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -158,7 +160,7 @@ export function DataInventoryTable({ onOpenInBacktester }: DataInventoryTablePro
                       className="cursor-pointer"
                       onClick={() => setExpandedKey(isExpanded ? null : item.key)}
                     >
-                      <TableCell>
+                      <TableCell className="pl-4 align-top">
                         <div className="flex items-center gap-1.5">
                           <span className="font-mono font-medium text-foreground">
                             {item.display_symbol}
@@ -179,7 +181,7 @@ export function DataInventoryTable({ onOpenInBacktester }: DataInventoryTablePro
                           )}
                         </div>
                         {isExpanded && (
-                          <div className="mt-1 space-y-0.5 text-2xs text-muted-foreground">
+                          <div className="mt-1 space-y-0.5 break-words text-2xs text-muted-foreground">
                             <div>
                               ID: <span className="font-mono">{item.key}</span> · Adj:{" "}
                               <span className="font-mono">{item.price_adjustment}</span>
@@ -193,16 +195,16 @@ export function DataInventoryTable({ onOpenInBacktester }: DataInventoryTablePro
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell className="align-top text-xs text-muted-foreground">
                         {item.source_label}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell className="align-top text-xs text-muted-foreground">
                         {CALENDAR_LABELS[item.calendar_profile] ?? item.calendar_profile}
                       </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
+                      <TableCell className="align-top font-mono text-xs text-muted-foreground">
                         {fmtDate(item.first_ts)} → {fmtDate(item.last_ts)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top">
                         <div className="flex flex-wrap gap-1">
                           {item.intervals.map((tf) => (
                             <Badge
@@ -215,56 +217,55 @@ export function DataInventoryTable({ onOpenInBacktester }: DataInventoryTablePro
                           ))}
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs">
+                      <TableCell className="align-top text-right font-mono text-xs">
                         {item.total_bars.toLocaleString()}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs text-muted-foreground">
+                      <TableCell className="align-top text-right font-mono text-xs text-muted-foreground">
                         {item.total_gaps.toLocaleString()}
                       </TableCell>
-                      <TableCell
-                        className="text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div className="inline-flex items-center gap-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            title="Open in Backtester"
-                            onClick={() => onOpenInBacktester(item.display_symbol)}
-                            className="h-7 gap-1 px-2 text-xs"
-                          >
-                            <FlaskConical className="h-3.5 w-3.5" />
-                            Test
+                      <TableCell className="pr-4 text-right align-top" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Button type="button" size="sm" variant="ghost" title="Open in Backtester" onClick={() => onOpenInBacktester(item.display_symbol)} className="h-7 gap-1 px-2 text-xs">
+                            <FlaskConical className="h-3.5 w-3.5" />Test
                           </Button>
-                          <Button
-                            type="button"
-                            size={armedDeleteKey === item.key ? "sm" : "icon"}
-                            variant={armedDeleteKey === item.key ? "destructive" : "ghost"}
-                            title={
-                              armedDeleteKey === item.key
-                                ? `Click again to delete ${item.source_label} ${item.display_symbol}`
-                                : `Delete ${item.source_label} ${item.display_symbol} data`
-                            }
-                            loading={deletingKey === item.key}
-                            disabled={deletingKey === item.key}
-                            onBlur={() => {
-                              if (armedDeleteKey === item.key) setArmedDeleteKey(null);
-                            }}
-                            onClick={() => void handleDelete(item)}
-                            data-testid={`delete-dataset-${item.key}`}
-                            className={
-                              armedDeleteKey === item.key
-                                ? "h-7 px-2 text-2xs"
-                                : "text-muted-foreground hover:text-destructive"
-                            }
-                          >
-                            {armedDeleteKey === item.key ? (
-                              "Confirm?"
-                            ) : (
-                              <Trash2 className="h-3.5 w-3.5" />
-                            )}
+                          <Button type="button" size="sm" variant="ghost" title={`Preview ${item.source_label} ${item.display_symbol}`} onClick={() => setPreviewItem(item)} data-testid={`preview-dataset-${item.key}`} className="h-7 gap-1 px-2 text-xs">
+                            <Eye className="h-3.5 w-3.5" />Preview
                           </Button>
+                          <div className="flex w-14 justify-end">
+                            <Button
+                              type="button"
+                              size={armedDeleteKey === item.key ? "sm" : "icon"}
+                              variant={armedDeleteKey === item.key ? "destructive" : "ghost"}
+                              aria-label={
+                                armedDeleteKey === item.key
+                                  ? `Confirm delete ${item.source_label} ${item.display_symbol}`
+                                  : `Delete ${item.source_label} ${item.display_symbol} data`
+                              }
+                              title={
+                                armedDeleteKey === item.key
+                                  ? `Click again to delete ${item.source_label} ${item.display_symbol}`
+                                  : `Delete ${item.source_label} ${item.display_symbol} data`
+                              }
+                              loading={deletingKey === item.key}
+                              disabled={deletingKey === item.key}
+                              onBlur={() => {
+                                if (armedDeleteKey === item.key) setArmedDeleteKey(null);
+                              }}
+                              onClick={() => void handleDelete(item)}
+                              data-testid={`delete-dataset-${item.key}`}
+                              className={
+                                armedDeleteKey === item.key
+                                  ? "h-7 w-14 px-0 text-2xs"
+                                  : "text-muted-foreground hover:text-destructive"
+                              }
+                            >
+                              {armedDeleteKey === item.key ? (
+                                "Delete"
+                              ) : (
+                                <Trash2 className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+                          </div>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -275,6 +276,7 @@ export function DataInventoryTable({ onOpenInBacktester }: DataInventoryTablePro
           </div>
         )}
       </CardContent>
+      <DataPreviewDialog item={previewItem} onClose={() => setPreviewItem(null)} />
     </Card>
   );
 }

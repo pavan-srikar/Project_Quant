@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import polars as pl
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
@@ -21,6 +22,7 @@ from quant_engine.data import (
     VENUE_YAHOO,
     delete_manifest_entries,
     iter_months,
+    load_candles,
     load_data_manifest,
     load_universe_snapshots,
     manifest_lock,
@@ -281,6 +283,126 @@ def get_data_inventory(request: Request, search: str = "", asset_class: str = ""
             }
         )
     return {"items": items, "total": len(items)}
+
+
+@router.get("/data/preview")
+def preview_local_dataset(
+    venue: str,
+    venue_symbol: str,
+    request: Request,
+    interval: str = "1d",
+    limit: int = 500,
+    before_ts: int | None = None,
+) -> dict[str, Any]:
+    """Return raw local Parquet candles (before_ts/time in UTC sec; first_ts/last_ts in ms)."""
+    if venue not in _SOURCE_LABELS:
+        raise HTTPException(status_code=400, detail=f"Unsupported venue '{venue}'")
+    try:
+        sym = validate_venue_symbol(venue_symbol, venue=venue)
+        tf = validate_timeframe(interval)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    cutoff_dt: datetime | None = None
+    if before_ts is not None:
+        if before_ts < 0:
+            raise HTTPException(status_code=400, detail="before_ts must be non-negative")
+        try:
+            cutoff_dt = datetime.fromtimestamp(int(before_ts), tz=UTC)
+        except (OverflowError, OSError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid before_ts (expected Unix epoch seconds, not milliseconds)",
+            ) from exc
+
+    capped = max(50, min(int(limit), 2000))
+    raw_df = load_candles(
+        _data_dir(request),
+        sym,
+        interval=tf,
+        venue=venue,
+        cleaned=False,
+    )
+    if raw_df.is_empty():
+        return {
+            "venue": venue,
+            "venue_symbol": sym,
+            "interval": tf,
+            "total_bars": 0,
+            "returned_bars": 0,
+            "skipped_invalid": 0,
+            "has_more": False,
+            "first_ts": None,
+            "last_ts": None,
+            "candles": [],
+        }
+
+    # Sanitize raw uncleaned Parquet rows (drop nulls, NaN, Inf) and sort chronologically
+    df = (
+        raw_df.drop_nulls(subset=["ts", "open", "high", "low", "close"])
+        .filter(
+            pl.col("open").is_finite()
+            & pl.col("high").is_finite()
+            & pl.col("low").is_finite()
+            & pl.col("close").is_finite()
+        )
+        .unique(subset=["ts"], keep="last")
+        .sort("ts")
+    )
+    skipped_invalid = int(raw_df.height - df.height)
+    if df.is_empty():
+        return {
+            "venue": venue,
+            "venue_symbol": sym,
+            "interval": tf,
+            "total_bars": 0,
+            "returned_bars": 0,
+            "skipped_invalid": skipped_invalid,
+            "has_more": False,
+            "first_ts": None,
+            "last_ts": None,
+            "candles": [],
+        }
+
+    total_bars = int(df.height)
+    ts_col = df.get_column("ts")
+    first_dt = ts_col.item(0)
+    last_dt = ts_col.item(-1)
+    first_ts = int(first_dt.timestamp() * 1000) if isinstance(first_dt, datetime) else None
+    last_ts = int(last_dt.timestamp() * 1000) if isinstance(last_dt, datetime) else None
+
+    window_df = df
+    if cutoff_dt is not None:
+        window_df = df.filter(pl.col("ts") < pl.lit(cutoff_dt).cast(pl.Datetime("ms", "UTC")))
+
+    tail = window_df.tail(capped)
+    has_more = int(window_df.height) > int(tail.height)
+    candles_by_sec: dict[int, dict[str, Any]] = {}
+    for row in tail.to_dicts():
+        t_sec = int(row["ts"].timestamp())
+        vol_raw = row.get("volume")
+        vol = float(vol_raw) if vol_raw is not None and vol_raw == vol_raw else 0.0
+        candles_by_sec[t_sec] = {
+            "time": t_sec,
+            "open": float(row["open"]),
+            "high": float(row["high"]),
+            "low": float(row["low"]),
+            "close": float(row["close"]),
+            "volume": vol if abs(vol) != float("inf") else 0.0,
+        }
+    candles = [candles_by_sec[k] for k in sorted(candles_by_sec)]
+    return {
+        "venue": venue,
+        "venue_symbol": sym,
+        "interval": tf,
+        "total_bars": total_bars,
+        "returned_bars": len(candles),
+        "skipped_invalid": skipped_invalid,
+        "has_more": has_more,
+        "first_ts": first_ts,
+        "last_ts": last_ts,
+        "candles": candles,
+    }
 
 
 @router.post("/data/download", status_code=status.HTTP_202_ACCEPTED)

@@ -142,7 +142,7 @@ export function DownloadBox({ defaultSymbol }: DownloadBoxProps) {
 
   return (
     <Card className="flex flex-col" data-testid="download-box">
-      <CardHeader className="p-3 pb-2">
+      <CardHeader className="p-4 pb-2.5">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-1.5 text-sm">
             <Download className="h-4 w-4 text-primary" />
@@ -153,7 +153,7 @@ export function DownloadBox({ defaultSymbol }: DownloadBoxProps) {
         <CardDescription className="text-xs">{meta.hint}</CardDescription>
       </CardHeader>
 
-      <CardContent className="flex flex-1 flex-col gap-3 p-3 pt-1">
+      <CardContent className="flex flex-1 flex-col gap-3 p-4 pt-1.5">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <div className="relative space-y-1 sm:col-span-2">
             <Label htmlFor="dm-symbol-search">Symbol</Label>

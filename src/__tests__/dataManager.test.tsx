@@ -4,6 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LeftSidebar } from "../pages/trading-page/LeftSidebar.tsx";
 import { useWorkspaceMode } from "../pages/trading-page/useWorkspaceMode.ts";
 import { DataInventoryTable } from "../pages/trading/data-manager/DataInventoryTable.tsx";
+import {
+  fmtPreviewTime,
+  fmtPrice,
+  fmtVolume,
+  inferPricePrecision,
+  mergePreviewCandles,
+} from "../pages/trading/data-manager/previewFormatters.ts";
 import { dataApi } from "../services/api/dataClient.ts";
 
 vi.mock("../services/api/dataClient.ts", async () => {
@@ -131,10 +138,48 @@ describe("Download Data workspace & inventory", () => {
     const delBtn = screen.getByTestId("delete-dataset-custom_upload:AAPL");
     fireEvent.click(delBtn);
     expect(dataApi.deleteDataset).not.toHaveBeenCalled();
-    expect(screen.getByText("Confirm?")).toBeTruthy();
+    expect(screen.getByText("Delete")).toBeTruthy();
     fireEvent.click(delBtn);
     await waitFor(() => {
       expect(dataApi.deleteDataset).toHaveBeenCalledWith("custom_upload", "AAPL");
     });
+  });
+
+  it("merges older preview candles deduplicated and sorted ascending with prependedCount", () => {
+    const bar = (time: number, close: number) => ({
+      time,
+      open: close,
+      high: close,
+      low: close,
+      close,
+      volume: 10,
+    });
+    const older = [bar(100, 1), bar(200, 2), bar(250, 2.5)];
+    const existing = [bar(200, 99), bar(300, 3)];
+    const { merged, addedCount, prependedCount } = mergePreviewCandles(older, existing);
+    expect(addedCount).toBe(2);
+    expect(prependedCount).toBe(1); // only 100 < existing[0].time (200)
+    expect(merged.map((b) => b.time)).toEqual([100, 200, 250, 300]);
+    expect(merged[1]?.close).toBe(99);
+    // Original arrays are never mutated
+    expect(older).toHaveLength(3);
+    expect(existing).toHaveLength(2);
+  });
+
+  it("formats preview prices, volumes, and dates cleanly across asset classes", () => {
+    const bar = (close: number) => ({ time: 0, open: close, high: close, low: close, close, volume: 0 });
+    expect(inferPricePrecision([bar(1.03054)], "forex", "EURUSD").precision).toBe(5);
+    expect(inferPricePrecision([bar(155.12)], "forex", "USDJPY").precision).toBe(3);
+    expect(inferPricePrecision([bar(0.00001234)], "crypto", "SHIBUSDT").precision).toBe(8);
+    expect(inferPricePrecision([bar(85420.5)], "crypto", "BTCUSDT").precision).toBe(2);
+    expect(fmtPrice(1.03054, 5)).toBe("1.03054");
+    expect(fmtPrice(85420.5, 2)).toBe("85,420.50");
+    expect(fmtPrice(NaN, 2)).toBe("—");
+    expect(fmtVolume(20570)).toBe("20.57K");
+    expect(fmtVolume(1_500_000)).toBe("1.50M");
+    expect(fmtVolume(500)).toBe("500");
+    expect(fmtPreviewTime(1735776000, "1d")).toBe("2025-01-02 UTC");
+    expect(fmtPreviewTime(1735776000, "1h")).toBe("2025-01-02 00:00 UTC");
+    expect(fmtPreviewTime(-1, "1d")).toBe("—");
   });
 });

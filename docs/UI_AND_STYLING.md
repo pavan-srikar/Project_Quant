@@ -81,7 +81,11 @@ src/
 │           ├── useDownloadJob.ts     # Download job start/poll/cancel hook with toast feedback
 │           ├── UploadBox.tsx         # Two-step CSV/TSV/Parquet/ZIP upload dropzone + UTC preview
 │           ├── UploadMappingForm.tsx # Column mapping, TZ (incl. HistData UTC-5), calendar & split-adj controls
-│           └── DataInventoryTable.tsx# Searchable, filterable DB library keyed by venue+symbol with delete
+│           ├── DataInventoryTable.tsx# Searchable, filterable DB library keyed by venue+symbol with fixed columns, Preview & 2-click Delete
+│           ├── DataPreviewDialog.tsx # Standalone local-Parquet candlestick + volume preview dialog (zero live WS/store mutation)
+│           ├── usePreviewChart.ts    # Imperative lightweight-charts hook with scroll-left lazy loading & live option sync
+│           ├── previewChartSetup.ts  # Chart/series factory, option sync & last-price line helpers
+│           └── previewFormatters.ts  # Candle merge (prependedCount), dynamic FX/crypto price precision, volume & UTC formatters
 │       └── backtester/               # Strategy Backtester, Monte Carlo, Frontier, Risk & Multi-Asset UI (<300 lines each)
 │           ├── BacktesterView.tsx    # Full-screen backtest workspace: symbol picker & Download Data jump button
 │           ├── BacktesterPanel.tsx   # Main Backtester, Frontier, Futures & Multi-Asset coordinator

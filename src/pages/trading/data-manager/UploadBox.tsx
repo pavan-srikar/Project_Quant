@@ -128,7 +128,7 @@ export function UploadBox() {
 
   return (
     <Card className="flex flex-col" data-testid="upload-box">
-      <CardHeader className="p-3 pb-2">
+      <CardHeader className="p-4 pb-2.5">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-1.5 text-sm">
             <FileUp className="h-4 w-4 text-primary" />
@@ -141,7 +141,7 @@ export function UploadBox() {
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="flex flex-1 flex-col gap-3 p-3 pt-1">
+      <CardContent className="flex flex-1 flex-col gap-3 p-4 pt-1.5">
         {!preview || !form ? (
           <div
             onDragOver={(e) => {

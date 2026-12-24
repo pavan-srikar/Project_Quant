@@ -299,10 +299,99 @@ def test_upload_preview_inventory_and_delete_preserves_instrument(tmp_path: Path
         assert items[0]["key"] == "custom_upload:AAPL"
         assert items[0]["source_label"] == "Custom Upload"
 
+        prev_chart = client.get(
+            f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=AAPL&interval=1m&limit=100"
+        )
+        assert prev_chart.status_code == 200
+        pc = prev_chart.json()
+        assert pc["total_bars"] == 2
+        assert pc["returned_bars"] == 2
+        assert pc["has_more"] is False
+        assert pc["candles"][0]["open"] == 200.0
+
+        # Strict before_ts filter returns only bars strictly older than newest bar
+        older = client.get(
+            f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=AAPL"
+            f"&interval=1m&limit=100&before_ts={pc['candles'][-1]['time']}"
+        )
+        assert older.status_code == 200
+        oc = older.json()
+        assert oc["returned_bars"] == 1
+        assert oc["candles"][0]["time"] < pc["candles"][-1]["time"]
+        assert oc["has_more"] is False
+        assert (
+            client.get(
+                f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=AAPL&before_ts=-1"
+            ).status_code
+            == 400
+        )
+        # Millisecond timestamp overflow returns 400 (never 500!)
+        assert (
+            client.get(
+                f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=AAPL"
+                "&before_ts=1735776000000000"
+            ).status_code
+            == 400
+        )
+        # Non-existent dataset returns empty 200 payload cleanly
+        empty_res = client.get(
+            f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=MISSING&interval=1d"
+        )
+        assert empty_res.status_code == 200
+        assert empty_res.json()["candles"] == []
+        assert empty_res.json()["has_more"] is False
+        # Invalid venue/interval return 400
+        assert client.get("/api/data/preview?venue=bad&venue_symbol=AAPL").status_code == 400
+        assert (
+            client.get(
+                f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=AAPL&interval=9m"
+            ).status_code
+            == 400
+        )
+
+        # Multi-page has_more=True + NaN sanitization check
+        nan_csv = b"ts,open,high,low,close,volume\n"
+        base_s = 1735776000
+        rows_b = [f"{base_s + i * 60},100,101,99,100.5,10\n".encode() for i in range(60)]
+        rows_b.append(f"{base_s + 60 * 60},nan,101,99,100.5,10\n".encode())
+        prev_nan = client.post(
+            "/api/data/upload/preview?filename=PAGETEST.csv",
+            content=nan_csv + b"".join(rows_b),
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        assert prev_nan.status_code == 200
+        pid = prev_nan.json()["upload_id"]
+        pmap = prev_nan.json()["suggested_mapping"]
+        client.post(
+            "/api/data/upload",
+            json={
+                "upload_id": pid,
+                "symbol": "PAGETEST",
+                "interval": "1m",
+                "mapping": pmap,
+                "source_tz": "UTC",
+                "asset_class": "crypto",
+            },
+        )
+        p1 = client.get(
+            f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=PAGETEST&interval=1m&limit=50"
+        ).json()
+        assert p1["total_bars"] == 60
+        assert p1["returned_bars"] == 50
+        assert p1["has_more"] is True
+        p2 = client.get(
+            f"/api/data/preview?venue={VENUE_CUSTOM_UPLOAD}&venue_symbol=PAGETEST"
+            f"&interval=1m&limit=50&before_ts={p1['candles'][0]['time']}"
+        ).json()
+        assert p2["returned_bars"] == 10
+        assert p2["has_more"] is False
+        assert p2["candles"][-1]["time"] < p1["candles"][0]["time"]
+
         deleted = client.delete(f"/api/data/{VENUE_CUSTOM_UPLOAD}/AAPL")
         assert deleted.status_code == 200
         assert deleted.json()["instrument_deactivated"] is True
         assert not cleaned_file.exists()
+        assert client.delete(f"/api/data/{VENUE_CUSTOM_UPLOAD}/PAGETEST").status_code == 200
 
         # Invalid/unknown venue rejected cleanly (blocks path traversal attempts)
         assert client.delete("/api/data/unknown_venue/AAPL").status_code == 400

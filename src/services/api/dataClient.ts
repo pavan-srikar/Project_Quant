@@ -150,6 +150,30 @@ export interface DeleteDatasetResponseDto {
   instrument_deactivated: boolean;
 }
 
+export interface PreviewCandleDto {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface DataPreviewResponseDto {
+  venue: string;
+  venue_symbol: string;
+  interval: string;
+  total_bars: number;
+  returned_bars: number;
+  skipped_invalid?: number;
+  has_more?: boolean;
+  /** Epoch milliseconds for the earliest bar in the dataset. */
+  first_ts: number | null;
+  /** Epoch milliseconds for the latest bar in the dataset. */
+  last_ts: number | null;
+  candles: PreviewCandleDto[];
+}
+
 export const dataApi = {
   getCoverage: async (symbol: string, venue?: string): Promise<DataCoverageDto> => {
     const qs = new URLSearchParams({ symbol });
@@ -200,6 +224,29 @@ export const dataApi = {
       `/data/instruments/${encodeURIComponent(venue)}/${encodeURIComponent(venueSymbol)}`,
       { method: "DELETE" },
     ),
+
+  previewDataset: (params: {
+    venue: string;
+    venueSymbol: string;
+    interval: string;
+    limit?: number;
+    /** Strict upper bound in UTC epoch seconds (matches candles[].time). */
+    beforeTs?: number;
+    signal?: AbortSignal;
+  }) => {
+    const qs = new URLSearchParams({
+      venue: params.venue,
+      venue_symbol: params.venueSymbol,
+      interval: params.interval,
+      limit: String(params.limit ?? 600),
+    });
+    if (params.beforeTs !== undefined) {
+      qs.set("before_ts", String(params.beforeTs));
+    }
+    return request<DataPreviewResponseDto>(`/data/preview?${qs.toString()}`, {
+      signal: params.signal,
+    });
+  },
 
   previewUpload: async (file: File): Promise<UploadPreviewResponseDto> => {
     const token = localStorage.getItem("access_token");
