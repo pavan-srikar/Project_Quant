@@ -16,7 +16,7 @@ Never scan the repo: no `find`, no whole-tree `grep`, no listing parent folders.
 
 - Every subsystem has exactly one owner directory (see `docs/testing/FEATURE_MAP.md`).
 - Shared paths affect every subsystem: `src/lib/utils.ts`, `src/services/schemas.ts`, `src/services/stores/`, `src/pages/trading/constants.ts`, `src/components/ui/`, `src/styles/`, `src/hooks/`, `src/vendor/`.
-- Editing shared code or a second subsystem is a blast radius: say so in your reply, run the full suite, and use the Layer B review in `docs/testing/TESTING.md`.
+- Editing shared code or a second subsystem is a blast radius: say so in your reply, run the full suite, and use the Layer B review in `docs/testing/TESTING.md` (§5.1 finding rules, §5.2 review budget).
 - Run `node scripts/scope_check.mjs` before you finish. It reads the git diff and tells you what you actually touched.
 
 ## 3. Hard constraints
@@ -100,5 +100,6 @@ UI-touching changes also run `npm run test:e2e` (and `npm run test:e2e:api` once
 3. The scoped tests for the touched subsystem passed.
 4. Docs and feature map are in sync, and the §7 grep gate ran on `docs/` with every stale hit fixed.
 5. Your summary says what changed, what was verified, and what is left.
+6. Every bug fixed leaves one regression test and one line in `docs/GOTCHAS_AND_LESSONS.md`; a rejected review finding gets a one-line reason.
 
 Project Quant is a single-app terminal. There is no version-bump protocol and no CI pipeline — do not invent one.

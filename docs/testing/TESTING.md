@@ -90,11 +90,11 @@ Shared = anything under `src/lib/utils.ts`, `src/services/schemas.ts`, `src/serv
 
 ## 5. Layer B — fresh-context reviewer (wide scope only)
 
-Spawn **one** subagent with a clean context. Give it:
+Spawn **one** subagent with a clean context. Give it **only** three inputs — never your reasoning, your commit message, or your mental model of the change:
 
-- The exact files changed (`git diff --name-only`).
-- The affected subsystems from `docs/testing/FEATURE_MAP.md`.
-- The acceptance criteria.
+- The diff itself (`git diff`, plus `git diff --name-only`).
+- The affected subsystems from `docs/testing/FEATURE_MAP.md` and the acceptance criteria.
+- The invariants the change must not break: `AGENTS.md` §4 (chart invariants), plus any invariant the touched feature doc names.
 
 Require concrete evidence, not prose:
 
@@ -105,6 +105,25 @@ Require concrete evidence, not prose:
 5. Pass / fail / blocker per acceptance criterion.
 
 The reviewer checks only the changed subsystem and its direct neighbours. A child's "done" is a claim; re-run the gate yourself before reporting green.
+
+### 5.1 What a finding must look like
+
+- **Max 3 findings per review**, ranked by severity.
+- Each finding carries three things: **file:line**, **what actually breaks**, and a **repro** — a command, an input, or a quoted fact from the diff or `git show` of the parent commit. A finding with no repro is dropped.
+- The review ends with a **"verified correct" list**: what it checked and found clean. Mandatory — it drains the make-work bias.
+- **No performance finding without a measurement**: a benchmark number, or a stated complexity plus the data size it applies to. "Could be faster" is banned.
+- **Style, lint, formatting, docs-drift, and design-token findings are banned** from the reviewer. Those belong to scripts, not judgement: `npm run lint`, `node scripts/forbidden-classes.mjs`, `node scripts/scope_check.mjs`, and the `AGENTS.md` §7 grep gate on `docs/`.
+
+### 5.2 Review budget
+
+| Trigger | Reviewers |
+| :--- | :--- |
+| Docs-only, rename, formatting, or a leaf change inside one subsystem with the deterministic gate green | **0** |
+| Cross-subsystem or shared-file change (`node scripts/scope_check.mjs` exits 1), money math, process control, cross-platform code | **1** |
+
+- **Hard cap: 2 fix rounds** after the first review. If findings survive that, the human decides.
+- **Every ACCEPTED finding** becomes one regression test plus one line in `docs/GOTCHAS_AND_LESSONS.md`.
+- **Every REJECTED finding** gets one written line saying why — so the brief improves instead of growing.
 
 ---
 
@@ -147,3 +166,4 @@ A change is done only when all are true:
 5. Layer B review completed **if** scope was shared/cross-subsystem.
 6. The matching feature doc and `docs/testing/FEATURE_MAP.md` are updated, the `AGENTS.md` §7 cross-reference map was checked, and the grep gate on `docs/` found no stale hits.
 7. The summary names: what changed, what was verified, what is left.
+8. Every bug fixed leaves one regression test and one line in `docs/GOTCHAS_AND_LESSONS.md`; a rejected review finding gets a one-line reason.
