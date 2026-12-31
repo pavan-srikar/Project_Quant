@@ -190,6 +190,10 @@ This document catalogs non-obvious engineering gotchas, solved bugs, and archite
 - **Trap**: jsdom provides its own `AbortController`/`AbortSignal`, while `fetch` is Node's undici, which rejects a jsdom signal with `TypeError: RequestInit: Expected signal ... to be an instance of AbortSignal`.
 - **Rule**: Unit tests must not perform real network I/O. Mock the transport at the module boundary; keep live calls for a scoped integration check. If the messages come from a deliberately failing-path test, assert the retry/fallback behaviour instead of suppressing the log.
 
+### C. Value-Free Tests Let Sign/Quantile Bugs Through (mutation spot-check, 2026-12)
+- **Trap**: `compute_drawdown_series` was only ever called to feed the Sharpe test, so flipping the drawdown sign passed all 164 backend tests. `_quantiles_dict` had no assertion on which percentile maps to which key, so `p5` reading `q[4]` (the 95th) also passed. `backtest/universe.py` (`available_symbols_at_start`, `assert_symbol_in_universe_at_start`) had no test at all.
+- **Rule**: when a test touches a money/risk function, assert one known value, not just that the call succeeds. Regression tests: `test_polish_audit.py::test_drawdown_series_reports_positive_drop_from_running_peak`, `test_phase5_research_and_sandbox.py::test_monte_carlo_quantile_dict_maps_p5_to_the_5th_percentile`, `test_universe_survivorship.py`.
+
 ---
 
 ## 6. Radix UI Modal & Pointer-Events Gotchas

@@ -26,6 +26,7 @@ from quant_engine.research import (
     run_efficient_frontier,
     run_monte_carlo,
 )
+from quant_engine.research.monte_carlo import _quantiles_dict
 from quant_sdk.safety import check_strategy_ast
 from worker.sandbox import make_rlimit_preexec, read_capped_streams
 from worker.supervisor import run_one_job
@@ -97,6 +98,14 @@ def test_monte_carlo_seeded_determinism_and_slippage_monotonicity() -> None:
     equities = [pt["final_equity"] for pt in slip_res["slippage_curve"]]
     assert equities == sorted(equities, reverse=True)
     assert equities[0] > equities[-1]
+
+
+def test_monte_carlo_quantile_dict_maps_p5_to_the_5th_percentile() -> None:
+    arr = np.arange(1, 101, dtype=np.float64)
+    q = _quantiles_dict(arr)
+    assert q["p5"] == round(float(np.percentile(arr, 5)), 4)
+    assert q["p95"] == round(float(np.percentile(arr, 95)), 4)
+    assert q["p5"] < q["p25"] < q["p50"] < q["p75"] < q["p95"]
 
 
 def test_efficient_frontier_matches_analytical_two_asset_min_variance() -> None:

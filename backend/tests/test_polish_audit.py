@@ -39,6 +39,18 @@ def test_asset_class_aware_daily_sharpe() -> None:
     assert math.isclose(compute_daily_sharpe(curve, asset_class="futures"), 2.0 * math.sqrt(260.0))
 
 
+def test_drawdown_series_reports_positive_drop_from_running_peak() -> None:
+    t0 = datetime(2025, 1, 1, tzinfo=UTC)
+    pts = [
+        (t0, Decimal("100"), Decimal("100")),
+        (t0 + timedelta(days=1), Decimal("80"), Decimal("80")),
+        (t0 + timedelta(days=2), Decimal("120"), Decimal("120")),
+        (t0 + timedelta(days=3), Decimal("90"), Decimal("90")),
+    ]
+    curve = compute_drawdown_series(pts)
+    assert [round(pt.drawdown_pct, 6) for pt in curve] == [0.0, 20.0, 0.0, 25.0]
+
+
 def test_metrics_allocates_entry_fee_pro_rata_across_partial_closes() -> None:
     t0 = datetime(2025, 1, 1, tzinfo=UTC)
     # Entry fee = 10, exit fees = 2 + 2, gross PnL = +4 + +4 -> net = -3, -3 (0% win rate!).
