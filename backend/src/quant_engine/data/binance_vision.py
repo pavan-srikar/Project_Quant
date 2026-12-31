@@ -161,7 +161,8 @@ def atomic_write_parquet(df: pl.DataFrame, target_path: Path) -> None:
     )
     try:
         df.write_parquet(tmp_path, compression="zstd")
-        with tmp_path.open("rb") as fh:
+        # Windows FlushFileBuffers requires write access ("r+b") for os.fsync()
+        with tmp_path.open("r+b") as fh:
             os.fsync(fh.fileno())
         os.replace(tmp_path, target_path)
     finally:

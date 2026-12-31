@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import os
+import sys
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import IO
+
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
 
 from pydantic import BaseModel, Field
 
@@ -17,6 +23,22 @@ from quant_engine.data.contracts import manifest_dir_path
 _MANIFEST_RLOCK = threading.RLock()
 _LOCK_LOCAL = threading.local()
 _ACTIVE_STATUSES = frozenset({"ready", "partial"})
+
+
+def _lock_file(fh: IO[str]) -> None:
+    if sys.platform == "win32":
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+    else:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+
+
+def _unlock_file(fh: IO[str]) -> None:
+    if sys.platform == "win32":
+        fh.seek(0)
+        msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
 
 
 @contextmanager
@@ -38,14 +60,14 @@ def manifest_lock(data_dir: Path) -> Iterator[None]:
                 held[key] -= 1
             return
         with lock_path.open("a+", encoding="utf-8") as fh:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            _lock_file(fh)
             held[key] = 1
             _LOCK_LOCAL.held = held
             try:
                 yield
             finally:
                 held.pop(key, None)
-                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                _unlock_file(fh)
 
 
 class DataManifestEntry(BaseModel):

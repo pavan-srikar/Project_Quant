@@ -149,10 +149,13 @@ class LiveNodeSupervisor:
         """Force-terminate a live_node process group by handle or verified PID file."""
         proc = self._procs.pop(run_id, None)
         if proc is not None and proc.poll() is None:
-            try:
-                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-            except OSError:
-                proc.send_signal(signal.SIGKILL)
+            if sys.platform == "win32":
+                proc.kill()
+            else:
+                try:
+                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                except OSError:
+                    proc.send_signal(signal.SIGKILL)
             proc.wait(timeout=3.0)
             return
         pid_file = _pid_path(self._run_dir, run_id)
@@ -160,10 +163,13 @@ class LiveNodeSupervisor:
             try:
                 pid = int(pid_file.read_text(encoding="utf-8").strip())
                 if is_pid_alive(pid, run_id=run_id):
-                    try:
-                        os.killpg(os.getpgid(pid), signal.SIGKILL)
-                    except OSError:
-                        os.kill(pid, signal.SIGKILL)
+                    if sys.platform == "win32":
+                        os.kill(pid, signal.SIGTERM)
+                    else:
+                        try:
+                            os.killpg(os.getpgid(pid), signal.SIGKILL)
+                        except OSError:
+                            os.kill(pid, signal.SIGKILL)
             except (ValueError, OSError):
                 pass
 

@@ -163,9 +163,9 @@ def test_ast_allowlist_and_subprocess_rlimits() -> None:
     for src in bad_sources:
         assert len(check_strategy_ast(src)) > 0
 
-    # Output byte cap enforcement
+    # Output byte cap enforcement (3,000 bytes > 1,024 cap, fits Windows 4KB pipe buffer)
     proc = subprocess.Popen(
-        [sys.executable, "-c", "print('X' * 50000)"],
+        [sys.executable, "-c", "print('X' * 3000)"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )

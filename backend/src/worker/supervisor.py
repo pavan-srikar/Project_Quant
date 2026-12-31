@@ -131,7 +131,19 @@ def _build_job_payload(session: Session, job: ClaimedJob, data_dir: Path) -> dic
 def _sanitized_child_env() -> dict[str, str]:
     """Strip DB DSN and secrets from child script runner environment."""
     allowed = {}
-    for key in ("PATH", "HOME", "LANG", "LC_ALL", "VIRTUAL_ENV", "PYTHONPATH"):
+    # SYSTEMROOT/TEMP/TMP are required on Windows for Winsock (_overlapped) & temp files.
+    for key in (
+        "PATH",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "VIRTUAL_ENV",
+        "PYTHONPATH",
+        "SYSTEMROOT",
+        "WINDIR",
+        "TEMP",
+        "TMP",
+    ):
         val = os.environ.get(key)
         if val is not None:
             allowed[key] = val

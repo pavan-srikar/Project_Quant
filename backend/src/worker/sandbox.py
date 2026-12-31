@@ -2,10 +2,32 @@
 
 from __future__ import annotations
 
-import resource
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
+
+if sys.platform != "win32":
+    import resource
+
+    def _build_posix_preexec(cpu_seconds: int, memory_mb: int | None) -> Callable[[], None]:
+        def _apply() -> None:
+            if cpu_seconds > 0:
+                resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
+            if memory_mb is not None and memory_mb > 0:
+                limit_bytes = int(memory_mb) * 1024 * 1024
+                try:
+                    _soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+                    target = (
+                        limit_bytes if hard == resource.RLIM_INFINITY else min(limit_bytes, hard)
+                    )
+                    resource.setrlimit(resource.RLIMIT_AS, (target, target))
+                except (ValueError, OSError):
+                    # Host hard cap may already be below requested RLIMIT_AS
+                    pass
+
+        return _apply
+
 
 MAX_CHILD_OUTPUT_BYTES = 262_144
 
@@ -14,23 +36,11 @@ def make_rlimit_preexec(
     *,
     cpu_seconds: int = 30,
     memory_mb: int | None = None,
-) -> Callable[[], None]:
-    """Build a POSIX preexec_fn applying RLIMIT_CPU and optional RLIMIT_AS."""
-
-    def _apply() -> None:
-        if cpu_seconds > 0:
-            resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
-        if memory_mb is not None and memory_mb > 0:
-            limit_bytes = int(memory_mb) * 1024 * 1024
-            try:
-                _soft, hard = resource.getrlimit(resource.RLIMIT_AS)
-                target = limit_bytes if hard == resource.RLIM_INFINITY else min(limit_bytes, hard)
-                resource.setrlimit(resource.RLIMIT_AS, (target, target))
-            except (ValueError, OSError):
-                # Host hard cap may already be below requested RLIMIT_AS
-                pass
-
-    return _apply
+) -> Callable[[], None] | None:
+    """Build a POSIX preexec_fn applying RLIMIT_CPU and optional RLIMIT_AS (None on Windows)."""
+    if sys.platform != "win32":
+        return _build_posix_preexec(cpu_seconds, memory_mb)
+    return None
 
 
 def read_capped_streams(

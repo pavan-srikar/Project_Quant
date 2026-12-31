@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -191,7 +192,8 @@ def test_phase6_risk_guard_credentials_and_kill_all(
             },
         ).json()
         assert key_file.exists()
-        assert (key_file.stat().st_mode & 0o777) == 0o600
+        if sys.platform != "win32":
+            assert (key_file.stat().st_mode & 0o777) == 0o600
         creds = client.get("/api/live/credentials").json()
         assert creds[0]["id"] == cred["id"]
         assert creds[0]["masked_key"] == "my_p...1234"
