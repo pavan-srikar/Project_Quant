@@ -37,6 +37,11 @@ def _win32_pid_alive(pid: int) -> bool:
     kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]  # win32-only symbol
     process_query_limited_information = 0x1000
     still_active = 259
+    # HANDLE is pointer-sized: without restype the 64-bit handle truncates to c_int.
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    kernel32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+    kernel32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+    kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
     handle = kernel32.OpenProcess(process_query_limited_information, False, pid)
     if not handle:
         return False
@@ -49,10 +54,10 @@ def _win32_pid_alive(pid: int) -> bool:
         kernel32.CloseHandle(handle)
 
 
-def _win32_kill_tree(pid: int) -> None:
-    """Force-kill a pid and its children (Windows has no process groups for killpg)."""
+def _win32_kill_tree(pid: int) -> bool:
+    """Force-kill a pid and its children. Windows has no process groups for killpg."""
     try:
-        subprocess.run(
+        out = subprocess.run(
             ["taskkill", "/PID", str(pid), "/T", "/F"],
             capture_output=True,
             text=True,
@@ -60,7 +65,8 @@ def _win32_kill_tree(pid: int) -> None:
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
-        pass
+        return False
+    return out.returncode == 0
 
 
 def _pid_matches_run(pid: int, run_id: str) -> bool:
@@ -209,26 +215,32 @@ class LiveNodeSupervisor:
         proc = self._procs.pop(run_id, None)
         if proc is not None and proc.poll() is None:
             if sys.platform == "win32":
-                _win32_kill_tree(proc.pid)
+                if not _win32_kill_tree(proc.pid):
+                    proc.kill()
             else:
                 try:
                     os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
                 except OSError:
                     proc.send_signal(signal.SIGKILL)
-            proc.wait(timeout=3.0)
+            try:
+                proc.wait(timeout=3.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=3.0)
             return
         pid_file = _pid_path(self._run_dir, run_id)
         if pid_file.exists():
             try:
                 pid = int(pid_file.read_text(encoding="utf-8").strip())
-                alive = is_pid_alive(pid)
+                alive = is_pid_alive(pid, run_id=run_id)
                 if alive and sys.platform == "win32":
-                    # Verified here (once per kill), not in is_pid_alive(), which poll_health()
-                    # hammers per request.
+                    # is_pid_alive() skips the cmdline check on Windows (poll_health hammers
+                    # it per request), so verify the run here before killing.
                     alive = _pid_matches_run(pid, run_id)
                 if alive:
                     if sys.platform == "win32":
-                        _win32_kill_tree(pid)
+                        if not _win32_kill_tree(pid):
+                            os.kill(pid, signal.SIGTERM)
                     else:
                         try:
                             os.killpg(os.getpgid(pid), signal.SIGKILL)
