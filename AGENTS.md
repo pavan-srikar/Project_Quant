@@ -17,11 +17,11 @@ Never scan the repo: no `find`, no whole-tree `grep`, no listing parent folders.
 - Every subsystem has exactly one owner directory (see `docs/testing/FEATURE_MAP.md`).
 - Shared paths affect every subsystem: `src/lib/utils.ts`, `src/services/schemas.ts`, `src/services/stores/`, `src/pages/trading/constants.ts`, `src/components/ui/`, `src/styles/`, `src/hooks/`, `src/vendor/`.
 - Editing shared code or a second subsystem is a blast radius: say so in your reply, run the full suite, and use the Layer B review in `docs/testing/TESTING.md` (§5.1 finding rules, §5.2 review budget).
-- Run `node scripts/scope_check.mjs` before you finish. It reads the git diff and tells you what you actually touched.
+- Run `node scripts/scope_check.mjs` before you finish. It reads the git diff and tells you what you actually touched. Its size lines (`Code churn`, `Feature-sized`, `Per-file diff`) are advisory and never exit 1 — what to do with a feature-sized report is `docs/testing/TESTING.md` §9.
 
 ## 3. Hard constraints
 
-- Every file in `src/` stays **under 300 lines**. Split into focused modules and leave a facade barrel at the old path. Keep Python modules in `backend/src/` small and single-purpose as well.
+- Every file in `src/` stays **under 300 lines**. Split into focused modules and leave a facade barrel at the old path. Keep Python modules in `backend/src/` small and single-purpose as well. `src/__tests__/` and `*.test.ts(x)` are exempt; `GRANDFATHERED` in `scripts/scope_check.mjs` is a drain list, and `node scripts/scope_check.mjs` exits 1 when a changed file breaks the limit.
 - TypeScript stays strict (`npm run typecheck`); Python stays strict (`ruff`, `mypy`). No **new** `any`, `@ts-ignore`, `# type: ignore`, or lint-disable without a one-line reason on the same line.
 - Public exports, localStorage keys, query keys, event-bus payloads, and schemas stay stable unless the task asks to change them.
 - Refactors are behaviour-neutral: zero behaviour change, zero new features, zero breaking of public APIs or storage schemas.

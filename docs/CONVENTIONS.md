@@ -62,6 +62,7 @@ All visual JSX elements, styling classes, and user-facing dialogs belong in:
 - **Every single source file in `src/` and `backend/src/` must remain strictly under 300 lines.**
 - If adding code causes a file to approach 300 lines, extract single-responsibility helpers, hooks, or subcomponents into a dedicated subdirectory.
 - Always provide a facade barrel file if moving or splitting public components to guarantee backward compatibility.
+- Exempt: `src/__tests__/` and `*.test.ts(x)`. Files listed in `GRANDFATHERED` in `scripts/scope_check.mjs` are grandfathered until touched — it is a drain list (split the file or add a one-line reason in the commit). `node scripts/scope_check.mjs` enforces the limit on changed files and exits 1 on a new violation.
 
 ### Documentation Synchronization (Strict Invariant)
 - **Feature Docs**: Whenever you make changes in code (logic, types, UI, parameters, or new features), ALWAYS update the corresponding feature doc in `docs/` (e.g. `docs/CHART_ENGINE.md`, `docs/TRADING_ENGINE.md`, etc.) to keep documentation strictly in sync with the codebase.
@@ -103,6 +104,8 @@ npm run test:e2e      # Playwright UI smoke
 npm run test:e2e:api  # Full-stack Playwright vs Postgres + Worker + FastAPI + Vite
 node scripts/scope_check.mjs
 ```
+
+Exit codes and the advisory size report (code churn, feature-sized note, 300-line check): `docs/testing/TESTING.md` §4 and §9.
 
 Scoped test choices, blast-radius rules, and the definition of done live in [`docs/testing/TESTING.md`](./testing/TESTING.md). The ownership map lives in [`docs/testing/FEATURE_MAP.md`](./testing/FEATURE_MAP.md).
 
