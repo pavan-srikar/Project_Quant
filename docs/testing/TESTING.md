@@ -131,6 +131,8 @@ The reviewer checks only the changed subsystem and its direct neighbours. A chil
 | UI | Atomic Zustand selectors for tick data; no whole-store subscriptions in hot components. |
 | Tests | Node 26 global `localStorage` shadows jsdom. Fix lives in `src/__tests__/setup.ts`; no per-test guards. |
 | E2E | Console allowlist only covers offline noise (`Failed to load resource`, `net::ERR_`, `ERR_CONNECTION_REFUSED`). Never allowlist a real config error. |
+| Windows | Backend runs on Windows with reduced sandbox: `RLIMIT_CPU`/`RLIMIT_AS` are POSIX-only, so `worker.sandbox.make_rlimit_preexec()` returns `None` there (the parent's `run_timeout` loop still kills the job, but there is **no memory cap**). Manifest lock uses `msvcrt` polling (60 s wait then `OSError`), not an indefinite `flock`. Live nodes are killed via `taskkill /T /F` — Windows has no process groups — and `os.kill(pid, 0)` must never be used as a liveness probe there (signal 0 is `CTRL_C_EVENT`). |
+| Windows | `read_capped_streams()` drains stdout/stderr on threads and closes the pipes once capped: Windows pipe buffers are 4 KB, so a child printing more than that blocks in `write()` and sequential reads deadlock. |
 
 ---
 

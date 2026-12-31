@@ -163,14 +163,14 @@ def test_ast_allowlist_and_subprocess_rlimits() -> None:
     for src in bad_sources:
         assert len(check_strategy_ast(src)) > 0
 
-    # Output byte cap enforcement (3,000 bytes > 1,024 cap, fits Windows 4KB pipe buffer)
+    # Output byte cap enforcement
     proc = subprocess.Popen(
-        [sys.executable, "-c", "print('X' * 3000)"],
+        [sys.executable, "-c", "print('X' * 50000)"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
-    proc.wait(timeout=5)
     out, _err, truncated = read_capped_streams(proc, max_bytes=1024)
+    proc.wait(timeout=5)
     assert truncated is True
     assert len(out) == 1024
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
 import signal
 import subprocess
@@ -27,7 +28,61 @@ def _pid_path(run_dir: Path, run_id: str) -> Path:
     return run_dir / f"{run_id}.pid"
 
 
+def _win32_pid_alive(pid: int) -> bool:
+    """Liveness probe for Windows.
+
+    os.kill(pid, 0) is NOT a probe there: signal 0 is CTRL_C_EVENT, so CPython fires
+    GenerateConsoleCtrlEvent at that process group. Ask the kernel instead.
+    """
+    kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]  # win32-only symbol
+    process_query_limited_information = 0x1000
+    still_active = 259
+    handle = kernel32.OpenProcess(process_query_limited_information, False, pid)
+    if not handle:
+        return False
+    try:
+        code = ctypes.c_ulong(0)
+        if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+            return False
+        return code.value == still_active
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _win32_kill_tree(pid: int) -> None:
+    """Force-kill a pid and its children (Windows has no process groups for killpg)."""
+    try:
+        subprocess.run(
+            ["taskkill", "/PID", str(pid), "/T", "/F"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def _pid_matches_run(pid: int, run_id: str) -> bool:
+    if sys.platform == "win32":
+        # No /proc on Windows; read the command line through CIM (one shot, kill() only).
+        try:
+            out = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return out.returncode == 0 and run_id in out.stdout
     cmdline_path = Path(f"/proc/{pid}/cmdline")
     if not cmdline_path.exists():
         return False
@@ -49,6 +104,10 @@ def _unlink_quiet(path: Path) -> None:
 def is_pid_alive(pid: int, *, run_id: str | None = None) -> bool:
     if pid <= 0:
         return False
+    if sys.platform == "win32":
+        # poll_health() runs per HTTP request, so no subprocess spawn here and no run_id
+        # check: kill() re-verifies the command line before terminating.
+        return _win32_pid_alive(pid)
     try:
         os.kill(pid, 0)
     except OSError:
@@ -150,7 +209,7 @@ class LiveNodeSupervisor:
         proc = self._procs.pop(run_id, None)
         if proc is not None and proc.poll() is None:
             if sys.platform == "win32":
-                proc.kill()
+                _win32_kill_tree(proc.pid)
             else:
                 try:
                     os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
@@ -162,9 +221,14 @@ class LiveNodeSupervisor:
         if pid_file.exists():
             try:
                 pid = int(pid_file.read_text(encoding="utf-8").strip())
-                if is_pid_alive(pid, run_id=run_id):
+                alive = is_pid_alive(pid)
+                if alive and sys.platform == "win32":
+                    # Verified here (once per kill), not in is_pid_alive(), which poll_health()
+                    # hammers per request.
+                    alive = _pid_matches_run(pid, run_id)
+                if alive:
                     if sys.platform == "win32":
-                        os.kill(pid, signal.SIGTERM)
+                        _win32_kill_tree(pid)
                     else:
                         try:
                             os.killpg(os.getpgid(pid), signal.SIGKILL)

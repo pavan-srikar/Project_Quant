@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 from collections.abc import Callable
 from pathlib import Path
+from typing import IO
 
 if sys.platform != "win32":
     import resource
@@ -48,9 +50,31 @@ def read_capped_streams(
     *,
     max_bytes: int = MAX_CHILD_OUTPUT_BYTES,
 ) -> tuple[str, str, bool]:
-    """Read stdout/stderr from a finished subprocess, capping total retained bytes."""
-    stdout_bytes = proc.stdout.read(max_bytes + 1) if proc.stdout else b""
-    stderr_bytes = proc.stderr.read(max_bytes + 1) if proc.stderr else b""
+    """Drain stdout/stderr concurrently and cap retained bytes.
+
+    A child that outruns the OS pipe buffer (4 KB on Windows, 64 KB on Linux) blocks in
+    write(), so reading stdout then stderr after wait() deadlocks. Read both at once and
+    close the pipes once capped so the child stops blocking.
+    """
+    chunks: dict[str, bytes] = {}
+
+    def _drain(key: str, stream: IO[bytes] | None) -> None:
+        if stream is None:
+            chunks[key] = b""
+            return
+        chunks[key] = stream.read(max_bytes + 1)
+        stream.close()  # unblock a child still writing past the cap
+
+    threads = [
+        threading.Thread(target=_drain, args=("stdout", proc.stdout), daemon=True),
+        threading.Thread(target=_drain, args=("stderr", proc.stderr), daemon=True),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    stdout_bytes = chunks.get("stdout", b"")
+    stderr_bytes = chunks.get("stderr", b"")
     truncated = len(stdout_bytes) > max_bytes or len(stderr_bytes) > max_bytes
     stdout_text = stdout_bytes[:max_bytes].decode("utf-8", "replace")
     stderr_text = stderr_bytes[:max_bytes].decode("utf-8", "replace")

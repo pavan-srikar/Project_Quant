@@ -6,6 +6,7 @@ import hashlib
 import os
 import sys
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -25,10 +26,23 @@ _LOCK_LOCAL = threading.local()
 _ACTIVE_STATUSES = frozenset({"ready", "partial"})
 
 
+_WIN32_LOCK_TIMEOUT_S = 60.0
+
+
 def _lock_file(fh: IO[str]) -> None:
     if sys.platform == "win32":
-        fh.seek(0)
-        msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+        # msvcrt.locking(LK_LOCK) gives up after ~10s and raises OSError; POSIX flock blocks
+        # until the holder releases. Poll so Windows waits instead of blowing up.
+        deadline = time.monotonic() + _WIN32_LOCK_TIMEOUT_S
+        while True:
+            fh.seek(0)
+            try:
+                msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                return
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
     else:
         fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
 
